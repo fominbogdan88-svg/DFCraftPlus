@@ -16,7 +16,7 @@ import ru.dfcraft.DFcraft;
 @Mod.EventBusSubscriber(modid = DFcraft.ID, value = Dist.CLIENT)
 public final class GreyWorldHallucinations {
     private static final ResourceLocation DI_TEX = ResourceLocation.fromNamespaceAndPath(DFcraft.ID, "textures/entity/di.png");
-    private static final ResourceLocation NAZAR_TEX = ResourceLocation.fromNamespaceAndPath(DFcraft.ID, "textures/entity/batyok_boss.png");
+    private static final ResourceLocation NAZAR_TEX = ResourceLocation.fromNamespaceAndPath(DFcraft.ID, "textures/entity/nazar.png");
 
     private static int silhouetteTicks;
     private static boolean silhouetteRight;
