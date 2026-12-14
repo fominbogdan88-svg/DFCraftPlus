@@ -1,8 +1,12 @@
 package ru.dfcraft;
 
+import net.minecraft.nbt.CompoundTag;
+import net.minecraft.network.protocol.Packet;
+import net.minecraft.network.protocol.game.ClientGamePacketListener;
 import net.minecraft.network.syncher.EntityDataAccessor;
 import net.minecraft.network.syncher.EntityDataSerializers;
 import net.minecraft.network.syncher.SynchedEntityData;
+import net.minecraft.server.level.ServerEntity;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.sounds.SoundEvents;
 import net.minecraft.sounds.SoundSource;
@@ -14,7 +18,7 @@ import net.minecraft.world.entity.PathfinderMob;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.phys.Vec3;
 
-/** Shared base for flagship 3D vehicles (SportsCarEntity & MomoTaxiEntity) with synchronized lights, steering, suspension & cabin seating. */
+/** Shared base for flagship 3D vehicles (SportsCarEntity & MomoTaxiEntity) with persistence, hitbox, lights, steering, suspension & cabin seating. */
 public abstract class AbstractCarEntity extends PathfinderMob {
     protected static final EntityDataAccessor<Float> CAR_SPEED = SynchedEntityData.defineId(AbstractCarEntity.class, EntityDataSerializers.FLOAT);
     protected static final EntityDataAccessor<Float> STEER_ANGLE = SynchedEntityData.defineId(AbstractCarEntity.class, EntityDataSerializers.FLOAT);
@@ -28,10 +32,16 @@ public abstract class AbstractCarEntity extends PathfinderMob {
 
     public float clientWheelSpin;
     public float clientPrevWheelSpin;
+    public float localSpeed;
+    public float localSteer;
+    public float localPitch;
+    public float localRoll;
+    protected boolean localActive;
     protected int hornCooldownTicks;
 
     protected AbstractCarEntity(EntityType<? extends PathfinderMob> type, Level level) {
         super(type, level);
+        setPersistenceRequired();
     }
 
     @Override
@@ -48,11 +58,39 @@ public abstract class AbstractCarEntity extends PathfinderMob {
         builder.define(RADIO_TRACK, -1);
     }
 
+    @Override public boolean removeWhenFarAway(double distanceToClosestPlayer) { return false; }
+    @Override public boolean requiresCustomPersistence() { return true; }
+    @Override public void checkDespawn() { }
+    @Override public boolean isPickable() { return !this.isRemoved(); }
+    @Override public float getPickRadius() { return 0.25F; }
+    @Override public boolean canBeCollidedWith() { return true; }
+    @Override public boolean canBeLeashed() { return false; }
+
+    @Override
+    public Packet<ClientGamePacketListener> getAddEntityPacket(ServerEntity entity) {
+        return super.getAddEntityPacket(entity);
+    }
+
+    @Override
+    public void addAdditionalSaveData(CompoundTag tag) {
+        super.addAdditionalSaveData(tag);
+        tag.putBoolean("carHeadlights", headlightsOn());
+        tag.putInt("carRadioTrack", radioTrack());
+    }
+
+    @Override
+    public void readAdditionalSaveData(CompoundTag tag) {
+        super.readAdditionalSaveData(tag);
+        setPersistenceRequired();
+        if (tag.contains("carHeadlights")) entityData.set(HEADLIGHTS, tag.getBoolean("carHeadlights"));
+        if (tag.contains("carRadioTrack")) entityData.set(RADIO_TRACK, tag.getInt("carRadioTrack"));
+    }
+
     public boolean isTaxiVariant() { return false; }
-    public float carSpeed() { return entityData.get(CAR_SPEED); }
-    public float steerAngle() { return entityData.get(STEER_ANGLE); }
-    public float suspensionPitch() { return entityData.get(SUSP_PITCH); }
-    public float suspensionRoll() { return entityData.get(SUSP_ROLL); }
+    public float carSpeed() { return (level().isClientSide && localActive) ? localSpeed : entityData.get(CAR_SPEED); }
+    public float steerAngle() { return (level().isClientSide && localActive) ? localSteer : entityData.get(STEER_ANGLE); }
+    public float suspensionPitch() { return (level().isClientSide && localActive) ? localPitch : entityData.get(SUSP_PITCH); }
+    public float suspensionRoll() { return (level().isClientSide && localActive) ? localRoll : entityData.get(SUSP_ROLL); }
     public boolean headlightsOn() { return entityData.get(HEADLIGHTS); }
     public boolean isBraking() { return entityData.get(BRAKING); }
     public boolean isDrifting() { return entityData.get(DRIFTING); }

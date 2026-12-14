@@ -21,6 +21,7 @@ import net.minecraft.world.item.TooltipFlag;
 import net.minecraft.world.item.UseAnim;
 import net.minecraft.world.item.context.UseOnContext;
 import net.minecraft.world.level.Level;
+import net.minecraft.world.phys.Vec3;
 
 import java.util.List;
 
@@ -142,16 +143,30 @@ public final class YouthItems {
                 sp.displayClientMessage(Component.literal("Машина здесь не проедет."), true);
                 return InteractionResult.FAIL;
             }
-            BlockPos pos = ctx.getClickedPos().relative(ctx.getClickedFace());
+            BlockPos basePos = ctx.getClickedPos().relative(ctx.getClickedFace());
             SportsCarEntity car = DFcraft.SPORTS_CAR.get().create(server);
             if (car == null) return InteractionResult.FAIL;
-            car.moveTo(pos.getX() + 0.5, pos.getY(), pos.getZ() + 0.5, sp.getYRot(), 0.0F);
-            if (!server.noCollision(car) || !server.addFreshEntity(car)) {
+            car.setPersistenceRequired();
+            Vec3 ahead = sp.position().add(sp.getLookAngle().multiply(2.4, 0.0, 2.4));
+            BlockPos[] candidates = {
+                basePos,
+                basePos.above(),
+                BlockPos.containing(ahead.x, basePos.getY(), ahead.z)
+            };
+            boolean placed = false;
+            for (BlockPos cand : candidates) {
+                car.moveTo(cand.getX() + 0.5, cand.getY(), cand.getZ() + 0.5, sp.getYRot(), 0.0F);
+                if (server.noCollision(car) && server.addFreshEntity(car)) {
+                    placed = true;
+                    break;
+                }
+            }
+            if (!placed) {
                 car.discard();
                 sp.displayClientMessage(Component.literal("Недостаточно места для машины."), true);
                 return InteractionResult.FAIL;
             }
-            server.playSound(null, pos, SoundEvents.ANVIL_PLACE, SoundSource.PLAYERS, 0.55f, 1.15f);
+            server.playSound(null, basePos, SoundEvents.ANVIL_PLACE, SoundSource.PLAYERS, 0.55f, 1.15f);
             if (!sp.getAbilities().instabuild) ctx.getItemInHand().shrink(1);
             sp.startRiding(car, true);
             DFcraft.grantAdvancement(sp, "car_driver");

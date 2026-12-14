@@ -61,6 +61,7 @@ public final class SportsCarEntity extends AbstractCarEntity {
 
     @Override
     public InteractionResult mobInteract(Player player, InteractionHand hand) {
+        if (hand != InteractionHand.MAIN_HAND) return InteractionResult.PASS;
         if (level().isClientSide) return InteractionResult.SUCCESS;
         if (player.isShiftKeyDown() && !isVehicle()) {
             ItemStack item = new ItemStack(DFcraft.SPORTS_CAR_ITEM.get());
@@ -69,15 +70,15 @@ public final class SportsCarEntity extends AbstractCarEntity {
             discard();
             return InteractionResult.CONSUME;
         }
-        if (canAddPassenger(player)) {
-            player.startRiding(this);
+        if (!player.isPassenger() && canAddPassenger(player)) {
+            player.startRiding(this, true);
             if (player instanceof ServerPlayer sp) {
                 DFcraft.grantAdvancement(sp, "car_driver");
                 sp.displayClientMessage(Component.literal("🚗 WASD: Езда | Space: Дрифт | H: Сигнал | L: Фары | R: Радио"), true);
             }
             return InteractionResult.CONSUME;
         }
-        return super.mobInteract(player, hand);
+        return InteractionResult.PASS;
     }
 
     @Override
@@ -119,10 +120,8 @@ public final class SportsCarEntity extends AbstractCarEntity {
 
             float targetSteer = Mth.clamp(-steerInput * 0.42F, -0.42F, 0.42F);
             float currentSteer = Mth.lerp(0.28F, steerAngle(), targetSteer);
-            entityData.set(STEER_ANGLE, currentSteer);
 
             boolean braking = (throttle < -0.05F && velocity > 0.05F) || handbrake;
-            entityData.set(BRAKING, braking);
 
             if (handbrake) {
                 velocity *= 0.965F;
@@ -152,12 +151,21 @@ public final class SportsCarEntity extends AbstractCarEntity {
 
             float accel = velocity - prevSpeed;
             prevSpeed = velocity;
-            float pitch = Mth.clamp(-accel * 1.4F, -0.09F, 0.09F);
-            float roll = Mth.clamp(yawDelta * 0.015F, -0.11F, 0.11F);
-            entityData.set(SUSP_PITCH, Mth.lerp(0.35F, suspensionPitch(), pitch));
-            entityData.set(SUSP_ROLL, Mth.lerp(0.35F, suspensionRoll(), roll));
-            entityData.set(CAR_SPEED, velocity);
-            entityData.set(TURN_SIGNAL, Math.abs(steerInput) > 0.2F ? (steerInput > 0 ? -1 : 1) : 0);
+            float pitch = Mth.lerp(0.35F, suspensionPitch(), Mth.clamp(-accel * 1.4F, -0.09F, 0.09F));
+            float roll = Mth.lerp(0.35F, suspensionRoll(), Mth.clamp(yawDelta * 0.015F, -0.11F, 0.11F));
+            localActive = true;
+            localSpeed = velocity;
+            localSteer = currentSteer;
+            localPitch = pitch;
+            localRoll = roll;
+            if (!level().isClientSide) {
+                entityData.set(STEER_ANGLE, currentSteer);
+                entityData.set(BRAKING, braking);
+                entityData.set(SUSP_PITCH, pitch);
+                entityData.set(SUSP_ROLL, roll);
+                entityData.set(CAR_SPEED, velocity);
+                entityData.set(TURN_SIGNAL, Math.abs(steerInput) > 0.2F ? (steerInput > 0 ? -1 : 1) : 0);
+            }
 
             float rad = getYRot() * Mth.DEG_TO_RAD;
             double fwdX = -Mth.sin(rad);
@@ -192,8 +200,12 @@ public final class SportsCarEntity extends AbstractCarEntity {
 
         velocity = 0.0F;
         lateralDrift = 0.0F;
-        entityData.set(CAR_SPEED, 0.0F);
-        entityData.set(BRAKING, false);
+        localActive = false;
+        localSpeed = 0.0F;
+        if (!level().isClientSide) {
+            entityData.set(CAR_SPEED, 0.0F);
+            entityData.set(BRAKING, false);
+        }
         super.travel(travelVector);
     }
 }

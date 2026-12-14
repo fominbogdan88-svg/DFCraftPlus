@@ -34,8 +34,16 @@ public final class CyberScooterEntity extends PathfinderMob {
 
     public CyberScooterEntity(EntityType<? extends PathfinderMob> type, Level level) {
         super(type, level);
+        setPersistenceRequired();
         setCustomName(Component.translatable("entity.dfcraft.cyber_scooter"));
     }
+
+    @Override public boolean removeWhenFarAway(double distanceToClosestPlayer) { return false; }
+    @Override public boolean requiresCustomPersistence() { return true; }
+    @Override public void checkDespawn() { }
+    @Override public boolean isPickable() { return !this.isRemoved(); }
+    @Override public boolean canBeCollidedWith() { return true; }
+    @Override public boolean canBeLeashed() { return false; }
 
     public static AttributeSupplier.Builder attributes() {
         return Mob.createMobAttributes()
@@ -72,19 +80,20 @@ public final class CyberScooterEntity extends PathfinderMob {
     }
 
     @Override public InteractionResult mobInteract(Player player, InteractionHand hand) {
+        if (hand != InteractionHand.MAIN_HAND) return InteractionResult.PASS;
         if (level().isClientSide) return InteractionResult.SUCCESS;
-        if (player.isShiftKeyDown()) {
+        if (player.isShiftKeyDown() && !isVehicle()) {
             ItemStack item = new ItemStack(DFcraft.CYBER_SCOOTER_ITEM.get());
             if (!player.getInventory().add(item)) player.drop(item, false);
             level().playSound(null, blockPosition(), SoundEvents.ITEM_PICKUP, SoundSource.PLAYERS, 0.6f, 1.3f);
             discard();
             return InteractionResult.CONSUME;
         }
-        if (!isVehicle()) {
-            player.startRiding(this);
+        if (!player.isPassenger() && !isVehicle()) {
+            player.startRiding(this, true);
             return InteractionResult.CONSUME;
         }
-        return super.mobInteract(player, hand);
+        return InteractionResult.PASS;
     }
 
     @Override public boolean hurt(DamageSource source, float amount) {

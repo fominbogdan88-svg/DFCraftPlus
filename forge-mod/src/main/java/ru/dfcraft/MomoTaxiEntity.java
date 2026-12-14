@@ -99,6 +99,17 @@ public final class MomoTaxiEntity extends AbstractCarEntity {
     @Override public boolean hurt(DamageSource source, float amount) { return false; }
     @Override public boolean isPushable() { return false; }
 
+    @Override
+    protected net.minecraft.world.InteractionResult mobInteract(net.minecraft.world.entity.player.Player player, net.minecraft.world.InteractionHand hand) {
+        if (hand != net.minecraft.world.InteractionHand.MAIN_HAND) return net.minecraft.world.InteractionResult.PASS;
+        if (level().isClientSide) return net.minecraft.world.InteractionResult.SUCCESS;
+        if (player instanceof ServerPlayer sp && isDriving() && belongsTo(sp) && !sp.isPassenger()) {
+            sp.startRiding(this, true);
+            return net.minecraft.world.InteractionResult.CONSUME;
+        }
+        return net.minecraft.world.InteractionResult.PASS;
+    }
+
     @Override public void tick() {
         super.tick();
         if (level().isClientSide) return;

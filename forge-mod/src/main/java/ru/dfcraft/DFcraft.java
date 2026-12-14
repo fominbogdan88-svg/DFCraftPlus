@@ -169,8 +169,8 @@ public final class DFcraft {
     public static final RegistryObject<EntityType<NazarEntity>> NAZAR = ENTITIES.register("nazar", () ->
         EntityType.Builder.of(NazarEntity::new, MobCategory.MONSTER).sized(1.2f, 3.6f).clientTrackingRange(10).build("nazar"));
     public static final RegistryObject<EntityType<MomoTaxiEntity>> MOMO_TAXI = ENTITIES.register("momo_taxi", () ->
-        EntityType.Builder.of(MomoTaxiEntity::new, MobCategory.MISC).sized(2.2f, 2.2f)
-            .clientTrackingRange(32).updateInterval(2).build("momo_taxi"));
+        EntityType.Builder.of(MomoTaxiEntity::new, MobCategory.MISC).sized(2.3f, 1.75f)
+            .clientTrackingRange(64).updateInterval(1).setShouldReceiveVelocityUpdates(true).build("momo_taxi"));
     public static final RegistryObject<EntityType<KarinaEntity>> KARINA = ENTITIES.register("karina", () ->
         EntityType.Builder.of(KarinaEntity::new, MobCategory.CREATURE).sized(0.6f, 1.8f)
             .clientTrackingRange(10).updateInterval(3).build("karina"));
@@ -185,10 +185,10 @@ public final class DFcraft {
             .clientTrackingRange(10).updateInterval(3).build("mamo"));
     public static final RegistryObject<EntityType<CyberScooterEntity>> CYBER_SCOOTER = ENTITIES.register("cyber_scooter", () ->
         EntityType.Builder.of(CyberScooterEntity::new, MobCategory.MISC).sized(0.85f, 1.15f)
-            .clientTrackingRange(16).updateInterval(2).build("cyber_scooter"));
+            .clientTrackingRange(48).updateInterval(1).setShouldReceiveVelocityUpdates(true).build("cyber_scooter"));
     public static final RegistryObject<EntityType<SportsCarEntity>> SPORTS_CAR = ENTITIES.register("sports_car", () ->
-        EntityType.Builder.of(SportsCarEntity::new, MobCategory.MISC).sized(2.2f, 1.85f)
-            .clientTrackingRange(32).updateInterval(2).build("sports_car"));
+        EntityType.Builder.of(SportsCarEntity::new, MobCategory.MISC).sized(2.3f, 1.75f)
+            .clientTrackingRange(64).updateInterval(1).setShouldReceiveVelocityUpdates(true).build("sports_car"));
     public static final RegistryObject<EntityType<MathTutorEntity>> MATH_TUTOR = ENTITIES.register("math_tutor", () ->
         EntityType.Builder.of(MathTutorEntity::new, MobCategory.CREATURE).sized(0.6f, 1.9f)
             .clientTrackingRange(16).updateInterval(3).build("math_tutor"));
