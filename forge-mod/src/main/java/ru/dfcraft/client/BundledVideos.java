@@ -54,11 +54,10 @@ final class BundledVideos {
         ZipEntry entry;
         while ((entry = archive.getNextEntry()) != null) {
             try {
-                if (entry.isDirectory() || !entry.getName().endsWith(".jpg")) continue;
+                if (entry.isDirectory() || !entry.getName().toLowerCase(java.util.Locale.ROOT).endsWith(".jpg")) continue;
                 byte[] encoded = archive.readAllBytes();
                 BufferedImage image = ImageIO.read(new ByteArrayInputStream(encoded));
-                if (image == null)
-                    throw new IOException("Invalid frame in bundled video: " + entry.getName());
+                if (image == null) continue;
                 if (image.getWidth() != FRAME_WIDTH || image.getHeight() != FRAME_HEIGHT) {
                     BufferedImage scaled = new BufferedImage(FRAME_WIDTH, FRAME_HEIGHT, BufferedImage.TYPE_INT_ARGB);
                     Graphics2D g = scaled.createGraphics();

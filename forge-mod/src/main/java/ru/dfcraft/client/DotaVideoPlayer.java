@@ -145,7 +145,7 @@ public final class DotaVideoPlayer {
         try (ZipInputStream archive = BundledVideos.openFrames(clip)) {
             for (int frameIndex = 0; frameIndex < clip.frameCount(); frameIndex++) {
                 if (!isCurrent(run)) return false;
-                if (!BundledVideos.readNextFrame(archive, frame)) return false;
+                if (!BundledVideos.readNextFrame(archive, frame)) return frameIndex > 0;
 
                 if (frameIndex > 0) {
                     long frameInterval = Math.round(1_000_000_000.0 / clip.fps() / DiAftermath.playbackSpeed());
@@ -358,7 +358,7 @@ public final class DotaVideoPlayer {
 
     private static void startAudioOnClientThread(int run, BundledVideos.Clip clip) {
         Minecraft.getInstance().execute(() -> {
-            if (isCurrent(run)) VIDEO_AUDIO.start(clip);
+            if (isCurrent(run)) VIDEO_AUDIO.start(clip, run);
         });
     }
 

@@ -15,10 +15,11 @@ import ru.dfcraft.PotassiumWidth;
 import java.util.HashMap;
 import java.util.Map;
 
-/** Mirrors server potassium width state to player dimensions and rendered player models. */
+/** Mirrors potassium width and protein bulk scaling to player dimensions and rendered models. */
 @Mod.EventBusSubscriber(modid = DFcraft.ID, value = Dist.CLIENT)
 public final class PotassiumWidthClient {
     private static final Map<Integer, Integer> POTASSIUM_BY_ENTITY = new HashMap<>();
+    private static final Map<Integer, Integer> PROTEIN_BY_ENTITY = new HashMap<>();
     private static final Map<Integer, Float> APPLIED_RENDER_SCALE = new HashMap<>();
 
     static {
@@ -35,11 +36,16 @@ public final class PotassiumWidthClient {
         }
     }
 
+    public static void receiveProtein(int entityId, int proteinGrams) {
+        PROTEIN_BY_ENTITY.put(entityId, proteinGrams);
+    }
+
     @SubscribeEvent
     public static void tick(TickEvent.ClientTickEvent.Post event) {
         Minecraft client = Minecraft.getInstance();
         if (client.level == null) {
             POTASSIUM_BY_ENTITY.clear();
+            PROTEIN_BY_ENTITY.clear();
             APPLIED_RENDER_SCALE.clear();
             return;
         }
@@ -52,7 +58,7 @@ public final class PotassiumWidthClient {
     @SubscribeEvent
     public static void renderPre(RenderPlayerEvent.Pre event) {
         float scale = (float) widthScale(event.getEntity());
-        if (scale < 0.999F) {
+        if (Math.abs(scale - 1.0F) > 0.002F) {
             APPLIED_RENDER_SCALE.put(event.getEntity().getId(), scale);
             event.getPoseStack().scale(scale, 1.0F, scale);
         } else {
@@ -63,14 +69,15 @@ public final class PotassiumWidthClient {
     @SubscribeEvent
     public static void renderPost(RenderPlayerEvent.Post event) {
         Float applied = APPLIED_RENDER_SCALE.remove(event.getEntity().getId());
-        if (applied != null && applied > 0.0F && applied < 0.999F) {
+        if (applied != null && applied > 0.01F) {
             PoseStack pose = event.getPoseStack();
             pose.scale(1.0F / applied, 1.0F, 1.0F / applied);
         }
     }
 
     private static double widthScale(Player player) {
-        return NutritionSystem.potassiumWidthScale(POTASSIUM_BY_ENTITY.getOrDefault(
-            player.getId(), NutritionSystem.INITIAL_POTASSIUM_MG));
+        int pot = POTASSIUM_BY_ENTITY.getOrDefault(player.getId(), NutritionSystem.INITIAL_POTASSIUM_MG);
+        int prot = PROTEIN_BY_ENTITY.getOrDefault(player.getId(), 0);
+        return NutritionSystem.potassiumWidthScale(pot) * NutritionSystem.proteinBulkScale(prot);
     }
 }

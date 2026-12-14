@@ -8,6 +8,7 @@ import net.minecraftforge.network.NetworkDirection;
 import net.minecraftforge.network.PacketDistributor;
 import net.minecraftforge.network.SimpleChannel;
 import ru.dfcraft.client.DotaVideoPlayer;
+import ru.dfcraft.client.GreyWorldHallucinations;
 import ru.dfcraft.client.LipstickAlert;
 import ru.dfcraft.client.PhoneClientState;
 import ru.dfcraft.client.PotassiumWidthClient;
@@ -21,6 +22,11 @@ public final class PhoneNetwork {
     public record ScreenAlert(int durationTicks) { }
     public record AftermathCue(int durationTicks) { }
     public record PotassiumWidthSync(int entityId, int potassiumMg) { }
+    public record ProteinBulkSync(int entityId, int proteinGrams) { }
+    public record CarInputPacket(int entityId, boolean handbrake, boolean horn, boolean toggleLights, boolean toggleRadio, int turnSignal) { }
+    public record ProteinTransferPacket(int targetEntityId, int blockX, int blockY, int blockZ, int amount) { }
+    public record HallucinationCuePacket(int kind, int intensity) { }
+
     public record State(int dopamine, String status, String session, int timer, int cooldown, int views,
                         int dotaChoice, int dotaStep, boolean dotaCompleted, String octopusChat,
                         String doubleWhopperChat, boolean spotifyActive, boolean spotifyPaused,
@@ -32,8 +38,16 @@ public final class PhoneNetwork {
                         int gpuLevel, int watchSteps, int watchStreak,
                         boolean streamActive, int streamViewers, int streamTimer, int streamSubs, String streamChat) { }
 
+    public record ExtraState(int battery, boolean charging, int phoneSkin, int ringtone,
+                             int unlockedSkinsMask, int unlockedRingtonesMask, int detoxLockSeconds,
+                             int streamDailyTicksUsed, int vodkaTripTicks, int addiction,
+                             int notifId, String notifSender, String notifText,
+                             boolean mathCallActive, int mathTutorIndex, String mathTutorName,
+                             String mathQuestion, String mathOpt0, String mathOpt1, String mathOpt2, String mathOpt3,
+                             int mathTimeLeft, int deliverySeconds, String deliveryLabel, int mamoFails) { }
+
     private static final SimpleChannel CHANNEL = ChannelBuilder.named("dfcraft:phone")
-        .networkProtocolVersion(19).simpleChannel();
+        .networkProtocolVersion(20).simpleChannel();
 
     static {
         CHANNEL.messageBuilder(Action.class, NetworkDirection.PLAY_TO_SERVER)
@@ -42,13 +56,24 @@ public final class PhoneNetwork {
             .consumerMainThread((msg, ctx) -> {
                 ServerPlayer p = ctx.getSender();
                 if (p == null) return;
-                if (msg.action().equals("trial_answer")) { GreyWorld.answer(p, msg.text()); return; }
-                if (msg.action().equals("air_jump")) { YouthSystems.handleAirJump(p); return; }
-                if (msg.action().equals("taxi_request")) MomoTaxiService.request(p, msg.text());
-                else if (msg.action().equals("taxi_cancel")) MomoTaxiService.cancel(p);
-                else if (msg.action().equals("group_message")) DFcraft.doubleWhopperChat(p, msg.text());
-                else if (msg.action().equals("octo_message")) DFcraft.octopusChat(p, msg.text());
-                else if (!msg.action().equals("sync")) DFcraft.action(p, msg.action(), msg.text());
+                String act = msg.action();
+                if (act.equals("trial_answer")) { GreyWorld.answer(p, msg.text()); return; }
+                if (act.equals("air_jump")) { YouthSystems.handleAirJump(p); return; }
+                if (act.equals("math_answer") || act.equals("math_ignore")) {
+                    MathTutorService.handleAction(p, act, msg.text());
+                    sync(p);
+                    return;
+                }
+                if (act.equals("taxi_request")) MomoTaxiService.request(p, msg.text());
+                else if (act.equals("taxi_cancel")) MomoTaxiService.cancel(p);
+                else if (act.equals("group_message")) DFcraft.doubleWhopperChat(p, msg.text());
+                else if (act.equals("octo_message")) DFcraft.octopusChat(p, msg.text());
+                else if (act.startsWith("delivery_") || act.equals("clicker_tap") || act.startsWith("skin_")
+                    || act.startsWith("ringtone_") || act.equals("summon_scooter") || act.startsWith("notif_")) {
+                    PhoneAppsService.handleAction(p, act, msg.text());
+                } else if (!act.equals("sync")) {
+                    DFcraft.action(p, act, msg.text());
+                }
                 sync(p);
             }).add();
 
@@ -83,6 +108,31 @@ public final class PhoneNetwork {
                 buf.readVarInt(), buf.readVarInt(), buf.readVarInt(),
                 buf.readBoolean(), buf.readVarInt(), buf.readVarInt(), buf.readVarInt(), buf.readUtf(256)))
             .consumerMainThread((msg, ctx) -> DistExecutor.unsafeRunWhenOn(Dist.CLIENT, () -> () -> PhoneClientState.receive(msg)))
+            .add();
+
+        CHANNEL.messageBuilder(ExtraState.class, NetworkDirection.PLAY_TO_CLIENT)
+            .encoder((msg, buf) -> {
+                buf.writeVarInt(msg.battery()); buf.writeBoolean(msg.charging());
+                buf.writeVarInt(msg.phoneSkin()); buf.writeVarInt(msg.ringtone());
+                buf.writeVarInt(msg.unlockedSkinsMask()); buf.writeVarInt(msg.unlockedRingtonesMask());
+                buf.writeVarInt(msg.detoxLockSeconds()); buf.writeVarInt(msg.streamDailyTicksUsed());
+                buf.writeVarInt(msg.vodkaTripTicks()); buf.writeVarInt(msg.addiction());
+                buf.writeVarInt(msg.notifId()); buf.writeUtf(msg.notifSender(), 64); buf.writeUtf(msg.notifText(), 256);
+                buf.writeBoolean(msg.mathCallActive()); buf.writeVarInt(msg.mathTutorIndex());
+                buf.writeUtf(msg.mathTutorName(), 64); buf.writeUtf(msg.mathQuestion(), 256);
+                buf.writeUtf(msg.mathOpt0(), 96); buf.writeUtf(msg.mathOpt1(), 96);
+                buf.writeUtf(msg.mathOpt2(), 96); buf.writeUtf(msg.mathOpt3(), 96);
+                buf.writeVarInt(msg.mathTimeLeft()); buf.writeVarInt(msg.deliverySeconds());
+                buf.writeUtf(msg.deliveryLabel(), 96); buf.writeVarInt(msg.mamoFails());
+            })
+            .decoder(buf -> new ExtraState(
+                buf.readVarInt(), buf.readBoolean(), buf.readVarInt(), buf.readVarInt(),
+                buf.readVarInt(), buf.readVarInt(), buf.readVarInt(), buf.readVarInt(),
+                buf.readVarInt(), buf.readVarInt(), buf.readVarInt(), buf.readUtf(64), buf.readUtf(256),
+                buf.readBoolean(), buf.readVarInt(), buf.readUtf(64), buf.readUtf(256),
+                buf.readUtf(96), buf.readUtf(96), buf.readUtf(96), buf.readUtf(96),
+                buf.readVarInt(), buf.readVarInt(), buf.readUtf(96), buf.readVarInt()))
+            .consumerMainThread((msg, ctx) -> DistExecutor.unsafeRunWhenOn(Dist.CLIENT, () -> () -> PhoneClientState.receiveExtra(msg)))
             .add();
 
         CHANNEL.messageBuilder(Trial.class, NetworkDirection.PLAY_TO_CLIENT)
@@ -129,12 +179,59 @@ public final class PhoneNetwork {
                 () -> () -> PotassiumWidthClient.receive(msg.entityId(), msg.potassiumMg())))
             .add();
 
+        CHANNEL.messageBuilder(ProteinBulkSync.class, NetworkDirection.PLAY_TO_CLIENT)
+            .encoder((msg, buf) -> { buf.writeVarInt(msg.entityId()); buf.writeVarInt(msg.proteinGrams()); })
+            .decoder(buf -> new ProteinBulkSync(buf.readVarInt(), buf.readVarInt()))
+            .consumerMainThread((msg, ctx) -> DistExecutor.unsafeRunWhenOn(Dist.CLIENT,
+                () -> () -> PotassiumWidthClient.receiveProtein(msg.entityId(), msg.proteinGrams())))
+            .add();
+
+        CHANNEL.messageBuilder(CarInputPacket.class, NetworkDirection.PLAY_TO_SERVER)
+            .encoder((msg, buf) -> {
+                buf.writeVarInt(msg.entityId()); buf.writeBoolean(msg.handbrake()); buf.writeBoolean(msg.horn());
+                buf.writeBoolean(msg.toggleLights()); buf.writeBoolean(msg.toggleRadio()); buf.writeVarInt(msg.turnSignal());
+            })
+            .decoder(buf -> new CarInputPacket(buf.readVarInt(), buf.readBoolean(), buf.readBoolean(),
+                buf.readBoolean(), buf.readBoolean(), buf.readVarInt()))
+            .consumerMainThread((msg, ctx) -> {
+                ServerPlayer p = ctx.getSender();
+                if (p != null) AbstractCarEntity.handleDriverPacket(p, msg);
+            }).add();
+
+        CHANNEL.messageBuilder(ProteinTransferPacket.class, NetworkDirection.PLAY_TO_SERVER)
+            .encoder((msg, buf) -> {
+                buf.writeVarInt(msg.targetEntityId()); buf.writeVarInt(msg.blockX());
+                buf.writeVarInt(msg.blockY()); buf.writeVarInt(msg.blockZ()); buf.writeVarInt(msg.amount());
+            })
+            .decoder(buf -> new ProteinTransferPacket(buf.readVarInt(), buf.readVarInt(),
+                buf.readVarInt(), buf.readVarInt(), buf.readVarInt()))
+            .consumerMainThread((msg, ctx) -> {
+                ServerPlayer p = ctx.getSender();
+                if (p != null) DFcraft.handleProteinTransfer(p, msg.targetEntityId(), msg.blockX(), msg.blockY(), msg.blockZ(), msg.amount());
+            }).add();
+
+        CHANNEL.messageBuilder(HallucinationCuePacket.class, NetworkDirection.PLAY_TO_CLIENT)
+            .encoder((msg, buf) -> { buf.writeVarInt(msg.kind()); buf.writeVarInt(msg.intensity()); })
+            .decoder(buf -> new HallucinationCuePacket(buf.readVarInt(), buf.readVarInt()))
+            .consumerMainThread((msg, ctx) -> DistExecutor.unsafeRunWhenOn(Dist.CLIENT,
+                () -> () -> GreyWorldHallucinations.trigger(msg.kind(), msg.intensity())))
+            .add();
+
         CHANNEL.build();
     }
 
     private PhoneNetwork() { }
     public static void init() { }
     public static void send(String action, String text) { CHANNEL.send(new Action(action, text), PacketDistributor.SERVER.noArg()); }
+    public static void sendCarInput(int entityId, boolean handbrake, boolean horn, boolean toggleLights, boolean toggleRadio, int turnSignal) {
+        CHANNEL.send(new CarInputPacket(entityId, handbrake, horn, toggleLights, toggleRadio, turnSignal), PacketDistributor.SERVER.noArg());
+    }
+    public static void sendProteinTransfer(int entityId, int bx, int by, int bz, int amount) {
+        CHANNEL.send(new ProteinTransferPacket(entityId, bx, by, bz, amount), PacketDistributor.SERVER.noArg());
+    }
+    public static void sendHallucination(ServerPlayer p, int kind, int intensity) {
+        CHANNEL.send(new HallucinationCuePacket(kind, intensity), PacketDistributor.PLAYER.with(p));
+    }
 
     static void openTrial(ServerPlayer p, String[] options, String feedback) {
         CHANNEL.send(new Trial(options, feedback, false), PacketDistributor.PLAYER.with(p));
@@ -146,9 +243,14 @@ public final class PhoneNetwork {
         CHANNEL.send(new PotassiumWidthSync(target.getId(), potassiumMg),
             PacketDistributor.TRACKING_ENTITY_AND_SELF.with(target));
     }
+    static void broadcastProteinBulk(ServerPlayer target, int proteinGrams) {
+        CHANNEL.send(new ProteinBulkSync(target.getId(), proteinGrams),
+            PacketDistributor.TRACKING_ENTITY_AND_SELF.with(target));
+    }
     static void sendPotassiumWidthToTracker(ServerPlayer viewer, ServerPlayer target) {
-        int potassiumMg = NutritionSystem.potassiumMg(DFcraft.state(target));
-        CHANNEL.send(new PotassiumWidthSync(target.getId(), potassiumMg), PacketDistributor.PLAYER.with(viewer));
+        var st = DFcraft.state(target);
+        CHANNEL.send(new PotassiumWidthSync(target.getId(), NutritionSystem.potassiumMg(st)), PacketDistributor.PLAYER.with(viewer));
+        CHANNEL.send(new ProteinBulkSync(target.getId(), NutritionSystem.proteinGrams(st)), PacketDistributor.PLAYER.with(viewer));
     }
     static void cueDotaVideo(ServerPlayer p, int preferredClip) {
         CHANNEL.send(new DotaVideoCue(Math.floorMod(preferredClip, 2)), PacketDistributor.PLAYER.with(p));
@@ -196,9 +298,28 @@ public final class PhoneNetwork {
             mmr, s.getInt("dotaStage"), s.getString("dotaHero"), s.getInt("dotaGold"), s.getString("dotaLog"),
             s.getInt("tiktokLikes"), Math.max(0, s.getInt("hypeCoins")), Math.max(0, s.getInt("dfCoins")),
             YouthSystems.marketPrice(), YouthSystems.marketTrend(), gpu,
-            s.getInt("watchSteps"), s.getInt("watchStreak"),
+            0, 0,
             s.getBoolean("streamActive"), s.getInt("streamViewers"), s.getInt("streamTimer"),
             s.getInt("streamSubs"), s.getString("streamChat")),
+            PacketDistributor.PLAYER.with(p));
+
+        boolean mathActive = s.getBoolean("mathCallActive");
+        int tutorIdx = s.getInt("mathTutorIndex");
+        int qIdx = s.getInt("mathQuestionIndex");
+        MathTutorCatalog.Task task = MathTutorCatalog.task(qIdx);
+        CHANNEL.send(new ExtraState(
+            PhoneBatteryService.battery(s), PhoneBatteryService.isCharging(s),
+            s.getInt("phoneSkin"), s.getInt("phoneRingtone"),
+            s.getInt("unlockedSkinsMask") | 1, s.getInt("unlockedRingtonesMask") | 1,
+            DigitalDetoxSafeBlock.lockSeconds(s), s.getInt("streamDailyTicksUsed"),
+            s.getInt("vodkaTripTicks"), Math.clamp(s.getInt("addiction"), 0, 100),
+            s.getInt("pushNotifId"), s.getString("pushSender"), s.getString("pushText"),
+            mathActive, tutorIdx, MathTutorCatalog.tutorName(tutorIdx),
+            mathActive ? task.question() : "",
+            mathActive ? task.options()[0] : "", mathActive ? task.options()[1] : "",
+            mathActive ? task.options()[2] : "", mathActive ? task.options()[3] : "",
+            s.getInt("mathCallTimeLeft"), s.getInt("appDeliverySec"),
+            s.getString("appDeliveryLabel"), s.getInt("mamoViolations")),
             PacketDistributor.PLAYER.with(p));
     }
 }

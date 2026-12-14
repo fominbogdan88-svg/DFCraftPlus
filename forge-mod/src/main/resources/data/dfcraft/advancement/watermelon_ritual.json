@@ -1,0 +1,12 @@
+{
+  "parent": "dfcraft:high_protein",
+  "display": {
+    "icon": { "id": "dfcraft:holed_melon" },
+    "title": { "text": "Арбузный ритуал" },
+    "description": { "text": "Передайте белок в арбуз клавишей G." },
+    "frame": "task",
+    "show_toast": true,
+    "announce_to_chat": true
+  },
+  "criteria": { "ritual": { "trigger": "minecraft:impossible" } }
+}

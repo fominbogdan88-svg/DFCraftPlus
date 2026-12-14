@@ -38,10 +38,10 @@ public final class NazarArena {
     static boolean inside(Player p) { return p.level().dimension().equals(DIMENSION); }
     private static int ox(UUID id) { return ((int)(id.getMostSignificantBits() & 0x3ffffL) - 131072) * 64; }
     private static int oz(UUID id) { return ((int)(id.getLeastSignificantBits() & 0x3ffffL) - 131072) * 64; }
-    private static BlockPos pos(UUID host, int x, int y, int z) { return new BlockPos(ox(host)+x, y, oz(host)+z); }
+    private static BlockPos pos(UUID host, int x, int y, int z) { return NazarDachaBuilder.pos(host, x, y, z); }
     private static void say(ServerPlayer p, String s) { p.sendSystemMessage(Component.literal(s)); }
     private static boolean near(ServerPlayer p, BlockPos b) {
-        return p.distanceToSqr(b.getX()+.5, b.getY()+.5, b.getZ()+.5) < 20;
+        return p.distanceToSqr(b.getX()+.5, b.getY()+.5, b.getZ()+.5) < 25;
     }
     private static NazarEntity boss(ServerLevel level, CompoundTag s) {
         if (!s.hasUUID("nazarBoss")) return null;
@@ -60,17 +60,7 @@ public final class NazarArena {
             .withStyle(style -> style.withClickEvent(new ClickEvent(ClickEvent.Action.RUN_COMMAND, "/batyok start")))));
     }
     private static void build(ServerLevel level, UUID host) {
-        for (int x = 0; x <= 26; x++) for (int z = 0; z <= 18; z++) for (int y = 64; y <= 70; y++) {
-            boolean wall = x == 0 || x == 26 || z == 0 || z == 18 || y == 64 || y == 70;
-            level.setBlockAndUpdate(pos(host,x,y,z), wall ? Blocks.DEEPSLATE_TILES.defaultBlockState() : Blocks.AIR.defaultBlockState());
-        }
-        for (int[] p : new int[][]{{4,3},{22,3},{13,15}})
-            level.setBlockAndUpdate(pos(host,p[0],65,p[1]), Blocks.REDSTONE_LAMP.defaultBlockState());
-        level.setBlockAndUpdate(pos(host,13,65,9), Blocks.PURPLE_GLAZED_TERRACOTTA.defaultBlockState());
-        for (int[] note : new int[][]{{3, 8}, {13, 12}, {23, 8}})
-            level.setBlockAndUpdate(pos(host, note[0], 65, note[1]), Blocks.LECTERN.defaultBlockState());
-        for (int x=3; x<25; x+=5) for (int z=3; z<18; z+=5)
-            level.setBlockAndUpdate(pos(host,x,70,z), Blocks.SEA_LANTERN.defaultBlockState());
+        NazarDachaBuilder.build(level, host);
     }
     private static boolean rememberAndMove(ServerPlayer p, ServerLevel arena, UUID host, UUID bossId) {
         CompoundTag s = DFcraft.state(p);
@@ -79,15 +69,15 @@ public final class NazarArena {
         s.putFloat("nazarReturnYaw", p.getYRot()); s.putFloat("nazarReturnPitch", p.getXRot());
         s.putUUID("nazarHost", host); s.putUUID("nazarBoss", bossId); s.putBoolean("nazarActive", true);
         s.putBoolean("nazarWon", false); s.putBoolean("nazarBadgeGranted", false);
-        BlockPos entrance = pos(host, 13, 65, 16);
-        if (!p.teleportTo(arena, entrance.getX()+.5, entrance.getY(), entrance.getZ()+.5, Set.of(), p.getYRot(), p.getXRot())) {
+        BlockPos entrance = pos(host, NazarDachaBuilder.PLAYER_SPAWN[0], NazarDachaBuilder.PLAYER_SPAWN[1], NazarDachaBuilder.PLAYER_SPAWN[2]);
+        if (!p.teleportTo(arena, entrance.getX()+.5, entrance.getY(), entrance.getZ()+.5, Set.of(), 180f, 0f)) {
             s.putBoolean("nazarActive", false);
             return false;
         }
         p.playNotifySound(SoundEvents.ENDERMAN_STARE, SoundSource.AMBIENT, .45f, .7f);
-        say(p, "В офисе видны три кафедры с записями Батёка. ПКМ — прочитать.");
-        say(p, "Батёк: Ты думал, что выбирал сам? Мы показывали тебе то, что ты хотел увидеть.");
-        say(p, "Вы в офисе OCTOPUS. Во второй фазе отключите три экрана, в третьей — центральный.");
+        say(p, "Вы на Даче Назара! На участке: особняк, баня, сарай, туалет и беседка.");
+        say(p, "Батёк: Накосячил с заданиями Момо? Теперь поговорим по-мужски на даче!");
+        say(p, "Во 2-й фазе отключите 3 реле (особняк, баня, сарай), в 3-й — ядро в центре беседки.");
         return true;
     }
     static int start(ServerPlayer p) { return start(p, false, false, false); }
@@ -115,17 +105,17 @@ public final class NazarArena {
         ServerLevel arena = p.getServer().getLevel(DIMENSION);
         if (arena == null) { say(p, "Офис сейчас недоступен."); return 0; }
         UUID host = p.getUUID();
-        BlockPos middle = pos(host,13,65,9);
-        AABB bounds = new AABB(middle).inflate(40);
+        BlockPos middle = pos(host, 24, 65, 24);
+        AABB bounds = new AABB(middle).inflate(48);
         // Do not overwrite an ongoing fight belonging to this host.
         if (!arena.getEntitiesOfClass(NazarEntity.class,bounds).isEmpty()) { say(p, "Встреча уже идёт."); return 0; }
         build(arena,host);
         NazarEntity n = DFcraft.NAZAR.get().create(arena);
         if (n == null) { say(p, "Не удалось подготовить встречу."); return 0; }
-        BlockPos bossSpawn = pos(host, 13, 65, 6);
+        BlockPos bossSpawn = pos(host, NazarDachaBuilder.BOSS_SPAWN[0], NazarDachaBuilder.BOSS_SPAWN[1], NazarDachaBuilder.BOSS_SPAWN[2]);
         n.getPersistentData().putInt("nazarOriginX", ox(host));
         n.getPersistentData().putInt("nazarOriginZ", oz(host));
-        n.moveTo(bossSpawn.getX()+.5, 65, bossSpawn.getZ()+.5, 0, 0);
+        n.moveTo(bossSpawn.getX()+.5, bossSpawn.getY(), bossSpawn.getZ()+.5, 0, 0);
         if (!arena.addFreshEntity(n)) { n.discard(); return 0; }
         if (!rememberAndMove(p,arena,host,n.getUUID())) { n.discard(); say(p, "Не удалось телепортироваться в офис."); return 0; }
         s.putBoolean("nazarAutoEncountered", true);
@@ -182,11 +172,15 @@ public final class NazarArena {
             var gapples = new net.minecraft.world.item.ItemStack(net.minecraft.world.item.Items.GOLDEN_APPLE, 2);
             var drink = new net.minecraft.world.item.ItemStack(DFcraft.ENERGY_DRINK.get(), 1);
             var crate = new net.minecraft.world.item.ItemStack(DFcraft.HYPE_CRATE.get(), 1);
-            for (var drop : new net.minecraft.world.item.ItemStack[]{diamonds, gapples, drink, crate}) {
+            var car = new net.minecraft.world.item.ItemStack(DFcraft.SPORTS_CAR_ITEM.get(), 1);
+            var vodka = new net.minecraft.world.item.ItemStack(DFcraft.VODKA_HUSKY.get(), 1);
+            var powerbank = new net.minecraft.world.item.ItemStack(DFcraft.POWERBANK.get(), 1);
+            for (var drop : new net.minecraft.world.item.ItemStack[]{diamonds, gapples, drink, crate, car, vodka, powerbank}) {
                 if (!p.getInventory().add(drop)) p.drop(drop, false);
             }
             YouthSystems.addHypeCoins(p, 300);
-            say(p, "Награда за победу над Батёком: 500 опыта, 8 алмазов, 2 золотых яблока, HYPER MONSTER, HYPE DROP и +300 Хайпкоинов!");
+            DFcraft.grantAdvancement(p, "batyok_defeated");
+            say(p, "Награда за победу на Даче Назара: Спорткар, Водка «Хаски», Пауэрбанк, 8 алмазов, 2 ЗЯ, 500 опыта и +300 HC!");
         }
         if (victory && s.getBoolean("nazarFromMamo")) {
             s.putBoolean("nazarFromMamo", false);
@@ -242,14 +236,14 @@ public final class NazarArena {
         CompoundTag s=DFcraft.state(p);
         if (!s.getBoolean("nazarActive") || !s.hasUUID("nazarHost")) return;
         UUID host=s.getUUID("nazarHost");
-        int[][] notePositions = {{3,8},{13,12},{23,8}};
+        int[][] notePositions = NazarDachaBuilder.LECTERNS;
         String[] notes = {
             "Запись Батёка 1: OCTOPUS начинался как проект помощи. Мы хотели, чтобы никто больше не чувствовал пустоты.",
             "Запись Батёка 2: Чем дольше человек пользуется телефоном, тем больше ему нужно. Некоторые называют это зависимостью. Нам сказали называть это заботой.",
             "Запись Батёка 3: Ди не работает на нас. Он приходит, когда всё заканчивается. Руководство боится, что он однажды отпустит их всех."
         };
         for (int i = 0; i < notePositions.length; i++) {
-            BlockPos note = pos(host, notePositions[i][0], 65, notePositions[i][1]);
+            BlockPos note = pos(host, notePositions[i][0], notePositions[i][1], notePositions[i][2]);
             if (event.getPos().equals(note) && near(p, note)) {
                 say(p, notes[i]);
                 s.putInt("nazarNotesRead", s.getInt("nazarNotesRead") | (1 << i));
@@ -260,20 +254,20 @@ public final class NazarArena {
         NazarEntity n=boss((ServerLevel)p.level(),s);
         if (n==null) return;
         if (n.getHealth()<=n.getMaxHealth()*2f/3f && n.screenMask()!=7) {
-            int[][] screens={{4,3},{22,3},{13,15}};
+            int[][] screens=NazarDachaBuilder.RELAYS;
             for (int i=0;i<screens.length;i++) {
-                BlockPos screen=pos(host,screens[i][0],65,screens[i][1]);
+                BlockPos screen=pos(host,screens[i][0],screens[i][1],screens[i][2]);
                 int bit=1<<i;
                 if (event.getPos().equals(screen) && near(p,screen) && (n.screenMask()&bit)==0) {
                     n.setScreenMask(n.screenMask()|bit);
                     ((ServerLevel)p.level()).setBlockAndUpdate(screen,Blocks.GRAY_CONCRETE.defaultBlockState());
-                    say(p,"Экран отключён (" + Integer.bitCount(n.screenMask()) + "/3).");
+                    say(p,"Реле дачи отключено (" + Integer.bitCount(n.screenMask()) + "/3).");
                     if (n.screenMask() == 7) say(p,"Щит временно снят — атакуйте Батёка!");
                     return;
                 }
             }
         }
-        BlockPos last=pos(host,13,65,9);
+        BlockPos last=pos(host,NazarDachaBuilder.FINAL_CORE[0],NazarDachaBuilder.FINAL_CORE[1],NazarDachaBuilder.FINAL_CORE[2]);
         if (event.getPos().equals(last) && near(p,last) && n.screenMask()==7 &&
             n.getHealth()<=n.getMaxHealth()/3f && !n.finalScreen()) {
             n.setFinalScreen();
@@ -301,21 +295,7 @@ public final class NazarArena {
     @SubscribeEvent public void tick(TickEvent.PlayerTickEvent.Post event) {
         if (!(event.player instanceof ServerPlayer p)) return;
         CompoundTag s=DFcraft.state(p);
-        if (p.tickCount % 20 == 0 && !s.getBoolean("nazarAutoEncountered")) {
-            boolean eligible = !s.getBoolean("freedom") && !s.getBoolean("nazarActive") &&
-                !p.isCreative() && !p.isSpectator() && p.isAlive() &&
-                p.level().dimension().equals(Level.OVERWORLD) && s.getInt("addiction") >= REQUIRED_ADDICTION;
-            if (!eligible) s.putInt("nazarAutoSeconds", 0);
-            else {
-                int elapsed = s.getInt("nazarAutoSeconds") + 1;
-                s.putInt("nazarAutoSeconds", elapsed);
-                if (elapsed == 1) say(p, "OCTOPUS: Мы давно наблюдаем за вами. Скоро состоится встреча.");
-                if (elapsed == 50) say(p, "OCTOPUS: Приготовьтесь. Батёк уже ждёт вас.");
-                if (elapsed >= 60) {
-                    if (start(p, true, false) != 1) s.putInt("nazarAutoSeconds", 45);
-                }
-            }
-        }
+        // Dad ("Батёк") boss spawns ONLY after failing Momo/Mamo's quest 3 times (handled in MamoService) or via replay/testing.
         if (p.tickCount % 100 != 0 || !s.getBoolean("nazarActive")) return;
         ServerLevel arena = p.getServer().getLevel(DIMENSION);
         boolean savedVictory = arena != null && s.hasUUID("nazarBoss") && NazarResults.of(arena).won(s.getUUID("nazarBoss"));

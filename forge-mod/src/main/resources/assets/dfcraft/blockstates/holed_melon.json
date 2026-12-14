@@ -1,0 +1,8 @@
+{
+  "variants": {
+    "facing=north": { "model": "dfcraft:block/holed_melon" },
+    "facing=east":  { "model": "dfcraft:block/holed_melon", "y": 90 },
+    "facing=south": { "model": "dfcraft:block/holed_melon", "y": 180 },
+    "facing=west":  { "model": "dfcraft:block/holed_melon", "y": 270 }
+  }
+}

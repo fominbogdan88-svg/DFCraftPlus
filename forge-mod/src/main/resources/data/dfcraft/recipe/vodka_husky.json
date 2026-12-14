@@ -1,0 +1,12 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "misc",
+  "pattern": [" S ", "WBW", " I "],
+  "key": {
+    "S": {"item": "minecraft:sugar"},
+    "W": {"item": "minecraft:wheat"},
+    "B": {"item": "minecraft:glass_bottle"},
+    "I": {"item": "minecraft:ice"}
+  },
+  "result": {"id": "dfcraft:vodka_husky", "count": 1}
+}

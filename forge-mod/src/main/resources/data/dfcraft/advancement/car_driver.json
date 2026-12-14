@@ -1,0 +1,12 @@
+{
+  "parent": "dfcraft:root",
+  "display": {
+    "icon": { "id": "dfcraft:sports_car" },
+    "title": { "text": "Форсаж на дачу" },
+    "description": { "text": "Сядьте за руль спорткара и дайте угла в дрифте." },
+    "frame": "task",
+    "show_toast": true,
+    "announce_to_chat": true
+  },
+  "criteria": { "drive": { "trigger": "minecraft:impossible" } }
+}

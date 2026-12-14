@@ -1,0 +1,12 @@
+{
+  "parent": "dfcraft:first_phone",
+  "display": {
+    "icon": { "id": "dfcraft:detox_safe" },
+    "title": { "text": "Железная воля" },
+    "description": { "text": "Уберите телефон в сейф цифрового детокса на 3 минуты." },
+    "frame": "goal",
+    "show_toast": true,
+    "announce_to_chat": true
+  },
+  "criteria": { "locked": { "trigger": "minecraft:impossible" } }
+}

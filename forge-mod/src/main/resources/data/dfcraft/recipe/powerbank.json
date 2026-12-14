@@ -1,0 +1,12 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "misc",
+  "pattern": ["IRI", "GCG", "IRI"],
+  "key": {
+    "I": {"item": "minecraft:iron_ingot"},
+    "R": {"item": "minecraft:redstone"},
+    "G": {"item": "minecraft:gold_ingot"},
+    "C": {"item": "minecraft:copper_ingot"}
+  },
+  "result": {"id": "dfcraft:powerbank", "count": 1}
+}

@@ -227,14 +227,15 @@ public final class NazarEntity extends Monster {
         Vec3 bossMid = new Vec3(getX(), getY() + 1.8, getZ());
         float hp = getHealth(), max = getMaxHealth();
         if (hp <= max * 2f / 3f && screenMask() != 7) {
-            int[][] screens = {{4, 3}, {22, 3}, {13, 15}};
+            int[][] screens = NazarDachaBuilder.RELAYS;
             for (int i = 0; i < screens.length; i++) {
                 if ((screenMask() & (1 << i)) != 0) continue;
-                Vec3 lamp = new Vec3(ox + screens[i][0] + 0.5, 65.8, oz + screens[i][1] + 0.5);
+                Vec3 lamp = new Vec3(ox + screens[i][0] + 0.5, screens[i][1] + 0.6, oz + screens[i][2] + 0.5);
                 drawParticleBeam(server, lamp, bossMid, SHIELD_TETHER, 0.55);
             }
         } else if (hp <= max / 3f && !finalScreen()) {
-            Vec3 centerCrystal = new Vec3(ox + 13.5, 65.8, oz + 9.5);
+            Vec3 centerCrystal = new Vec3(ox + NazarDachaBuilder.FINAL_CORE[0] + 0.5,
+                NazarDachaBuilder.FINAL_CORE[1] + 0.8, oz + NazarDachaBuilder.FINAL_CORE[2] + 0.5);
             drawParticleBeam(server, centerCrystal, bossMid, SHIELD_TETHER, 0.45);
         }
     }
@@ -341,9 +342,10 @@ public final class NazarEntity extends Monster {
     private static final class BatyokAbilityGoal extends Goal {
         private final NazarEntity boss;
         private int cooldownTicks = 50;
-        private int activeMode; // 0=none, 1=laser, 2=aoe_slam, 3=shadow_dash
+        private int activeMode; // 0=none, 1=laser, 2=aoe_slam, 3=shadow_dash, 4=mortar_zones
         private int chargeTicks;
         private Vec3 lockedAim;
+        private Vec3[] mortarTargets;
         private int nextPattern;
 
         BatyokAbilityGoal(NazarEntity boss) {
@@ -369,7 +371,7 @@ public final class NazarEntity extends Monster {
             if (activeMode == 0) {
                 if (--cooldownTicks > 0) return;
                 boolean overclock = boss.isOverclocked();
-                int pattern = nextPattern % (overclock ? 4 : 3);
+                int pattern = nextPattern % (overclock ? 5 : 4);
                 nextPattern++;
                 switch (pattern) {
                     case 0 -> {
@@ -395,6 +397,20 @@ public final class NazarEntity extends Monster {
                         cooldownTicks = overclock ? 48 : 65;
                     }
                     case 3 -> {
+                        activeMode = 4;
+                        chargeTicks = 28;
+                        mortarTargets = new Vec3[3];
+                        for (int m = 0; m < 3; m++) {
+                            double ang = boss.getRandom().nextDouble() * Math.PI * 2.0;
+                            double r = m == 0 ? 0.0 : 3.0 + boss.getRandom().nextDouble() * 3.0;
+                            mortarTargets[m] = new Vec3(target.getX() + Math.cos(ang) * r,
+                                target.getY() + 0.1, target.getZ() + Math.sin(ang) * r);
+                        }
+                        boss.entityData.set(TELEGRAPH, (byte) 4);
+                        boss.announce("🎯 Батёк закидывает дачные петарды! Выйдите из фиолетовых кругов!");
+                        server.playSound(null, boss.blockPosition(), SoundEvents.BEACON_ACTIVATE, SoundSource.HOSTILE, 0.9f, 1.4f);
+                    }
+                    case 4 -> {
                         activeMode = 3;
                         chargeTicks = 14;
                         lockedAim = target.position();
@@ -455,6 +471,29 @@ public final class NazarEntity extends Monster {
                     }
                     resetCharge();
                     cooldownTicks = 45;
+                }
+            } else if (activeMode == 4 && mortarTargets != null) {
+                if (chargeTicks % 4 == 0) {
+                    for (Vec3 zone : mortarTargets) {
+                        for (int i = 0; i < 14; i++) {
+                            double ang = Math.PI * 2.0 * i / 14.0;
+                            server.sendParticles(WARNING_RING, zone.x + Math.cos(ang) * 2.6,
+                                zone.y, zone.z + Math.sin(ang) * 2.6, 1, 0, 0, 0, 0);
+                        }
+                    }
+                }
+                if (chargeTicks <= 0) {
+                    for (Vec3 zone : mortarTargets) {
+                        server.sendParticles(ParticleTypes.EXPLOSION_EMITTER, zone.x, zone.y + 0.3, zone.z, 1, 0, 0, 0, 0);
+                        server.playSound(null, BlockPos.containing(zone), SoundEvents.GENERIC_EXPLODE.value(), SoundSource.HOSTILE, 0.85f, 1.1f);
+                        for (ServerPlayer p : server.players()) {
+                            if (boss.participant(p) && p.position().distanceToSqr(zone) <= 2.8 * 2.8) {
+                                p.hurt(server.damageSources().mobAttack(boss), 7.0f);
+                            }
+                        }
+                    }
+                    resetCharge();
+                    cooldownTicks = boss.isOverclocked() ? 45 : 60;
                 }
             }
         }

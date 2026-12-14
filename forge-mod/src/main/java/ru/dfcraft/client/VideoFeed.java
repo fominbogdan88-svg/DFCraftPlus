@@ -71,6 +71,7 @@ public final class VideoFeed {
         GLFW.GLFW_KEY_B, "key.categories.dfcraft");
 
     private static final AtomicBoolean TOOLS_PROBE_STARTED = new AtomicBoolean(false);
+    private static final java.util.concurrent.CountDownLatch TOOLS_PROBE_LATCH = new java.util.concurrent.CountDownLatch(1);
     private static volatile boolean ffmpegAvailable;
     private static volatile boolean ffprobeAvailableCached;
 
@@ -100,8 +101,12 @@ public final class VideoFeed {
     private static void probeMediaToolsAsync() {
         if (!TOOLS_PROBE_STARTED.compareAndSet(false, true)) return;
         Thread t = new Thread(() -> {
-            ffmpegAvailable = MediaTools.commandAvailable("ffmpeg");
-            ffprobeAvailableCached = ffmpegAvailable && MediaTools.commandAvailable("ffprobe");
+            try {
+                ffmpegAvailable = MediaTools.commandAvailable("ffmpeg");
+                ffprobeAvailableCached = ffmpegAvailable && MediaTools.commandAvailable("ffprobe");
+            } finally {
+                TOOLS_PROBE_LATCH.countDown();
+            }
         }, "DFcraft-media-probe");
         t.setDaemon(true);
         t.start();
@@ -259,6 +264,9 @@ public final class VideoFeed {
             } catch (IOException exception) {
                 localVideos = List.of();
             }
+            if (!localVideos.isEmpty()) {
+                try { TOOLS_PROBE_LATCH.await(1500, TimeUnit.MILLISECONDS); } catch (InterruptedException ignored) { Thread.currentThread().interrupt(); }
+            }
 
             boolean canPlayLocal = !localVideos.isEmpty() && ffmpegAvailable;
             ffprobeAvailable = canPlayLocal && ffprobeAvailableCached;
@@ -389,6 +397,7 @@ public final class VideoFeed {
                     skipRequested = false;
 
                     ClipResult result;
+                    long clipTokenBefore = CLIP_SEQUENCE.get();
                     if (source.isBundled()) {
                         BundledVideos.Clip clip = source.bundled();
                         clipDuration = clip.durationMs();
@@ -423,6 +432,7 @@ public final class VideoFeed {
                     long clipToken = CLIP_SEQUENCE.get();
                     if (result == ClipResult.STOPPED) break;
                     if (result == ClipResult.SKIPPED) {
+                        stopAudioForClip(run, clipToken);
                         sendAction(run, videoAction("tiktok_video_abort", "youtube_video_abort"), "");
                         failedInARow = 0;
                         index = (index + 1) % videos.size();
@@ -433,7 +443,7 @@ public final class VideoFeed {
                         sendAction(run, videoAction("tiktok_video_abort", "youtube_video_abort"), "");
                         failedInARow++;
                         status = "Ошибка декодирования · следующий ролик";
-                        if (failedInARow >= videos.size()) {
+                        if (failedInARow >= videos.size() + 2) {
                             terminalMessage = "Не удалось воспроизвести видео.";
                             break;
                         }
@@ -445,6 +455,7 @@ public final class VideoFeed {
                     if (!waitUntilComplete(run, rewardDuration)) {
                         if (!isCurrent(run)) break;
                         if (skipRequested) {
+                            stopAudioForClip(run, clipToken);
                             sendAction(run, videoAction("tiktok_video_abort", "youtube_video_abort"), "");
                             failedInARow = 0;
                             index = (index + 1) % videos.size();
@@ -456,6 +467,7 @@ public final class VideoFeed {
 
                     stopAudioForClip(run, clipToken);
                     sendAction(run, videoAction("tiktok_video_complete", "youtube_video_complete"), "");
+                    Thread.sleep(60L);
                     completedCount++;
                     failedInARow = 0;
                     if (mode == FeedMode.TIKTOK && initialViews + completedCount >= 40) {
@@ -497,7 +509,9 @@ public final class VideoFeed {
                     if (!isCurrentClip(run, clipToken) || skipRequested)
                         return skipRequested ? ClipResult.SKIPPED : ClipResult.STOPPED;
 
-                    if (!BundledVideos.readNextFrame(archive, frame)) return ClipResult.FAILED;
+                    if (!BundledVideos.readNextFrame(archive, frame)) {
+                        return decodedFrames > 0 ? ClipResult.COMPLETED : ClipResult.FAILED;
+                    }
 
                     if (decodedFrames > 0) {
                         long frameIntervalNs = Math.round(1_000_000_000.0 / clip.fps() / DiAftermath.playbackSpeed());
@@ -556,13 +570,13 @@ public final class VideoFeed {
                 if (!isCurrentClip(run, clipToken) || skipRequested) return;
                 videoAudio.setMuted(muted);
                 videoAudio.setPaused(paused);
-                if (!videoAudio.start(clip)) audioNotice = "Звук недоступен";
+                if (!videoAudio.start(clip, clipToken)) audioNotice = "Звук недоступен";
             });
         }
 
         private void stopAudioForClip(int run, long clipToken) {
             Minecraft.getInstance().execute(() -> {
-                if (generation == run && CLIP_SEQUENCE.get() == clipToken) videoAudio.stop();
+                if (generation == run) videoAudio.stopIfToken(clipToken);
             });
         }
 

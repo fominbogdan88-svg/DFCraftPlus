@@ -1,0 +1,8 @@
+{
+  "variants": {
+    "facing=north": { "model": "dfcraft:block/detox_safe" },
+    "facing=east":  { "model": "dfcraft:block/detox_safe", "y": 90 },
+    "facing=south": { "model": "dfcraft:block/detox_safe", "y": 180 },
+    "facing=west":  { "model": "dfcraft:block/detox_safe", "y": 270 }
+  }
+}

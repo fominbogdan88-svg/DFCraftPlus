@@ -18,6 +18,17 @@ public final class NutritionHud {
         int height = mc.getWindow().getGuiScaledHeight();
         if (state.proteinGrams() >= NutritionSystem.HIGH_PROTEIN_GRAMS)
             drawHighProteinWarning(graphics, mc, width, height);
+        KarinaSignalClient.TransferTarget transfer = KarinaSignalClient.currentTarget();
+        if (transfer.valid()) {
+            String prompt = "Передать белок → " + transfer.label() + ": " +
+                KarinaSignalClient.selectedAmount() + " г  (Колесо мыши · [G])";
+            int pw = mc.font.width(prompt) + 12;
+            int px = (width - pw) / 2;
+            int py = height / 2 + 18;
+            graphics.fill(px - 1, py - 1, px + pw + 1, py + 15, 0xffffffff);
+            graphics.fill(px, py, px + pw, py + 14, 0xd0101626);
+            graphics.drawCenteredString(mc.font, prompt, width / 2, py + 3, 0xffffe599);
+        }
         int y = height - 69;
         int healthX = width / 2 - 91;
         int foodX = width / 2 + 10;

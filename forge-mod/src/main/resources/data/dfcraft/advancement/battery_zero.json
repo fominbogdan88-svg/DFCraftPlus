@@ -1,0 +1,12 @@
+{
+  "parent": "dfcraft:first_phone",
+  "display": {
+    "icon": { "id": "dfcraft:powerbank" },
+    "title": { "text": "Разряжен и свободен" },
+    "description": { "text": "Разрядите телефон до 0%, получив шок дофамина и спад зависимости." },
+    "frame": "goal",
+    "show_toast": true,
+    "announce_to_chat": true
+  },
+  "criteria": { "zero": { "trigger": "minecraft:impossible" } }
+}

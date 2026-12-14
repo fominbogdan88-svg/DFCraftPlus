@@ -1,0 +1,12 @@
+{
+  "parent": "dfcraft:first_phone",
+  "display": {
+    "icon": { "id": "minecraft:book" },
+    "title": { "text": "Стобалльник по профмату" },
+    "description": { "text": "Решите 3 задачи ЕГЭ от репетиторов по телефону." },
+    "frame": "goal",
+    "show_toast": true,
+    "announce_to_chat": true
+  },
+  "criteria": { "solved": { "trigger": "minecraft:impossible" } }
+}

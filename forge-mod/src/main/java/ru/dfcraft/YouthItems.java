@@ -52,22 +52,6 @@ public final class YouthItems {
         }
     }
 
-    public static final class SmartWatchItem extends Item {
-        public SmartWatchItem(Properties props) { super(props); }
-
-        @Override public InteractionResultHolder<ItemStack> use(Level level, Player player, InteractionHand hand) {
-            ItemStack stack = player.getItemInHand(hand);
-            if (!level.isClientSide && player instanceof ServerPlayer sp) {
-                YouthSystems.pulseCheck(sp);
-            }
-            return InteractionResultHolder.sidedSuccess(stack, level.isClientSide);
-        }
-
-        @Override public void appendHoverText(ItemStack stack, TooltipContext ctx, List<Component> tip, TooltipFlag flag) {
-            tip.add(Component.translatable("item.dfcraft.smart_watch.tooltip").withStyle(ChatFormatting.GREEN));
-        }
-    }
-
     public static final class CyberScooterItem extends Item {
         public CyberScooterItem(Properties props) { super(props); }
 
@@ -142,6 +126,40 @@ public final class YouthItems {
 
         @Override public void appendHoverText(ItemStack stack, TooltipContext ctx, List<Component> tip, TooltipFlag flag) {
             tip.add(Component.translatable("item.dfcraft.stream_camera.tooltip").withStyle(ChatFormatting.RED));
+        }
+    }
+
+    public static final class SportsCarItem extends Item {
+        public SportsCarItem(Properties props) { super(props); }
+
+        @Override public InteractionResult useOn(UseOnContext ctx) {
+            Level level = ctx.getLevel();
+            if (level.isClientSide) return InteractionResult.SUCCESS;
+            if (!(level instanceof ServerLevel server) || !(ctx.getPlayer() instanceof ServerPlayer sp)) {
+                return InteractionResult.PASS;
+            }
+            if (GreyWorld.inside(sp) || NazarArena.inside(sp)) {
+                sp.displayClientMessage(Component.literal("Машина здесь не проедет."), true);
+                return InteractionResult.FAIL;
+            }
+            BlockPos pos = ctx.getClickedPos().relative(ctx.getClickedFace());
+            SportsCarEntity car = DFcraft.SPORTS_CAR.get().create(server);
+            if (car == null) return InteractionResult.FAIL;
+            car.moveTo(pos.getX() + 0.5, pos.getY(), pos.getZ() + 0.5, sp.getYRot(), 0.0F);
+            if (!server.noCollision(car) || !server.addFreshEntity(car)) {
+                car.discard();
+                sp.displayClientMessage(Component.literal("Недостаточно места для машины."), true);
+                return InteractionResult.FAIL;
+            }
+            server.playSound(null, pos, SoundEvents.ANVIL_PLACE, SoundSource.PLAYERS, 0.55f, 1.15f);
+            if (!sp.getAbilities().instabuild) ctx.getItemInHand().shrink(1);
+            sp.startRiding(car, true);
+            DFcraft.grantAdvancement(sp, "car_driver");
+            return InteractionResult.CONSUME;
+        }
+
+        @Override public void appendHoverText(ItemStack stack, TooltipContext ctx, List<Component> tip, TooltipFlag flag) {
+            tip.add(Component.translatable("item.dfcraft.sports_car.tooltip").withStyle(ChatFormatting.RED));
         }
     }
 }

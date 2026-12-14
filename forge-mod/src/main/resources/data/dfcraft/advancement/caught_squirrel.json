@@ -1,0 +1,12 @@
+{
+  "parent": "dfcraft:husky_vodka",
+  "display": {
+    "icon": { "id": "minecraft:golden_carrot" },
+    "title": { "text": "Поймал Белку" },
+    "description": { "text": "Победите галлюцинацию человека в костюме белки." },
+    "frame": "challenge",
+    "show_toast": true,
+    "announce_to_chat": true
+  },
+  "criteria": { "defeated": { "trigger": "minecraft:impossible" } }
+}

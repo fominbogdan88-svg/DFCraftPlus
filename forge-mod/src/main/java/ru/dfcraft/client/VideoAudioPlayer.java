@@ -7,9 +7,10 @@ import net.minecraft.client.resources.sounds.SoundInstance;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.sounds.SoundSource;
 
-/** Plays the bundled OGG track for a video through Minecraft's RECORDS channel with pause and mute control. */
+/** Plays the bundled OGG track for a video through Minecraft's RECORDS channel with token-safe stop, pause, and mute. */
 final class VideoAudioPlayer {
     private SoundInstance playing;
+    private volatile long activeToken = -1L;
     private float appliedPitch = 1.0f;
     private float appliedVolume = 0.9f;
     private volatile boolean muted;
@@ -23,6 +24,10 @@ final class VideoAudioPlayer {
     }
 
     boolean start(BundledVideos.Clip clip) {
+        return start(clip, 0L);
+    }
+
+    boolean start(BundledVideos.Clip clip, long token) {
         stop();
         Minecraft mc = Minecraft.getInstance();
         ResourceLocation audio = BundledVideos.audioResource(clip);
@@ -31,9 +36,10 @@ final class VideoAudioPlayer {
             if (mc.getResourceManager().getResource(audio).isEmpty() || mc.getSoundManager().getSoundEvent(event) == null)
                 return false;
 
-            playing = new SimpleSoundInstance(event, SoundSource.RECORDS, 0.9f, 1.0f,
+            playing = new SimpleSoundInstance(event, SoundSource.RECORDS, muted ? 0.0f : 0.9f, 1.0f,
                 SoundInstance.createUnseededRandom(), false, 0, SoundInstance.Attenuation.NONE,
                 0.0, 0.0, 0.0, true);
+            activeToken = token;
             mc.getSoundManager().play(playing);
             appliedPitch = 1.0f;
             appliedVolume = muted ? 0.0f : 0.9f;
@@ -84,9 +90,18 @@ final class VideoAudioPlayer {
         appliedVolume = volume;
     }
 
+    void stopIfToken(long token) {
+        if (activeToken == token) stop();
+    }
+
     void stop() {
-        if (playing != null) Minecraft.getInstance().getSoundManager().stop(playing);
+        if (playing != null) {
+            try {
+                Minecraft.getInstance().getSoundManager().stop(playing);
+            } catch (RuntimeException ignored) { }
+        }
         playing = null;
+        activeToken = -1L;
         channelPaused = null;
         appliedPitch = 1.0f;
         appliedVolume = 0.9f;

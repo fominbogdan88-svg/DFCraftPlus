@@ -1,7 +1,7 @@
 package ru.dfcraft.client;
 
-import net.minecraftforge.api.distmarker.Dist;
 import net.minecraft.resources.ResourceLocation;
+import net.minecraftforge.api.distmarker.Dist;
 import net.minecraftforge.client.event.AddGuiOverlayLayersEvent;
 import net.minecraftforge.client.event.EntityRenderersEvent;
 import net.minecraftforge.client.event.RegisterKeyMappingsEvent;
@@ -17,23 +17,32 @@ public final class ClientEvents {
     @SubscribeEvent public static void renderers(EntityRenderersEvent.RegisterRenderers event) {
         event.registerEntityRenderer(DFcraft.DI.get(), DiRenderer::new);
         event.registerEntityRenderer(DFcraft.NAZAR.get(), NazarRenderer::new);
-        event.registerEntityRenderer(DFcraft.MOMO_TAXI.get(), MomoTaxiRenderer::new);
+        event.registerEntityRenderer(DFcraft.MOMO_TAXI.get(), FlagshipCarRenderer::new);
+        event.registerEntityRenderer(DFcraft.SPORTS_CAR.get(), FlagshipCarRenderer::new);
         event.registerEntityRenderer(DFcraft.KARINA.get(), KarinaRenderer::new);
         event.registerEntityRenderer(DFcraft.MOMO.get(), MomoRenderer::new);
         event.registerEntityRenderer(DFcraft.SON.get(), SonRenderer::new);
         event.registerEntityRenderer(DFcraft.MAMO.get(), MamoRenderer::new);
         event.registerEntityRenderer(DFcraft.CYBER_SCOOTER.get(), CyberScooterRenderer::new);
+        event.registerEntityRenderer(DFcraft.MATH_TUTOR.get(), MathTutorRenderer::new);
+        event.registerEntityRenderer(DFcraft.SQUIRREL_MAN.get(), SquirrelManRenderer::new);
     }
 
     @SubscribeEvent public static void layerDefinitions(EntityRenderersEvent.RegisterLayerDefinitions event) {
-        event.registerLayerDefinition(MomoTaxiModel.LAYER_LOCATION, MomoTaxiModel::createBodyLayer);
+        event.registerLayerDefinition(FlagshipCarModel.LAYER_LOCATION, FlagshipCarModel::createBodyLayer);
         event.registerLayerDefinition(CyberScooterModel.LAYER_LOCATION, CyberScooterModel::createBodyLayer);
+        event.registerLayerDefinition(BatyokBossModel.LAYER_LOCATION, BatyokBossModel::createBodyLayer);
+        event.registerLayerDefinition(MathTutorModel.LAYER_LOCATION, MathTutorModel::createBodyLayer);
+        event.registerLayerDefinition(SquirrelManModel.LAYER_LOCATION, SquirrelManModel::createBodyLayer);
     }
 
     @SubscribeEvent public static void keyMappings(RegisterKeyMappingsEvent event) {
         event.register(VideoFeed.CLOSE_KEY);
         event.register(VideoFeed.SKIP_KEY);
         event.register(KarinaSignalClient.SIGNAL_KEY);
+        event.register(CarClientController.HORN_KEY);
+        event.register(CarClientController.LIGHTS_KEY);
+        event.register(CarClientController.RADIO_KEY);
     }
 
     @SubscribeEvent public static void guiLayers(AddGuiOverlayLayersEvent event) {
@@ -46,6 +55,9 @@ public final class ClientEvents {
         event.getLayeredDraw().add(ForgeLayeredDraw.VANILLA_ROOT,
             ResourceLocation.fromNamespaceAndPath(DFcraft.ID, "lipstick_domain_alert"),
             (graphics, deltaTracker) -> LipstickAlert.render(graphics));
+        event.getLayeredDraw().add(ForgeLayeredDraw.VANILLA_ROOT,
+            ResourceLocation.fromNamespaceAndPath(DFcraft.ID, "grey_hallucinations"),
+            (graphics, deltaTracker) -> GreyWorldHallucinations.render(graphics));
         event.getLayeredDraw().add(ForgeLayeredDraw.VANILLA_ROOT,
             ResourceLocation.fromNamespaceAndPath(DFcraft.ID, "nutrition_meters"),
             (graphics, deltaTracker) -> NutritionHud.render(graphics));

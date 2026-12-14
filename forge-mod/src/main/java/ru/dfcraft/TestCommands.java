@@ -272,12 +272,21 @@ public final class TestCommands {
         return addTestMob(player, son);
     }
 
+    private static boolean spawnTestSquirrel(ServerPlayer player) {
+        if (!(player.level() instanceof ServerLevel level)) return false;
+        SquirrelManEntity boss = DFcraft.SQUIRREL_MAN.get().create(level);
+        if (boss == null) return false;
+        boss.setHallucinationTarget(player.getUUID());
+        return addTestMob(player, boss);
+    }
+
     private static int testSpawn(CommandSourceStack source, ServerPlayer player, String type) {
         boolean spawned = switch (type) {
             case "karina" -> spawnTestKarina(player) != null;
             case "momo" -> spawnTestMomo(player) != null;
             case "mamo" -> spawnTestMamo(player) != null;
             case "son" -> spawnTestSon(player);
+            case "squirrel" -> spawnTestSquirrel(player);
             default -> false;
         };
         if (!spawned) {
@@ -361,10 +370,15 @@ public final class TestCommands {
         test.then(Commands.literal("happiness").executes(c -> testHappiness(c.getSource(), c.getSource().getPlayerOrException())));
         test.then(Commands.literal("aftermath").executes(c -> testAftermath(c.getSource(), c.getSource().getPlayerOrException())));
         var spawn = Commands.literal("spawn");
-        for (String type : new String[]{"karina", "momo", "mamo", "son"})
+        for (String type : new String[]{"karina", "momo", "mamo", "son", "squirrel"})
             spawn.then(Commands.literal(type).executes(c -> testSpawn(c.getSource(),
                 c.getSource().getPlayerOrException(), type)));
         test.then(spawn);
+        test.then(Commands.literal("mathcall").executes(c -> {
+            ServerPlayer sp = c.getSource().getPlayerOrException();
+            MathTutorService.startCall(sp, sp.getRandom().nextInt(MathTutorCatalog.tutorCount()));
+            return 1;
+        }));
         test.then(Commands.literal("arena").executes(c -> testArena(c.getSource(), c.getSource().getPlayerOrException())));
         test.then(Commands.literal("clear").executes(c -> clearTestSpawns(c.getSource(), c.getSource().getPlayerOrException())));
         test.then(Commands.literal("reset").executes(c -> resetTestState(c.getSource(), c.getSource().getPlayerOrException())));

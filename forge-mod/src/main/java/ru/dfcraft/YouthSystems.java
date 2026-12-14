@@ -22,7 +22,7 @@ import net.minecraftforge.event.entity.living.LivingFallEvent;
 import net.minecraftforge.eventbus.api.SubscribeEvent;
 import org.joml.Vector3f;
 
-/** Server coordinator for youth/trendy mechanics: Hype Coins, Crypto, Energy Drinks, Smart Watch, Sneakers, Crate & Live Stream. */
+/** Server coordinator for youth/trendy mechanics: Hype Coins, Crypto, Energy Drinks, Sneakers, Crate & Live Stream. */
 public final class YouthSystems {
     private static final DustParticleOptions NEON_CYAN = new DustParticleOptions(new Vector3f(0.15f, 0.95f, 1.0f), 1.0f);
     private static final DustParticleOptions NEON_PINK = new DustParticleOptions(new Vector3f(1.0f, 0.25f, 0.78f), 1.0f);
@@ -54,57 +54,6 @@ public final class YouthSystems {
 
     public static boolean wearingSneakers(ServerPlayer player) {
         return player.getItemBySlot(EquipmentSlot.FEET).is(DFcraft.CYBER_SNEAKERS.get());
-    }
-
-    public static boolean hasSmartWatch(ServerPlayer player) {
-        if (player.getOffhandItem().is(DFcraft.SMART_WATCH.get())) return true;
-        for (ItemStack stack : player.getInventory().items) {
-            if (stack.is(DFcraft.SMART_WATCH.get())) return true;
-        }
-        return false;
-    }
-
-    /** Called from DFcraft.trackWalking when the player walks real blocks. */
-    static void recordWatchSteps(ServerPlayer player, int stepsAdded) {
-        if (stepsAdded <= 0 || !hasSmartWatch(player)) return;
-        CompoundTag s = DFcraft.state(player);
-        int prev = s.getInt("watchSteps");
-        int next = prev + stepsAdded;
-        if (prev / 100 < next / 100) {
-            addHypeCoins(player, 20);
-            DFcraft.naturalReward(player, 2);
-            player.displayClientMessage(Component.literal("⌚ DF WATCH: +100 шагов! +20 HC и +2 дофамина.").withStyle(ChatFormatting.AQUA), true);
-        }
-        if (next >= 500) {
-            next -= 500;
-            int streak = s.getInt("watchStreak") + 1;
-            s.putInt("watchStreak", streak);
-            addHypeCoins(player, 60);
-            int add = s.getInt("addiction");
-            if (add > 0) s.putInt("addiction", Math.max(0, add - 5));
-            player.addEffect(new MobEffectInstance(MobEffects.REGENERATION, 15 * 20, 1, true, false, true));
-            player.playNotifySound(SoundEvents.PLAYER_LEVELUP, SoundSource.PLAYERS, 0.45f, 1.35f);
-            player.sendSystemMessage(Component.literal("⌚ ЗДОРОВЫЙ ВАЙБ! 500 шагов пройдено (серия 🔥" + streak + "): Реген II, -5% зависимости, +60 HC!")
-                .withStyle(ChatFormatting.GREEN));
-        }
-        s.putInt("watchSteps", next);
-    }
-
-    static void pulseCheck(ServerPlayer player) {
-        CompoundTag s = DFcraft.state(player);
-        long now = System.currentTimeMillis();
-        long readyAt = s.getLong("watchPulseReadyAt");
-        if (readyAt > now) {
-            long rem = Math.max(1L, (readyAt - now + 999L) / 1000L);
-            player.displayClientMessage(Component.literal("⌚ Сканер пульса перезаряжается (" + rem + " с)."), true);
-            return;
-        }
-        s.putLong("watchPulseReadyAt", now + 20_000L);
-        player.heal(2.0F);
-        player.playNotifySound(SoundEvents.NOTE_BLOCK_PLING.value(), SoundSource.PLAYERS, 0.5f, 1.6f);
-        player.displayClientMessage(Component.literal("⌚ Пульс OK (+1❤) | Шаги: " + s.getInt("watchSteps") + "/500 | Серия: 🔥" +
-            s.getInt("watchStreak") + " | Баланс: " + s.getInt("hypeCoins") + " HC").withStyle(ChatFormatting.AQUA), true);
-        PhoneNetwork.sync(player);
     }
 
     static void drinkEnergy(ServerPlayer player) {
@@ -154,17 +103,16 @@ public final class YouthSystems {
             addHypeCoins(player, 150);
             dropLabel = "★ ЛЕГЕНДАРКА: " + main.getHoverName().getString() + " + 150 HC!";
         } else if (roll < 35) {
-            int sub = player.getRandom().nextInt(3);
+            int sub = player.getRandom().nextInt(2);
             ItemStack main = sub == 0 ? new ItemStack(DFcraft.CYBER_SNEAKERS.get())
-                : sub == 1 ? new ItemStack(DFcraft.BOOMBOX_ITEM.get())
                 : new ItemStack(DFcraft.STREAM_CAMERA.get());
             giveOrDrop(player, main);
             addHypeCoins(player, 80);
             dropLabel = "◆ ЭПИК: " + main.getHoverName().getString() + " + 80 HC!";
         } else if (roll < 70) {
             if (player.getRandom().nextBoolean()) {
-                giveOrDrop(player, new ItemStack(DFcraft.SMART_WATCH.get()));
-                dropLabel = "● РЕДКИЙ: DF WATCH + 50 HC!";
+                giveOrDrop(player, new ItemStack(DFcraft.POWERBANK.get()));
+                dropLabel = "● РЕДКИЙ: Пауэрбанк + 50 HC!";
             } else {
                 giveOrDrop(player, new ItemStack(Items.DIAMOND, 3));
                 giveOrDrop(player, new ItemStack(DFcraft.ENERGY_DRINK.get()));
@@ -194,6 +142,16 @@ public final class YouthSystems {
         CompoundTag s = DFcraft.state(player);
         if (s.getBoolean("streamActive")) {
             player.displayClientMessage(Component.literal("Прямой эфир уже идёт! Осталось " + s.getInt("streamTimer") + " с."), true);
+            return;
+        }
+        long currentDay = player.level().getDayTime() / 24_000L;
+        if (s.getLong("streamDayIndex") != currentDay) {
+            s.putLong("streamDayIndex", currentDay);
+            s.putInt("streamDailyTicksUsed", 0);
+        }
+        int limitTicks = ServerConfig.streamDailyLimitTicks();
+        if (s.getInt("streamDailyTicksUsed") >= limitTicks) {
+            player.displayClientMessage(Component.literal("📺 Дневной лимит стримов (2 игровых часа / 2000 тиков) исчерпан. Приходите завтра!").withStyle(ChatFormatting.YELLOW), true);
             return;
         }
         int cd = s.getInt("streamCooldown");
@@ -239,13 +197,6 @@ public final class YouthSystems {
         if (s.getBoolean("streamActive")) {
             s.putInt("streamViewers", s.getInt("streamViewers") + 12);
             s.putString("streamChat", "чат: КАКОЙ ПРЫЖОК НА AIR DRIP!! 👟⚡");
-        }
-    }
-
-    static void boostStreamOnBoombox(ServerPlayer player) {
-        CompoundTag s = DFcraft.state(player);
-        if (s.getBoolean("streamActive") && player.tickCount % 40 == 0) {
-            s.putInt("streamViewers", s.getInt("streamViewers") + 6);
         }
     }
 
@@ -379,6 +330,24 @@ public final class YouthSystems {
             }
         }
 
+        if (s.getBoolean("streamActive")) {
+            long currentDay = player.level().getDayTime() / 24_000L;
+            if (s.getLong("streamDayIndex") != currentDay) {
+                s.putLong("streamDayIndex", currentDay);
+                s.putInt("streamDailyTicksUsed", 0);
+            }
+            int used = s.getInt("streamDailyTicksUsed") + 1;
+            s.putInt("streamDailyTicksUsed", used);
+            if (used >= ServerConfig.streamDailyLimitTicks()) {
+                s.putBoolean("streamActive", false);
+                s.putInt("streamTimer", 0);
+                s.putInt("streamCooldown", 30);
+                player.sendSystemMessage(Component.literal("📺 Достигнут дневной лимит стрима (2000 тиков = 2 игровых часа). Эфир автоматически завершён.")
+                    .withStyle(ChatFormatting.YELLOW));
+                PhoneNetwork.sync(player);
+            }
+        }
+
         if (player.tickCount % 20 != 0) return;
 
         if (s.getInt("streamCooldown") > 0) s.putInt("streamCooldown", s.getInt("streamCooldown") - 1);
@@ -405,6 +374,9 @@ public final class YouthSystems {
             String chatLine = STREAM_CHAT_MESSAGES[player.getRandom().nextInt(STREAM_CHAT_MESSAGES.length)];
             s.putString("streamChat", chatLine);
         }
+        if (remaining % 10 == 0 && !s.getBoolean("freedom") && !s.getBoolean("diBargain")) {
+            DFcraft.grantPhoneDopamine(player, "stream", 2);
+        }
         if (remaining % 15 == 0 && player.getRandom().nextFloat() < 0.70F) {
             int donateHc = 15 + viewers / 4 + player.getRandom().nextInt(25);
             addHypeCoins(player, donateHc);
@@ -426,7 +398,7 @@ public final class YouthSystems {
             if (player.level() instanceof ServerLevel srv) {
                 ExperienceOrb.award(srv, player.position(), 25 + viewers / 3);
             }
-            DFcraft.naturalReward(player, 4);
+            DFcraft.grantPhoneDopamine(player, "stream", 8);
             player.sendSystemMessage(Component.literal("🎬 Стрим завершён! Пик зрителей: " + viewers +
                 ", новых фолловеров: +" + gainedSubs + " (всего " + totalSubs + "), заработано +" + rewardHc + " HC!")
                 .withStyle(ChatFormatting.LIGHT_PURPLE));

@@ -1,0 +1,5 @@
+{
+  "variants": {
+    "": { "model": "dfcraft:block/charging_dock" }
+  }
+}

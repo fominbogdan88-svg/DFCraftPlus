@@ -1,0 +1,12 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "misc",
+  "pattern": [" G ", "RQR", "III"],
+  "key": {
+    "G": {"item": "minecraft:glowstone_dust"},
+    "R": {"item": "minecraft:redstone"},
+    "Q": {"item": "minecraft:quartz"},
+    "I": {"item": "minecraft:iron_ingot"}
+  },
+  "result": {"id": "dfcraft:charging_dock", "count": 1}
+}

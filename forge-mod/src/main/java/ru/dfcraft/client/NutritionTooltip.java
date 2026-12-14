@@ -8,7 +8,7 @@ import net.minecraftforge.fml.common.Mod;
 import ru.dfcraft.DFcraft;
 import ru.dfcraft.NutritionSystem;
 
-/** Adds the nutrition values to every vanilla or modded edible item's tooltip. */
+/** Adds cleanly separated nutrition values to every edible item's tooltip. */
 @Mod.EventBusSubscriber(modid = DFcraft.ID, value = net.minecraftforge.api.distmarker.Dist.CLIENT)
 public final class NutritionTooltip {
     private NutritionTooltip() { }
@@ -22,12 +22,12 @@ public final class NutritionTooltip {
             "tooltip.dfcraft.nutrition.block_food", blockMeal.hungerPoints()).withStyle(ChatFormatting.GREEN));
         tooltip.add(Component.translatable("tooltip.dfcraft.nutrition.protein", profile.proteinGrams())
             .withStyle(ChatFormatting.GOLD));
-        tooltip.add(Component.translatable("tooltip.dfcraft.nutrition.potassium", profile.potassiumMg())
-            .withStyle(ChatFormatting.AQUA));
-        int change = profile.potassiumChangeMg();
-        String signedChange = (change < 0 ? "−" : "+") + Math.abs(change);
-        int color = change < 0 ? 0xffff7777 : 0xff72e8b2;
-        tooltip.add(Component.translatable("tooltip.dfcraft.nutrition.balance", signedChange)
-            .withStyle(style -> style.withColor(color)));
+        if (profile.potassiumMg() > 0) {
+            tooltip.add(Component.translatable("tooltip.dfcraft.nutrition.potassium", "+" + profile.potassiumMg())
+                .withStyle(ChatFormatting.AQUA));
+        } else if (profile.potassiumDrainMg() > 0) {
+            tooltip.add(Component.literal("Расход калия (K⁺): −" + profile.potassiumDrainMg() + " мг за порцию")
+                .withStyle(ChatFormatting.RED));
+        }
     }
 }

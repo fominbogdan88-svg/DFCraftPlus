@@ -10,13 +10,19 @@ import net.minecraft.network.chat.Component;
 import net.minecraft.resources.ResourceLocation;
 import org.lwjgl.glfw.GLFW;
 import ru.dfcraft.DFcraft;
+import ru.dfcraft.PhoneAppsService;
 import ru.dfcraft.PhoneNetwork;
 
-/** Phone UI; the server decides every result and sends the displayed state. */
+import java.util.List;
+
+/** Sleek modern flagship smartphone UI with glassmorphic tiles, battery, push alerts, math calls, delivery, clicker, skins, and Xaero taxi waypoints. */
 public final class PhoneScreen extends Screen {
     private static final ResourceLocation NAZAR_ARENA = ResourceLocation.fromNamespaceAndPath("dfcraft", "nazar_arena");
     private static final ResourceLocation GREY_PIT = ResourceLocation.fromNamespaceAndPath("dfcraft", "grey_pit");
     private static final ResourceLocation LEGACY_GREY_WORLD = ResourceLocation.fromNamespaceAndPath("dfcraft", "grey_world");
+
+    private static final int PHONE_W = 218;
+    private static final int PHONE_H = 268;
 
     private String page = "home";
     private EditBox input;
@@ -28,9 +34,15 @@ public final class PhoneScreen extends Screen {
     private boolean stopSpotifyVisible;
     private int lastDotaStage = -1;
     private boolean lastStreamActive;
+    private boolean lastMathCallActive;
+    private int lastNotifId;
+    private int lastBattery = 100;
+    private int lastDeliverySec;
+    private int lastSkin;
     private String videoError = "";
+    private List<XaeroCompat.WaypointEntry> cachedWaypoints = List.of();
 
-    private PhoneScreen() { super(Component.literal("Телефон")); }
+    private PhoneScreen() { super(Component.literal("DF Phone OS")); }
 
     public static void closeForDotaVideo() {
         Minecraft mc = Minecraft.getInstance();
@@ -53,57 +65,80 @@ public final class PhoneScreen extends Screen {
         return NAZAR_ARENA.equals(dimension) || GREY_PIT.equals(dimension) || LEGACY_GREY_WORLD.equals(dimension);
     }
 
-    private static final class NeonButton extends Button {
+    /** Modern glassmorphic rounded-feel app tile / action button with hover lift & icon. */
+    private static final class ModernButton extends Button {
         private final int accent;
         private final ResourceLocation icon;
-        NeonButton(String text, int x, int y, int width, int accent, Runnable action) {
-            super(x, y, width, 20, Component.literal(text).withStyle(ChatFormatting.BOLD), b -> action.run(), DEFAULT_NARRATION);
+        private final boolean compact;
+
+        ModernButton(String text, int x, int y, int width, int height, int accent, String iconName, boolean compact, Runnable action) {
+            super(x, y, width, height, Component.literal(text).withStyle(compact ? ChatFormatting.RESET : ChatFormatting.BOLD),
+                b -> action.run(), DEFAULT_NARRATION);
             this.accent = accent;
-            String iconName = switch (text) {
-                case "TikTok" -> "tiktok";
-                case "YouTube" -> "youtube";
-                case "Telegram" -> "telegram";
-                case "Dota" -> "dota2";
-                case "18+" -> "adult";
-                case "Плюшки" -> "perks";
-                case "OCTOPUS" -> "octopus";
-                case "Spotify" -> "spotify";
-                case "Крипта" -> "crypto";
-                case "Стрим" -> "stream";
-                default -> null;
-            };
+            this.compact = compact;
             this.icon = iconName == null ? null : ResourceLocation.fromNamespaceAndPath("dfcraft", "textures/gui/apps/" + iconName + ".png");
         }
-        @Override protected void renderWidget(GuiGraphics g, int mouseX, int mouseY, float partial) {
-            int x = getX(), y = getY(), w = getWidth();
-            boolean focused = isHoveredOrFocused();
-            int edge = focused ? 0xffffffff : accent;
-            g.fill(x, y, x + w, y + 20, edge);
-            g.fill(x + 1, y + 1, x + w - 1, y + 19, focused ? 0xff373156 : 0xff191c36);
-            g.fill(x + 1, y + 1, x + 4, y + 19, accent);
-            if (icon != null) g.blit(icon, x + 6, y + 2, 0, 0, 16, 16, 16, 16);
-            g.drawCenteredString(Minecraft.getInstance().font, getMessage(), x + w / 2 + (icon != null ? 9 : 1), y + 6, active ? 0xffffffff : 0xff777888);
+
+        @Override
+        protected void renderWidget(GuiGraphics g, int mouseX, int mouseY, float partial) {
+            int x = getX(), y = getY(), w = getWidth(), h = getHeight();
+            boolean hovered = isHoveredOrFocused();
+            int yShift = hovered ? -1 : 0;
+
+            int border = hovered ? 0xffffffff : ((accent & 0x00ffffff) | 0xcc000000);
+            int bg = hovered ? 0xd82a3154 : 0xb8131a30;
+            g.fill(x + 1, y + yShift, x + w - 1, y + h + yShift, border);
+            g.fill(x, y + 1 + yShift, x + w, y + h - 1 + yShift, border);
+            g.fill(x + 1, y + 1 + yShift, x + w - 1, y + h - 1 + yShift, bg);
+            // Subtle top specular highlight
+            g.fill(x + 2, y + 1 + yShift, x + w - 2, y + 2 + yShift, hovered ? 0x55ffffff : 0x26ffffff);
+            // Left accent bar for list buttons
+            if (!compact && h <= 22) {
+                g.fill(x + 1, y + 2 + yShift, x + 4, y + h - 2 + yShift, accent | 0xff000000);
+            }
+
+            Minecraft mc = Minecraft.getInstance();
+            if (icon != null && h >= 28) {
+                int ix = x + (w - 16) / 2;
+                int iy = y + 3 + yShift;
+                g.blit(icon, ix, iy, 0, 0, 16, 16, 16, 16);
+                g.drawCenteredString(mc.font, getMessage(), x + w / 2, y + h - 10 + yShift, active ? 0xfff5f8ff : 0xff778099);
+            } else {
+                if (icon != null) g.blit(icon, x + 6, y + (h - 14) / 2 + yShift, 0, 0, 14, 14, 14, 14);
+                int textX = x + w / 2 + (icon != null ? 7 : 0);
+                g.drawCenteredString(mc.font, getMessage(), textX, y + (h - 8) / 2 + yShift, active ? 0xffffffff : 0xff778099);
+            }
         }
+    }
+
+    private Button appTile(String label, String iconName, int x, int y, int w, int h, int accent, Runnable action) {
+        return addRenderableWidget(new ModernButton(label, x, y, w, h, accent, iconName, true, action));
     }
 
     private Button button(String label, int x, int y, int w, Runnable action) {
-        int accent = switch (label) {
-            case "TikTok", "18+", "ОГРМАГ", "LIPSTICK", "♥ Лайк" -> 0xffff579f;
-            case "YouTube", "Dota", "Меч", "Стрим", "▶ Начать стрим" -> 0xffff5e5e;
-            case "Telegram", "Кирка", "Крипта", "⚡ ТАП" -> 0xff36d7f4;
-            case "Плюшки", "Топор", "Лопата", "Магазин →" -> 0xffbb78ff;
-            case "Spotify", "Включить", "Выключить", "Продолжить", "Пауза", "Продать DFC" -> 0xff1ed760;
-            case "Стоп", "×", "Отменить поездку", "■ Стоп" -> 0xffff579f;
-            case "Момо такси", "Заказать поездку" -> 0xffe23dcb;
-            case "OCTOPUS", "Магазин наркоты", "Заказать", "Купить DFC" -> 0xff38e7bd;
-            default -> 0xff7187fa;
-        };
-        return addRenderableWidget(new NeonButton(label, x, y, w, accent, action));
+        return button(label, x, y, w, 20, action);
     }
 
-    @Override protected void init() {
-        int x = width / 2 - 100, y = height / 2 - 112;
+    private Button button(String label, int x, int y, int w, int h, Runnable action) {
+        int accent = switch (label) {
+            case "TikTok", "18+", "ОГРМАГ", "♥ Лайк", "Стоп", "■ Стоп", "Отмена", "Сбросить вызов", "Блок" -> 0xffff579f;
+            case "YouTube", "Dota", "Меч", "Стрим", "▶ Начать стрим", "Водка Хаски · 150" -> 0xffff5e5e;
+            case "Telegram", "Кирка", "Крипта", "⚡ ТАП", "Ответить" -> 0xff36d7f4;
+            case "Плюшки", "Топор", "Лопата", "Магазин →", "Темы" -> 0xffbb78ff;
+            case "Spotify", "Включить", "Выключить", "Продолжить", "Пауза", "Продать DFC", "ЗОЖ-набор · 25" -> 0xff1ed760;
+            case "Момо такси", "Заказать поездку", "Такси" -> 0xffe23dcb;
+            case "OCTOPUS", "Магазин наркоты", "Заказать", "Купить DFC", "Банан VIP · 60" -> 0xff38e7bd;
+            default -> 0xff6b8cff;
+        };
+        return addRenderableWidget(new ModernButton(label, x, y, w, h, accent, null, false, action));
+    }
+
+    @Override
+    protected void init() {
+        int x = width / 2 - PHONE_W / 2;
+        int y = height / 2 - PHONE_H / 2;
         var state = PhoneClientState.get();
+        var ex = PhoneClientState.extra();
         input = null;
         taxiXField = null;
         taxiZField = null;
@@ -113,178 +148,267 @@ public final class PhoneScreen extends Screen {
         stopSpotifyVisible = stopSpotifyButtonVisible();
         lastDotaStage = state.dotaStage();
         lastStreamActive = state.streamActive();
+        lastMathCallActive = ex.mathCallActive();
+        lastNotifId = ex.notifId();
+        lastBattery = ex.battery();
+        lastDeliverySec = ex.deliverySeconds();
+        lastSkin = ex.phoneSkin();
+
+        if (ex.detoxLockSeconds() > 0) {
+            button("Закрыть", x + 14, y + 224, 190, 20, () -> Minecraft.getInstance().setScreen(null));
+            return;
+        }
+
+        if (ex.battery() <= 0) {
+            button("Закрыть экран", x + 14, y + 224, 190, 20, () -> Minecraft.getInstance().setScreen(null));
+            return;
+        }
+
+        // Priority Incoming Math Tutor Call UI
+        if (ex.mathCallActive()) {
+            button(fitBtn(ex.mathOpt0(), 28), x + 14, y + 126, 190, 20, () -> PhoneNetwork.send("math_answer", "0"));
+            button(fitBtn(ex.mathOpt1(), 28), x + 14, y + 149, 190, 20, () -> PhoneNetwork.send("math_answer", "1"));
+            button(fitBtn(ex.mathOpt2(), 28), x + 14, y + 172, 190, 20, () -> PhoneNetwork.send("math_answer", "2"));
+            button(fitBtn(ex.mathOpt3(), 28), x + 14, y + 195, 190, 20, () -> PhoneNetwork.send("math_answer", "3"));
+            button("Сбросить вызов", x + 14, y + 224, 190, 20, () -> PhoneNetwork.send("math_ignore", ""));
+            return;
+        }
 
         if (page.equals("home")) {
-            button("TikTok", x + 10, y + 30, 87, () -> {
+            int gridTop = ex.notifId() > 0 ? y + 76 : y + 40;
+            int colW = 60, rowH = 30, gapX = 5, gapY = 5;
+            int c0 = x + 14, c1 = c0 + colW + gapX, c2 = c1 + colW + gapX;
+
+            if (ex.notifId() > 0) {
+                button("Ответить", x + 14, y + 54, 62, 17, () -> send("notif_reply"));
+                button("Игнор", x + 80, y + 54, 60, 17, () -> send("notif_ignore"));
+                button("Блок", x + 144, y + 54, 60, 17, () -> send("notif_block"));
+            }
+
+            // Row 1
+            appTile("TikTok", "tiktok", c0, gridTop, colW, rowH, 0xffff4f9a, () -> {
                 if (!VideoFeed.isTikTokActive()) {
                     if (VideoFeed.start()) Minecraft.getInstance().setScreen(null);
                     else { videoError = VideoFeed.lastError(); rebuildWidgets(); }
                 } else go("tiktok");
             });
-            button("YouTube", x + 103, y + 30, 87, () -> {
+            appTile("YouTube", "youtube", c1, gridTop, colW, rowH, 0xffff4848, () -> {
                 if (!VideoFeed.isYouTubeActive()) {
                     if (VideoFeed.startYouTube()) Minecraft.getInstance().setScreen(null);
                     else { videoError = VideoFeed.lastError(); rebuildWidgets(); }
                 } else go("youtube");
             });
-            button("Telegram", x + 10, y + 54, 87, () -> go("group"));
-            button("18+", x + 103, y + 54, 87, () -> { send("adult"); go("adult"); });
-            button("Dota", x + 10, y + 78, 87, () -> { send("dota"); go("dota"); });
-            button("Плюшки", x + 103, y + 78, 87, () -> go("perks"));
-            button("Spotify", x + 10, y + 102, 87, () -> { spotifyMissing = false; go("spotify"); });
-            button("OCTOPUS", x + 103, y + 102, 87, () -> { send("octopus"); go("octopus"); });
-            button("Крипта", x + 10, y + 126, 87, () -> go("crypto"));
-            button("Стрим", x + 103, y + 126, 87, () -> go("stream"));
+            appTile("Telegram", "telegram", c2, gridTop, colW, rowH, 0xff36d7f4, () -> go("group"));
+
+            // Row 2
+            int r2 = gridTop + rowH + gapY;
+            appTile("Dota 2", "dota2", c0, r2, colW, rowH, 0xffff5e5e, () -> { send("dota"); go("dota"); });
+            appTile("Spotify", "spotify", c1, r2, colW, rowH, 0xff1ed760, () -> { spotifyMissing = false; go("spotify"); });
+            appTile("Доставка", "delivery", c2, r2, colW, rowH, 0xffff8833, () -> go("delivery"));
+
+            // Row 3
+            int r3 = r2 + rowH + gapY;
+            appTile("Кликер", "clicker", c0, r3, colW, rowH, 0xff38b6ff, () -> go("clicker"));
+            appTile("Стрим", "stream", c1, r3, colW, rowH, 0xffff3864, () -> go("stream"));
+            appTile("Крипта", "crypto", c2, r3, colW, rowH, 0xff2de2e6, () -> go("crypto"));
+
+            // Row 4
+            int r4 = r3 + rowH + gapY;
+            appTile("Такси", "taxi", c0, r4, colW, rowH, 0xffe23dcb, () -> {
+                cachedWaypoints = XaeroCompat.getWaypoints();
+                go("taxi");
+            });
+            appTile("Темы", "skins", c1, r4, colW, rowH, 0xffbb78ff, () -> go("skins"));
+            appTile("OCTOPUS", "octopus", c2, r4, colW, rowH, 0xff38e7bd, () -> { send("octopus"); go("octopus"); });
+
+            // Row 5
+            int r5 = r4 + rowH + gapY;
+            appTile("Плюшки", "perks", c0, r5, colW, rowH, 0xffa77aff, () -> go("perks"));
+            appTile("18+", "adult", c1, r5, colW, rowH, 0xffff579f, () -> { send("adult"); go("adult"); });
 
             var player = Minecraft.getInstance().player;
             boolean showManagement = player != null && player.getGameProfile().getName().equals("wendis") &&
                 player.getUUID().toString().equals("ff3ada44-d065-39ef-b22b-bff5504b91e8");
             if (!videoError.isEmpty()) {
-                button("×", x + 170, y + 154, 20, () -> { videoError = ""; rebuildWidgets(); });
-            } else {
-                int extraY = y + 154;
-                if (stopSpotifyVisible) {
-                    button("Стоп", x + 10, extraY, 180, () -> send("spotify_stop"));
-                    extraY += 24;
-                }
-                if (showManagement) button("Управление", x + 10, extraY, 180, () -> go("admin"));
+                button("×", x + 184, y + 218, 20, () -> { videoError = ""; rebuildWidgets(); });
+            } else if (stopSpotifyVisible) {
+                appTile("Стоп ♪", "spotify", c2, r5, colW, rowH, 0xffff579f, () -> send("spotify_stop"));
+            } else if (showManagement) {
+                button("Админ", c2, r5, colW, rowH, () -> go("admin"));
             }
         } else {
-            String backLabel = page.equals("taxi") ? "К чату" : page.equals("hype_shop") ? "К крипте" : "Назад";
+            String backLabel = page.equals("taxi") ? "К чату" : page.equals("hype_shop") ? "К крипте" : "◀ Домой";
             String backTarget = page.equals("taxi") ? "group" : page.equals("hype_shop") ? "crypto" : "home";
-            button(backLabel, x + 10, y + 196, 87, () -> go(backTarget));
+            button(backLabel, x + 14, y + 232, 92, 19, () -> go(backTarget));
             if (statusDismissVisible)
-                button("×", x + 170, y + 144, 20, () -> send("dismiss_status"));
+                button("×", x + 184, y + 178, 20, 18, () -> send("dismiss_status"));
 
             switch (page) {
+                case "delivery" -> {
+                    if (ex.deliverySeconds() <= 0) {
+                        button("Шаурма · 35 HC", x + 14, y + 66, 92, 20, () -> send("delivery_shawarma"));
+                        button("Банан VIP · 60", x + 112, y + 66, 92, 20, () -> send("delivery_banana"));
+                        button("ЗОЖ-набор · 25", x + 14, y + 90, 92, 20, () -> send("delivery_healthy"));
+                        button("Энергетик · 40", x + 112, y + 90, 92, 20, () -> send("delivery_energy"));
+                        button("Пауэрбанк · 80", x + 14, y + 114, 190, 20, () -> send("delivery_powerbank"));
+                        button("Водка Хаски · 150", x + 14, y + 138, 190, 20, () -> send("delivery_vodka"));
+                    }
+                }
+                case "clicker" -> {
+                    button("⚡ ТАП (+HC +Дофамин)", x + 14, y + 84, 190, 34, () -> send("clicker_tap"));
+                    button("🛴 Вызвать Самокат · 120 HC", x + 14, y + 128, 190, 22, () -> send("summon_scooter"));
+                    button("Темы и Рингтоны →", x + 14, y + 154, 190, 20, () -> go("skins"));
+                }
+                case "skins" -> {
+                    int sIdx = Math.floorMod(ex.phoneSkin(), PhoneAppsService.SKIN_NAMES.length);
+                    int nextSkin = (sIdx + 1) % PhoneAppsService.SKIN_NAMES.length;
+                    boolean skinUnlocked = (ex.unlockedSkinsMask() & (1 << nextSkin)) != 0;
+                    String skinBtn = skinUnlocked
+                        ? "Тема: " + PhoneAppsService.SKIN_NAMES[nextSkin] + " (Выбрать)"
+                        : "Тема: " + PhoneAppsService.SKIN_NAMES[nextSkin] + " · " + PhoneAppsService.SKIN_COSTS[nextSkin] + " HC";
+                    button(fitBtn(skinBtn, 30), x + 14, y + 84, 190, 22, () -> send("skin_" + nextSkin));
+
+                    int rIdx = Math.floorMod(ex.ringtone(), PhoneAppsService.RINGTONE_NAMES.length);
+                    int nextRing = (rIdx + 1) % PhoneAppsService.RINGTONE_NAMES.length;
+                    boolean ringUnlocked = (ex.unlockedRingtonesMask() & (1 << nextRing)) != 0;
+                    String ringBtn = ringUnlocked
+                        ? "Звонок: " + PhoneAppsService.RINGTONE_NAMES[nextRing] + " (Выбрать)"
+                        : "Звонок: " + PhoneAppsService.RINGTONE_NAMES[nextRing] + " · " + PhoneAppsService.RINGTONE_COSTS[nextRing] + " HC";
+                    button(fitBtn(ringBtn, 30), x + 14, y + 114, 190, 22, () -> send("ringtone_" + nextRing));
+
+                    button("🛴 Вызвать Самокат · 120 HC", x + 14, y + 148, 190, 22, () -> send("summon_scooter"));
+                }
                 case "tiktok" -> {
-                    button(VideoFeed.isTikTokActive() ? "▶ Свернуть" : "▶ Смотреть", x + 10, y + 66, 87, () -> {
+                    button(VideoFeed.isTikTokActive() ? "▶ Свернуть" : "▶ Смотреть", x + 14, y + 82, 92, () -> {
                         if (VideoFeed.start()) Minecraft.getInstance().setScreen(null);
                         else { videoError = VideoFeed.lastError(); go("home"); }
                     });
-                    button("» Следующий", x + 103, y + 66, 87, VideoFeed::skipTikTok);
-                    button(VideoFeed.isTikTokPaused() ? "▶ Продолжить" : "‖ Пауза", x + 10, y + 92, 87, () -> {
+                    button("» Следующий", x + 112, y + 82, 92, VideoFeed::skipTikTok);
+                    button(VideoFeed.isTikTokPaused() ? "▶ Продолжить" : "‖ Пауза", x + 14, y + 107, 92, () -> {
                         VideoFeed.toggleTikTokPause(); rebuildWidgets();
                     });
-                    button("♥ Лайк", x + 103, y + 92, 87, VideoFeed::likeTikTok);
-                    button(VideoFeed.isTikTokMuted() ? "♪ Вкл звук" : "✕ Без звука", x + 10, y + 118, 87, () -> {
+                    button("♥ Лайк", x + 112, y + 107, 92, VideoFeed::likeTikTok);
+                    button(VideoFeed.isTikTokMuted() ? "♪ Вкл звук" : "✕ Без звука", x + 14, y + 132, 92, () -> {
                         VideoFeed.toggleTikTokMute(); rebuildWidgets();
                     });
-                    button("■ Стоп", x + 103, y + 118, 87, () -> { VideoFeed.closeTikTok(); go("home"); });
+                    button("■ Стоп", x + 112, y + 132, 92, () -> { VideoFeed.closeTikTok(); go("home"); });
                 }
                 case "youtube" -> {
-                    button(VideoFeed.isYouTubeActive() ? "▶ Свернуть" : "▶ Смотреть", x + 10, y + 66, 87, () -> {
+                    button(VideoFeed.isYouTubeActive() ? "▶ Свернуть" : "▶ Смотреть", x + 14, y + 82, 92, () -> {
                         if (VideoFeed.startYouTube()) Minecraft.getInstance().setScreen(null);
                         else { videoError = VideoFeed.lastError(); go("home"); }
                     });
-                    button("» Следующий", x + 103, y + 66, 87, VideoFeed::skipYouTube);
-                    button(VideoFeed.isYouTubePaused() ? "▶ Продолжить" : "‖ Пауза", x + 10, y + 92, 87, () -> {
+                    button("» Следующий", x + 112, y + 82, 92, VideoFeed::skipYouTube);
+                    button(VideoFeed.isYouTubePaused() ? "▶ Продолжить" : "‖ Пауза", x + 14, y + 107, 92, () -> {
                         VideoFeed.toggleYouTubePause(); rebuildWidgets();
                     });
-                    button(VideoFeed.isYouTubeMuted() ? "♪ Вкл звук" : "✕ Без звука", x + 103, y + 92, 87, () -> {
+                    button(VideoFeed.isYouTubeMuted() ? "♪ Вкл звук" : "✕ Без звука", x + 112, y + 107, 92, () -> {
                         VideoFeed.toggleYouTubeMute(); rebuildWidgets();
                     });
-                    button("■ Стоп", x + 10, y + 118, 180, () -> { VideoFeed.closeYouTube(); go("home"); });
+                    button("■ Стоп", x + 14, y + 132, 190, () -> { VideoFeed.closeYouTube(); go("home"); });
                 }
                 case "dota" -> {
                     int stage = state.dotaStage();
                     if (stage == 0) {
-                        button("ОГРМАГ", x + 10, y + 64, 87, () -> send("dota_pick_ogrmag"));
-                        button("Пудж", x + 103, y + 64, 87, () -> send("dota_pick_pudge"));
-                        button("SF", x + 10, y + 89, 87, () -> send("dota_pick_sf"));
-                        button("Инвокер", x + 103, y + 89, 87, () -> send("dota_pick_invoker"));
+                        button("ОГРМАГ", x + 14, y + 82, 92, () -> send("dota_pick_ogrmag"));
+                        button("Пудж", x + 112, y + 82, 92, () -> send("dota_pick_pudge"));
+                        button("SF", x + 14, y + 107, 92, () -> send("dota_pick_sf"));
+                        button("Инвокер", x + 112, y + 107, 92, () -> send("dota_pick_invoker"));
                     } else if (stage == 1) {
-                        button("Фармить лес", x + 10, y + 68, 87, () -> send("dota_lane_farm"));
-                        button("Гангать мид", x + 103, y + 68, 87, () -> send("dota_lane_gank"));
-                        button("Стакать энш.", x + 10, y + 94, 180, () -> send("dota_lane_stack"));
+                        button("Фармить лес", x + 14, y + 82, 92, () -> send("dota_lane_farm"));
+                        button("Гангать мид", x + 112, y + 82, 92, () -> send("dota_lane_gank"));
+                        button("Стакать энш.", x + 14, y + 107, 190, () -> send("dota_lane_stack"));
                     } else if (stage == 2) {
-                        button("Мидас", x + 10, y + 68, 87, () -> send("dota_buy_midas"));
-                        button("Аганим", x + 103, y + 68, 87, () -> send("dota_buy_aghs"));
-                        button("Блинк", x + 10, y + 94, 180, () -> send("dota_buy_blink"));
+                        button("Мидас", x + 14, y + 82, 92, () -> send("dota_buy_midas"));
+                        button("Аганим", x + 112, y + 82, 92, () -> send("dota_buy_aghs"));
+                        button("Блинк", x + 14, y + 107, 190, () -> send("dota_buy_blink"));
                     } else if (stage == 3) {
-                        button("Ворваться с ультой", x + 10, y + 68, 180, () -> send("dota_fight_ult"));
-                        button("Сплит-пуш трон", x + 10, y + 94, 87, () -> send("dota_fight_backdoor"));
-                        button("Сейв керри", x + 103, y + 94, 87, () -> send("dota_fight_save"));
+                        button("Ворваться с ультой", x + 14, y + 82, 190, () -> send("dota_fight_ult"));
+                        button("Сплит-пуш трон", x + 14, y + 107, 92, () -> send("dota_fight_backdoor"));
+                        button("Сейв керри", x + 112, y + 107, 92, () -> send("dota_fight_save"));
                     } else {
-                        button("Новая катка", x + 10, y + 72, 87, () -> send("dota_new"));
-                        button("Повтор боя", x + 103, y + 72, 87, () -> send("dota_replay"));
+                        button("Новая катка", x + 14, y + 88, 92, () -> send("dota_new"));
+                        button("Повтор боя", x + 112, y + 88, 92, () -> send("dota_replay"));
                     }
                 }
                 case "crypto" -> {
-                    button("⚡ ТАП", x + 10, y + 76, 87, () -> send("crypto_tap"));
-                    button("Апгрейд GPU", x + 103, y + 76, 87, () -> send("crypto_upgrade"));
-                    button("Купить DFC", x + 10, y + 102, 87, () -> send("crypto_buy"));
-                    button("Продать DFC", x + 103, y + 102, 87, () -> send("crypto_sell"));
-                    button("Магазин →", x + 10, y + 128, 180, () -> go("hype_shop"));
+                    button("⚡ ТАП", x + 14, y + 88, 92, () -> send("crypto_tap"));
+                    button("Апгрейд GPU", x + 112, y + 88, 92, () -> send("crypto_upgrade"));
+                    button("Купить DFC", x + 14, y + 113, 92, () -> send("crypto_buy"));
+                    button("Продать DFC", x + 112, y + 113, 92, () -> send("crypto_sell"));
+                    button("Магазин →", x + 14, y + 138, 190, () -> go("hype_shop"));
                 }
                 case "hype_shop" -> {
-                    button("Энергетик · 40", x + 10, y + 48, 180, () -> send("shop_energy"));
-                    button("HYPE DROP · 120", x + 10, y + 72, 180, () -> send("shop_crate"));
-                    button("Детокс · 150", x + 10, y + 96, 180, () -> send("shop_detox"));
-                    button("AIR DRIP · 250", x + 10, y + 120, 180, () -> send("shop_sneakers"));
-                    button("Самокат · 400", x + 10, y + 144, 180, () -> send("shop_scooter"));
+                    button("Энергетик · 40", x + 14, y + 58, 190, () -> send("shop_energy"));
+                    button("HYPE DROP · 120", x + 14, y + 82, 190, () -> send("shop_crate"));
+                    button("Детокс · 150", x + 14, y + 106, 190, () -> send("shop_detox"));
+                    button("AIR DRIP · 250", x + 14, y + 130, 190, () -> send("shop_sneakers"));
+                    button("Самокат · 400", x + 14, y + 154, 190, () -> send("shop_scooter"));
                 }
                 case "stream" -> {
-                    button(state.streamActive() ? "Эфир идёт…" : "▶ Начать стрим", x + 10, y + 96, 180, () -> send("stream_start"));
+                    button(state.streamActive() ? "Эфир идёт…" : "▶ Начать стрим", x + 14, y + 108, 190, () -> send("stream_start"));
                 }
                 case "admin" -> {
-                    button("Дофамин −10", x + 10, y + 46, 87, () -> send("admin_dopamine_down"));
-                    button("Дофамин +10", x + 103, y + 46, 87, () -> send("admin_dopamine_up"));
-                    button("Завис. −10", x + 10, y + 71, 87, () -> send("admin_addiction_down"));
-                    button("Завис. +10", x + 103, y + 71, 87, () -> send("admin_addiction_up"));
-                    button("Просмотры −10", x + 10, y + 96, 87, () -> send("admin_views_down"));
-                    button("Просмотры +10", x + 103, y + 96, 87, () -> send("admin_views_up"));
-                    button("Сбросить таймеры", x + 10, y + 126, 180, () -> send("admin_reset"));
+                    button("Дофамин −10", x + 14, y + 58, 92, () -> send("admin_dopamine_down"));
+                    button("Дофамин +10", x + 112, y + 58, 92, () -> send("admin_dopamine_up"));
+                    button("Завис. −10", x + 14, y + 82, 92, () -> send("admin_addiction_down"));
+                    button("Завис. +10", x + 112, y + 82, 92, () -> send("admin_addiction_up"));
+                    button("Просм. −10", x + 14, y + 106, 92, () -> send("admin_views_down"));
+                    button("Просм. +10", x + 112, y + 106, 92, () -> send("admin_views_up"));
+                    button("Сбросить таймеры", x + 14, y + 132, 190, () -> send("admin_reset"));
                 }
                 case "spotify" -> {
-                    spotifyToggle = button("Включить", x + 10, y + 66, 180, () -> {
+                    spotifyToggle = button("Включить", x + 14, y + 82, 190, () -> {
                         spotifyMissing = !SpotifyPlayer.available();
                         if (!spotifyMissing) SpotifyPlayer.toggle();
                     });
-                    button("Стоп", x + 10, y + 101, 180, () -> send("spotify_stop"));
+                    button("Стоп", x + 14, y + 112, 190, () -> send("spotify_stop"));
                 }
                 case "adult" -> {
-                    button("Да", x + 10, y + 92, 87, () -> { send("yes"); go("app"); });
-                    button("Нет", x + 103, y + 92, 87, () -> { send("no"); go("home"); });
+                    button("Да", x + 14, y + 104, 92, () -> { send("yes"); go("app"); });
+                    button("Нет", x + 112, y + 104, 92, () -> { send("no"); go("home"); });
                 }
                 case "perks" -> {
-                    button("Кирка", x + 10, y + 68, 87, () -> send("surge_pickaxe"));
-                    button("Топор", x + 103, y + 68, 87, () -> send("surge_axe"));
-                    button("Лопата", x + 10, y + 93, 87, () -> send("surge_shovel"));
-                    button("Меч", x + 103, y + 93, 87, () -> send("surge_sword"));
+                    button("Кирка", x + 14, y + 82, 92, () -> send("surge_pickaxe"));
+                    button("Топор", x + 112, y + 82, 92, () -> send("surge_axe"));
+                    button("Лопата", x + 14, y + 107, 92, () -> send("surge_shovel"));
+                    button("Меч", x + 112, y + 107, 92, () -> send("surge_sword"));
                 }
                 case "octopus" -> {
-                    button("Магазин наркоты", x + 10, y + 100, 180, () -> { send("shop"); go("shop"); });
-                    input = new EditBox(font, x + 10, y + 128, 120, 20, Component.literal("Сообщение OCTOPUS"));
+                    button("Магазин наркоты", x + 14, y + 118, 190, () -> { send("shop"); go("shop"); });
+                    input = new EditBox(font, x + 14, y + 144, 128, 20, Component.literal("Сообщение OCTOPUS"));
                     input.setMaxLength(160); addRenderableWidget(input);
-                    button("→", x + 135, y + 128, 55, () -> {
+                    button("→", x + 146, y + 144, 58, () -> {
                         if (input != null && !input.getValue().isBlank()) {
                             PhoneNetwork.send("octo_message", input.getValue()); input.setValue("");
                         }
                     });
                 }
                 case "shop" -> {
-                    button("Искра · " + state.sparkPrice() + " алм.", x + 10, y + 54, 180, () -> { send("buy_spark"); go("order"); });
-                    button("Волна · " + state.wavePrice() + " алм.", x + 10, y + 79, 180, () -> { send("buy_wave"); go("order"); });
-                    button("Чёрная · " + state.blackPrice() + " алм.", x + 10, y + 104, 180, () -> { send("buy_black"); go("order"); });
+                    button("Искра · " + state.sparkPrice() + " алм.", x + 14, y + 72, 190, () -> { send("buy_spark"); go("order"); });
+                    button("Волна · " + state.wavePrice() + " алм.", x + 14, y + 97, 190, () -> { send("buy_wave"); go("order"); });
+                    button("Чёрная · " + state.blackPrice() + " алм.", x + 14, y + 122, 190, () -> { send("buy_black"); go("order"); });
                 }
                 case "order" -> {
-                    button("Заказать", x + 10, y + 92, 87, () -> { send("order_yes"); go("app"); });
-                    button("Отмена", x + 103, y + 92, 87, () -> { send("order_no"); go("shop"); });
+                    button("Заказать", x + 14, y + 104, 92, () -> { send("order_yes"); go("app"); });
+                    button("Отмена", x + 112, y + 104, 92, () -> { send("order_no"); go("shop"); });
                 }
                 case "group" -> {
-                    input = new EditBox(font, x + 10, y + 112, 120, 20, Component.literal("Написать сообщение"));
+                    input = new EditBox(font, x + 14, y + 132, 128, 20, Component.literal("Написать сообщение"));
                     input.setMaxLength(160); addRenderableWidget(input);
                     input.setFocused(true);
-                    button("→", x + 135, y + 112, 55, this::sendGroupMessage);
-                    button("Момо такси", x + 10, y + 138, 180, () -> go("taxi"));
+                    button("→", x + 146, y + 132, 58, this::sendGroupMessage);
+                    button("Момо такси", x + 14, y + 158, 190, () -> {
+                        cachedWaypoints = XaeroCompat.getWaypoints();
+                        go("taxi");
+                    });
                 }
                 case "taxi" -> {
                     if (state.taxiActive()) {
-                        button("Отменить поездку", x + 10, y + 70, 180, () -> send("taxi_cancel"));
+                        button("Отменить поездку", x + 14, y + 84, 190, () -> send("taxi_cancel"));
                     } else {
-                        taxiXField = new EditBox(font, x + 29, y + 67, 62, 20, Component.literal("X"));
-                        taxiZField = new EditBox(font, x + 126, y + 67, 62, 20, Component.literal("Z"));
+                        taxiXField = new EditBox(font, x + 32, y + 80, 66, 19, Component.literal("X"));
+                        taxiZField = new EditBox(font, x + 132, y + 80, 66, 19, Component.literal("Z"));
                         taxiXField.setMaxLength(9);
                         taxiZField.setMaxLength(9);
                         taxiXField.setFilter(PhoneScreen::validCoordinateInput);
@@ -296,11 +420,24 @@ public final class PhoneScreen extends Screen {
                         }
                         addRenderableWidget(taxiXField);
                         addRenderableWidget(taxiZField);
-                        button("Заказать поездку", x + 10, y + 104, 180, this::sendTaxiRequest);
+                        button("Заказать поездку", x + 14, y + 105, 190, 20, this::sendTaxiRequest);
+                        // Xaero's Minimap / World Map waypoint quick-select
+                        int wpY = y + 136;
+                        for (int i = 0; i < Math.min(2, cachedWaypoints.size()); i++) {
+                            XaeroCompat.WaypointEntry wp = cachedWaypoints.get(i);
+                            button(fitBtn("📍 " + wp.name() + " (" + wp.x() + "," + wp.z() + ")", 28),
+                                x + 14, wpY + i * 21, 190, 18,
+                                () -> PhoneNetwork.send("taxi_request", wp.x() + " " + wp.z()));
+                        }
                     }
                 }
             }
         }
+    }
+
+    private static String fitBtn(String s, int maxChars) {
+        if (s == null) return "";
+        return s.length() <= maxChars ? s : s.substring(0, maxChars - 1) + "…";
     }
 
     private static boolean validCoordinateInput(String value) {
@@ -322,7 +459,8 @@ public final class PhoneScreen extends Screen {
         input.setValue("");
     }
 
-    @Override public boolean keyPressed(int keyCode, int scanCode, int modifiers) {
+    @Override
+    public boolean keyPressed(int keyCode, int scanCode, int modifiers) {
         if ((keyCode == GLFW.GLFW_KEY_ENTER || keyCode == GLFW.GLFW_KEY_KP_ENTER) &&
             page.equals("group") && input != null && input.isFocused()) {
             sendGroupMessage();
@@ -347,7 +485,8 @@ public final class PhoneScreen extends Screen {
         return page.equals("home") && PhoneClientState.get().spotifyActive();
     }
 
-    @Override public void tick() {
+    @Override
+    public void tick() {
         super.tick();
         var mc = Minecraft.getInstance();
         boolean hasPhone = mc.player != null && (mc.player.getInventory().items.stream()
@@ -358,8 +497,14 @@ public final class PhoneScreen extends Screen {
             return;
         }
         var st = PhoneClientState.get();
+        var ex = PhoneClientState.extra();
         if (statusDismissVisible != statusPanelVisible() || stopSpotifyVisible != stopSpotifyButtonVisible() ||
             taxiActiveVisible != st.taxiActive() ||
+            lastMathCallActive != ex.mathCallActive() ||
+            lastNotifId != ex.notifId() ||
+            (lastBattery <= 0) != (ex.battery() <= 0) ||
+            (lastDeliverySec <= 0) != (ex.deliverySeconds() <= 0) ||
+            lastSkin != ex.phoneSkin() ||
             (page.equals("dota") && lastDotaStage != st.dotaStage()) ||
             (page.equals("stream") && lastStreamActive != st.streamActive())) {
             rebuildWidgets();
@@ -372,35 +517,117 @@ public final class PhoneScreen extends Screen {
         }
     }
 
-    @Override public void render(GuiGraphics g, int mx, int my, float partial) {
-        g.fill(0, 0, width, height, 0x40000000);
-        int x = width / 2 - 100, y = height / 2 - 112;
-        g.fill(x - 5, y - 5, x + 205, y + 227, 0x66000000);
-        g.fill(x - 3, y - 3, x + 203, y + 225, 0xff121329);
-        g.fill(x - 2, y - 2, x + 202, y + 224, 0xff7860bb);
-        g.fill(x, y, x + 200, y + 222, 0xff0b1124);
-        g.fillGradient(x + 3, y + 3, x + 197, y + 219, 0xff1b1740, 0xff102b3a);
-        g.fill(x + 72, y + 3, x + 128, y + 7, 0xff090d1a);
+    @Override
+    public void render(GuiGraphics g, int mx, int my, float partial) {
+        g.fill(0, 0, width, height, 0x58000000);
+        int x = width / 2 - PHONE_W / 2;
+        int y = height / 2 - PHONE_H / 2;
         var state = PhoneClientState.get();
-        g.drawString(font, "DF", x + 9, y + 10, 0xff69edec, false);
-        if (state.dopamine() >= 0) g.drawString(font,
-            (state.sugarVision() ? "Счастье " : "") + state.dopamine() + "%", x + 130, y + 10, 0xff8fffd3, false);
-        g.drawCenteredString(font, Component.literal(page.equals("home") ? "DF PHONE" : pageTitle()).withStyle(ChatFormatting.BOLD), x + 100, y + 10, 0xffa9fff2);
-        g.fill(x + 10, y + 24, x + 190, y + 25, 0xff6954a8);
+        var ex = PhoneClientState.extra();
+
+        int[] skinTop = {0xff161834, 0xff2c1042, 0xff3b1c32, 0xff0d2a42, 0xff0b291d};
+        int[] skinBot = {0xff0d2336, 0xff0f2744, 0xff1e162e, 0xff0f424a, 0xff0a1814};
+        int[] skinRim = {0xff6e7ba8, 0xffd946ef, 0xfff4a8b8, 0xff38bdf8, 0xff22c55e};
+        int sk = Math.floorMod(ex.phoneSkin(), skinTop.length);
+
+        // Outer shadow & sleek metallic titanium bezel
+        g.fill(x - 6, y - 5, x + PHONE_W + 6, y + PHONE_H + 6, 0x66000000);
+        g.fill(x - 3, y - 3, x + PHONE_W + 3, y + PHONE_H + 3, 0xff11131d);
+        g.fill(x - 2, y - 2, x + PHONE_W + 2, y + PHONE_H + 2, skinRim[sk]);
+        g.fill(x, y, x + PHONE_W, y + PHONE_H, 0xff080b14);
+        g.fillGradient(x + 3, y + 3, x + PHONE_W - 3, y + PHONE_H - 3, skinTop[sk], skinBot[sk]);
+
+        // Dynamic Island notch + front camera lens
+        g.fill(x + PHONE_W / 2 - 28, y + 6, x + PHONE_W / 2 + 28, y + 16, 0xff05070e);
+        g.fill(x + PHONE_W / 2 + 16, y + 9, x + PHONE_W / 2 + 20, y + 13, 0xff1e3a5f);
+        // Bottom Home Indicator bar
+        g.fill(x + PHONE_W / 2 - 34, y + PHONE_H - 9, x + PHONE_W / 2 + 34, y + PHONE_H - 6, 0x99ffffff);
+
+        // Status bar: Clock, 5G bars, Live Battery
+        Minecraft mc = Minecraft.getInstance();
+        long dayTime = mc.level == null ? 0L : (mc.level.getDayTime() + 6000L) % 24000L;
+        String clock = String.format("%02d:%02d", (int) (dayTime / 1000L), (int) ((dayTime % 1000L) * 60L / 1000L));
+        g.drawString(font, clock, x + 12, y + 8, 0xffeef6ff, true);
+
+        // 5G signal bars
+        int sigX = x + PHONE_W - 60;
+        for (int b = 0; b < 4; b++) {
+            int bh = 2 + b * 2;
+            g.fill(sigX + b * 3, y + 15 - bh, sigX + b * 3 + 2, y + 15, 0xff93f5ff);
+        }
+        // Battery icon + %
+        int bat = Math.clamp(ex.battery(), 0, 100);
+        int batCol = bat <= 0 ? 0xffff3856 : ex.charging() ? 0xff36f0a5 : bat <= 20 ? 0xffffc848 : 0xff52f59d;
+        int bx = x + PHONE_W - 44, by = y + 8;
+        g.fill(bx, by, bx + 18, by + 8, 0xff2a324a);
+        g.fill(bx + 18, by + 2, bx + 20, by + 6, 0xff7f8aa8);
+        int fillW = Math.max(0, Math.round(16f * bat / 100f));
+        if (fillW > 0) g.fill(bx + 1, by + 1, bx + 1 + fillW, by + 7, batCol);
+        g.drawString(font, bat + "%", bx + 22, y + 8, batCol, false);
+
+        // Mini Dopamine / Addiction / HC status strip
+        g.fill(x + 10, y + 21, x + PHONE_W - 10, y + 34, 0x66090e1c);
+        if (state.dopamine() >= 0) {
+            String dopText = (state.sugarVision() ? "Сч:" : "Доф:") + state.dopamine() + "% · Зав:" + ex.addiction() + "%";
+            g.drawString(font, dopText, x + 14, y + 24, 0xff9ef7ff, false);
+        }
+        String hcText = "◈ " + state.hypeCoins();
+        g.drawString(font, hcText, x + PHONE_W - 14 - font.width(hcText), y + 24, 0xffffe066, false);
+
+        if (ex.detoxLockSeconds() > 0) {
+            g.drawCenteredString(font, "🔒 СЕЙФ ЦИФРОВОГО ДЕТОКСА", x + PHONE_W / 2, y + 92, 0xff5ef5ff);
+            g.drawCenteredString(font, "Осталось: " + ex.detoxLockSeconds() + " с", x + PHONE_W / 2, y + 112, 0xffffffff);
+            super.render(g, mx, my, partial);
+            return;
+        }
+
+        if (ex.battery() <= 0) {
+            boolean pulse = mc.player != null && (mc.player.tickCount / 8 & 1) == 0;
+            g.fill(x + PHONE_W / 2 - 22, y + 72, x + PHONE_W / 2 + 22, y + 112, pulse ? 0xffff3856 : 0xff701628);
+            g.fill(x + PHONE_W / 2 - 19, y + 75, x + PHONE_W / 2 + 19, y + 109, 0xff120a10);
+            g.drawCenteredString(font, "🪫 0%", x + PHONE_W / 2, y + 88, 0xffff6b81);
+            g.drawWordWrap(font, Component.literal("Батарея разряжена!\nИспользуйте Пауэрбанк (ПКМ) или Док-станцию для зарядки."),
+                x + 20, y + 128, PHONE_W - 40, 0xffffdce4);
+            super.render(g, mx, my, partial);
+            return;
+        }
+
+        if (ex.mathCallActive()) {
+            boolean ring = mc.player != null && (mc.player.tickCount / 4 & 1) == 0;
+            g.fill(x + 12, y + 38, x + PHONE_W - 12, y + 120, 0xaa1a1228);
+            g.fill(x + 12, y + 38, x + PHONE_W - 12, y + 40, ring ? 0xffff4757 : 0xffffa502);
+            g.drawCenteredString(font, "📞 ВХОДЯЩИЙ ЗВОНОК · РЕПИК", x + PHONE_W / 2, y + 45, ring ? 0xffff8899 : 0xffffd166);
+            g.drawCenteredString(font, ex.mathTutorName() + " (" + ex.mathTimeLeft() + "с)", x + PHONE_W / 2, y + 58, 0xff7ef7ff);
+            g.drawWordWrap(font, Component.literal(ex.mathQuestion()), x + 18, y + 74, PHONE_W - 36, 0xffffffff);
+            super.render(g, mx, my, partial);
+            return;
+        }
 
         if (page.equals("home")) {
+            if (ex.notifId() > 0) {
+                g.fill(x + 12, y + 37, x + PHONE_W - 12, y + 73, 0xcc162244);
+                g.fill(x + 12, y + 37, x + 15, y + 73, 0xff36d7f4);
+                g.drawString(font, "🔔 " + ex.notifSender(), x + 19, y + 40, 0xff8df5ff, true);
+                String snip = ex.notifText();
+                if (font.width(snip) > PHONE_W - 38) {
+                    while (snip.length() > 3 && font.width(snip + "…") > PHONE_W - 38) snip = snip.substring(0, snip.length() - 1);
+                    snip += "…";
+                }
+                g.drawString(font, snip, x + 19, y + 49, 0xffeef6ff, false);
+            }
             if (!videoError.isEmpty()) {
-                g.fill(x + 9, y + 154, x + 191, y + 192, 0xaa10172d);
-                g.fill(x + 9, y + 154, x + 11, y + 192, 0xffff579f);
-                g.drawWordWrap(font, Component.literal(videoError), x + 14, y + 160, 150, 0xffffa9c4);
+                g.fill(x + 12, y + 216, x + PHONE_W - 12, y + 252, 0xcc151b30);
+                g.drawWordWrap(font, Component.literal(videoError), x + 16, y + 220, 162, 0xffffa9c4);
             } else {
-                g.drawCenteredString(font, "◈ " + state.hypeCoins() + " HC  ·  MMR " + state.dotaMmr(), x + 100, y + 205, 0xff8fe6ff);
+                g.drawCenteredString(font, "MMR " + state.dotaMmr() + " · Стрим-лимит: " +
+                    Math.max(0, 100 - ex.streamDailyTicksUsed() / 20) + "с", x + PHONE_W / 2, y + 244, 0xff9ec7e8);
             }
         } else if (page.equals("group") || page.equals("octopus")) {
+            g.drawCenteredString(font, Component.literal(pageTitle()).withStyle(ChatFormatting.BOLD), x + PHONE_W / 2, y + 40, 0xffa9fff2);
             boolean octopus = page.equals("octopus");
             boolean group = page.equals("group");
-            if (group) g.drawString(font, "До +25 дофамина за сообщение", x + 11, y + 29, 0xffffa8e8, false);
-            g.fill(x + 9, y + (group ? 42 : 30), x + 191, y + (group ? 99 : 96), 0xff121d32);
+            if (group) g.drawString(font, "До +25 дофамина за сообщение", x + 14, y + 52, 0xffffa8e8, false);
+            g.fill(x + 12, y + (group ? 64 : 54), x + PHONE_W - 12, y + 124, 0xcc121d32);
             String conversation = octopus ? state.octopusChat().replace("ОКТОПУС:", "OCTOPUS:") : state.doubleWhopperChat();
             var styled = Component.empty();
             for (String entry : conversation.split("\n", -1)) {
@@ -411,17 +638,22 @@ public final class PhoneScreen extends Screen {
                 } else styled.append(Component.literal(entry));
                 styled.append(Component.literal("\n"));
             }
-            var lines = font.split(styled, 174);
-            boolean groupNotice = group && (state.status().startsWith("Подождите. Спам:") || state.status().startsWith("Мьют:"));
-            int visibleLines = octopus ? 6 : groupNotice ? 4 : 5;
+            var lines = font.split(styled, PHONE_W - 34);
+            int visibleLines = 5;
             int start = Math.max(0, lines.size() - visibleLines);
-            for (int i = start; i < lines.size(); i++) g.drawString(font, lines.get(i), x + 13, y + (group ? 47 : 35) + (i - start) * 10,
-                octopus ? 0xffb7ffe6 : group ? 0xffffcef5 : 0xffdefbff, false);
-            if (groupNotice) g.drawString(font, state.status(), x + 13, y + 101, 0xffff7089, false);
-            if (octopus && state.status().contains("Подождите"))
-                g.drawString(font, "Подождите немного", x + 11, y + 151, 0xffffcbdd, false);
+            for (int i = start; i < lines.size(); i++) {
+                g.drawString(font, lines.get(i), x + 16, y + (group ? 68 : 58) + (i - start) * 10,
+                    octopus ? 0xffb7ffe6 : 0xffffcef5, false);
+            }
         } else {
+            g.drawCenteredString(font, Component.literal(pageTitle()).withStyle(ChatFormatting.BOLD), x + PHONE_W / 2, y + 40, 0xffa9fff2);
             String info = switch (page) {
+                case "delivery" -> ex.deliverySeconds() > 0
+                    ? "📦 В пути: " + ex.deliveryLabel() + "\nПрибудет через " + ex.deliverySeconds() + " с!"
+                    : "Экспресс-доставка еды и гаджетов за HC (20–30 с):";
+                case "clicker" -> "Хайп-кликер! Тапай для монет и мгновенного дофамина (усиливает зависимость).";
+                case "skins" -> "Текущая тема: " + PhoneAppsService.SKIN_NAMES[sk] +
+                    "\nРингтон: " + PhoneAppsService.RINGTONE_NAMES[Math.floorMod(ex.ringtone(), PhoneAppsService.RINGTONE_NAMES.length)];
                 case "tiktok" -> "Просмотров: " + state.views() + "/40 · Лайки: ♥ " + state.tiktokLikes() +
                     (VideoFeed.isTikTokActive() ? "\nСейчас: " + VideoFeed.tikTokTitle() : "\nЛента на паузе.");
                 case "youtube" -> "YouTube: +0.5 базового дофамина/сек" +
@@ -432,44 +664,36 @@ public final class PhoneScreen extends Screen {
                 case "crypto" -> {
                     String arrow = state.dfCoinTrend() > 0 ? "▲" : state.dfCoinTrend() < 0 ? "▼" : "•";
                     yield "Баланс: " + state.hypeCoins() + " HC | Риг: Ур." + state.gpuLevel() +
-                        "\nDFCoin: " + state.dfCoins() + " шт. (Курс: " + state.dfCoinPrice() + " HC " + arrow + ")";
+                        "\nDFCoin: " + state.dfCoins() + " шт. (" + state.dfCoinPrice() + " HC " + arrow + ")";
                 }
-                case "hype_shop" -> "Баланс: " + state.hypeCoins() + " Хайпкоинов (HC)";
+                case "hype_shop" -> "Баланс: " + state.hypeCoins() + " HC";
                 case "stream" -> state.streamActive()
                     ? "🔴 В ЭФИРЕ! Осталось: " + state.streamTimer() + " с\nЗрителей: " + state.streamViewers() + " · Сабы: " + state.streamSubs()
-                    : "Подписчики: " + state.streamSubs() + "\nЗапустите стрим на 60 с для донатов и Хайпкоинов!";
+                    : "Подписчики: " + state.streamSubs() + "\nОсталось лимита сегодня: " + Math.max(0, 100 - ex.streamDailyTicksUsed() / 20) + " с";
                 case "spotify" -> spotifyMissing ? "Треки не найдены." :
-                    state.spotifyActive() ? (SpotifyPlayer.paused() ? "Музыка на паузе." : "Музыка играет. LIPSTICK иногда появляется среди случайных треков.") : "Случайные треки.";
+                    state.spotifyActive() ? (SpotifyPlayer.paused() ? "Музыка на паузе." : "Музыка играет.") : "Случайные треки.";
                 case "adult" -> "Продолжить? Контент не показывается.";
                 case "perks" -> "От 85: выберите до двух предметов.";
                 case "taxi" -> state.taxiActive()
                     ? "Маршрут: X=" + state.taxiX() + ", Z=" + state.taxiZ() + ". Бесплатно; отмена высадит у машины."
-                    : "Задайте абсолютные X/Z. Высота подбирается автоматически; опасная поверхность допустима, лава — нет.";
+                    : "Введите X/Z или выберите метку Xaero:";
                 case "app" -> state.adultActive() ? "Осталось: " + state.adultTimer() + " с" : "Приложение завершено.";
                 default -> "";
             };
-            g.drawWordWrap(font, Component.literal(info), x + 10, y + 30, 180, 0xffdefaff);
-            if (page.equals("taxi")) {
-                if (!state.taxiActive()) {
-                    g.drawString(font, "X", x + 13, y + 80, 0xff68f3f2, false);
-                    g.drawString(font, "Z", x + 109, y + 80, 0xff68f3f2, false);
+            g.drawWordWrap(font, Component.literal(info), x + 14, y + 54, PHONE_W - 28, 0xffdefaff);
+            if (page.equals("taxi") && !state.taxiActive()) {
+                g.drawString(font, "X", x + 18, y + 85, 0xff68f3f2, false);
+                g.drawString(font, "Z", x + 118, y + 85, 0xff68f3f2, false);
+                if (cachedWaypoints.isEmpty()) {
+                    g.drawString(font, "Xaero метки не найдены", x + 14, y + 136, 0xff8ea2c8, false);
                 }
-                int panelTop = y + 135;
-                g.fill(x + 9, panelTop, x + 191, y + 178, 0xaa10172d);
-                g.fill(x + 9, panelTop, x + 11, y + 178, 0xffe23dcb);
-                String taxiStatus = state.status().isBlank()
-                    ? (state.taxiActive() ? "Момо уже в пути." : "Введите пункт назначения и нажмите «Заказать поездку».")
-                    : state.status();
-                var statusLines = font.split(Component.literal(taxiStatus), 168);
-                for (int i = 0; i < Math.min(3, statusLines.size()); i++)
-                    g.drawString(font, statusLines.get(i), x + 14, panelTop + 4 + i * 10, 0xffffd5ee, false);
             }
             if (statusPanelVisible()) {
-                g.fill(x + 9, y + 144, x + 191, y + 190, 0xaa10172d);
-                g.fill(x + 9, y + 144, x + 11, y + 190, 0xfff782d1);
-                var lines = font.split(Component.literal(state.status().replace("ОКТОПУСА", "OCTOPUS").replace("ОКТОПУС", "OCTOPUS")), 152);
+                g.fill(x + 12, y + 178, x + PHONE_W - 12, y + 224, 0xcc10172d);
+                g.fill(x + 12, y + 178, x + 14, y + 224, 0xfff782d1);
+                var lines = font.split(Component.literal(state.status().replace("ОКТОПУСА", "OCTOPUS").replace("ОКТОПУС", "OCTOPUS")), 166);
                 for (int i = 0; i < Math.min(4, lines.size()); i++)
-                    g.drawString(font, lines.get(i), x + 14, y + 148 + i * 10, 0xffffd5ee, false);
+                    g.drawString(font, lines.get(i), x + 18, y + 182 + i * 10, 0xffffd5ee, false);
             }
         }
         super.render(g, mx, my, partial);
@@ -487,6 +711,9 @@ public final class PhoneScreen extends Screen {
             case "crypto" -> "Крипта";
             case "hype_shop" -> "Hype Shop";
             case "stream" -> "LIVE Стрим";
+            case "delivery" -> "Доставка";
+            case "clicker" -> "Хайп Кликер";
+            case "skins" -> "Темы и Звук";
             case "admin" -> "Управление";
             case "perks" -> "Плюшки";
             case "shop" -> "Магазин наркоты";

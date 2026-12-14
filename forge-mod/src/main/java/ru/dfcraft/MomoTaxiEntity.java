@@ -10,11 +10,10 @@ import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.sounds.SoundEvents;
 import net.minecraft.sounds.SoundSource;
+import net.minecraft.util.Mth;
 import net.minecraft.world.damagesource.DamageSource;
 import net.minecraft.world.effect.MobEffectInstance;
 import net.minecraft.world.effect.MobEffects;
-import net.minecraft.world.entity.Entity;
-import net.minecraft.world.entity.EntityDimensions;
 import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.entity.Mob;
 import net.minecraft.world.entity.PathfinderMob;
@@ -22,12 +21,11 @@ import net.minecraft.world.entity.ai.attributes.AttributeSupplier;
 import net.minecraft.world.entity.ai.attributes.Attributes;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.phys.Vec3;
-import net.minecraft.util.Mth;
 
 import java.util.UUID;
 
-/** Server-routed taxi mount with staged navigation for routes longer than one pathfinding leg. */
-public final class MomoTaxiEntity extends PathfinderMob {
+/** Overhauled Momo Taxi extending AbstractCarEntity with water-safe glide autopilot, smooth turning, and flagship 3D model. */
+public final class MomoTaxiEntity extends AbstractCarEntity {
     private static final byte DRIVING = 0;
     private static final byte PARKED = 1;
     private static final double MAX_ROUTE_LEG = 64.0;
@@ -42,7 +40,9 @@ public final class MomoTaxiEntity extends PathfinderMob {
     private int pathRetries;
     private int parkedTicks;
     private int lastLavaNoticeTick = -10_000;
-    private double navigationSpeed = 1.35;
+    private double navigationSpeed = 1.45;
+    private double lastX, lastZ;
+    private int stuckTicks;
 
     public MomoTaxiEntity(EntityType<? extends PathfinderMob> type, Level level) {
         super(type, level);
@@ -50,33 +50,14 @@ public final class MomoTaxiEntity extends PathfinderMob {
         setCustomNameVisible(true);
     }
 
+    @Override public boolean isTaxiVariant() { return true; }
+
     public static AttributeSupplier.Builder attributes() {
         return Mob.createMobAttributes()
-            .add(Attributes.MAX_HEALTH, 40.0)
-            .add(Attributes.MOVEMENT_SPEED, 0.38)
+            .add(Attributes.MAX_HEALTH, 50.0)
+            .add(Attributes.MOVEMENT_SPEED, 0.42)
             .add(Attributes.FOLLOW_RANGE, 256.0)
-            .add(Attributes.STEP_HEIGHT, 1.1);
-    }
-
-    @Override
-    protected Vec3 getPassengerAttachmentPoint(Entity passenger, EntityDimensions dimensions, float scale) {
-        return new Vec3(0.0, 0.42 * scale, 0.0);
-    }
-
-    @Override
-    protected void positionRider(Entity passenger, Entity.MoveFunction callback) {
-        if (!hasPassenger(passenger)) return;
-        float rad = this.yBodyRot * Mth.DEG_TO_RAD;
-        double fwdX = -Mth.sin(rad);
-        double fwdZ = Mth.cos(rad);
-        double rightX = -Mth.cos(rad);
-        double rightZ = -Mth.sin(rad);
-        // Left-hand driver seat inside the cabin behind the steering wheel.
-        double seatX = getX() + fwdX * 0.08 + rightX * (-0.34);
-        double seatY = getY() + 0.36;
-        double seatZ = getZ() + fwdZ * 0.08 + rightZ * (-0.34);
-        callback.accept(passenger, seatX, seatY, seatZ);
-        passenger.setYBodyRot(this.yBodyRot);
+            .add(Attributes.STEP_HEIGHT, 1.25);
     }
 
     @Override protected void registerGoals() { }
@@ -90,6 +71,7 @@ public final class MomoTaxiEntity extends PathfinderMob {
         owner = passenger.getUUID();
         destination = target.immutable();
         updateRideSpeed(passenger);
+        honkHorn();
         if (level() instanceof ServerLevel server) selectNextWaypoint(server);
     }
 
@@ -101,10 +83,8 @@ public final class MomoTaxiEntity extends PathfinderMob {
             NutritionSystem.potassiumMg(state));
         double multiplier = dopamineBoost * potassiumPenalty;
         var movement = getAttribute(Attributes.MOVEMENT_SPEED);
-        // Apply the dopamine/potassium multiplier once to the movement attribute;
-        // the PathNavigation speed argument is a separate relative modifier.
-        if (movement != null) movement.setBaseValue(0.38 * multiplier);
-        navigationSpeed = 1.35;
+        if (movement != null) movement.setBaseValue(0.42 * multiplier);
+        navigationSpeed = 1.45;
     }
 
     public boolean belongsTo(ServerPlayer player) {
@@ -122,6 +102,14 @@ public final class MomoTaxiEntity extends PathfinderMob {
     @Override public void tick() {
         super.tick();
         if (level().isClientSide) return;
+
+        double moved = Math.hypot(getX() - lastX, getZ() - lastZ);
+        lastX = getX();
+        lastZ = getZ();
+        entityData.set(CAR_SPEED, (float) moved);
+        entityData.set(BRAKING, entityData.get(PHASE) == PARKED);
+        entityData.set(TURN_SIGNAL, entityData.get(PHASE) == PARKED ? 2 : 0);
+
         if (isDriving()) {
             if (tickCount % 4 == 0 && level() instanceof ServerLevel server) {
                 float rad = this.yBodyRot * Mth.DEG_TO_RAD;
@@ -135,8 +123,9 @@ public final class MomoTaxiEntity extends PathfinderMob {
                 server.sendParticles(ParticleTypes.END_ROD, ex - rightX * 0.55, getY() + 0.35, ez - rightZ * 0.55, 1, 0.04, 0.04, 0.04, 0.01);
             }
             tickDriving();
+        } else if (entityData.get(PHASE) == PARKED) {
+            tickParked();
         }
-        else if (entityData.get(PHASE) == PARKED) tickParked();
     }
 
     private void tickDriving() {
@@ -151,6 +140,7 @@ public final class MomoTaxiEntity extends PathfinderMob {
             return;
         }
         if (atWaypoint()) {
+            stuckTicks = 0;
             if (waypoint.equals(destination)) {
                 arrive(passenger);
                 return;
@@ -161,6 +151,25 @@ public final class MomoTaxiEntity extends PathfinderMob {
                 return;
             }
         }
+
+        // Smooth glide assist when crossing water or if pathfinder stalls briefly
+        if (isInWater() || carSpeed() < 0.04F) {
+            stuckTicks++;
+            Vec3 toWp = new Vec3(waypoint.getX() + 0.5 - getX(), 0.0, waypoint.getZ() + 0.5 - getZ());
+            double len = toWp.length();
+            if (len > 0.1 && (isInWater() || stuckTicks > 15)) {
+                Vec3 dir = toWp.scale(1.0 / len);
+                float desiredYaw = (float) (Math.atan2(-dir.x, dir.z) * Mth.RAD_TO_DEG);
+                setYRot(desiredYaw);
+                yBodyRot = desiredYaw;
+                double yBoost = isInWater() ? 0.12 : (stuckTicks > 25 ? 0.35 : 0.0);
+                setDeltaMovement(dir.x * 0.55, yBoost, dir.z * 0.55);
+                if (stuckTicks > 35) stuckTicks = 0;
+            }
+        } else {
+            stuckTicks = 0;
+        }
+
         if (getNavigation().isDone() && tickCount % 20 == 0) {
             if (++pathRetries > MAX_PATH_RETRIES || !navigateToWaypoint()) {
                 if (pathRetries >= MAX_PATH_RETRIES)
@@ -169,7 +178,6 @@ public final class MomoTaxiEntity extends PathfinderMob {
         }
     }
 
-    /** Select a nearby safe waypoint so pathfinding is never asked to solve the entire trip at once. */
     private boolean selectNextWaypoint(ServerLevel server) {
         double finalX = destination.getX() + 0.5;
         double finalZ = destination.getZ() + 0.5;
@@ -180,8 +188,6 @@ public final class MomoTaxiEntity extends PathfinderMob {
             waypoint = destination;
         } else {
             BlockPos selected = null;
-            // Keep a small safety margin for the radius-four surface search so the
-            // actual waypoint remains within the nominal 64-block navigation leg.
             for (double leg = MAX_ROUTE_LEG - 8.0; leg >= 8.0; leg -= 8.0) {
                 double ratio = leg / distance;
                 int x = Mth.floor(getX() + dx * ratio);
@@ -191,8 +197,6 @@ public final class MomoTaxiEntity extends PathfinderMob {
                 double fromTaxi = Math.hypot(candidate.getX() + 0.5 - getX(), candidate.getZ() + 0.5 - getZ());
                 if (fromTaxi > 6.0) { selected = candidate; break; }
             }
-            // A straight segment may cross open water or a ravine; let navigation try the
-            // final safe destination instead of inventing an arbitrary distance cap.
             waypoint = selected == null ? destination : selected;
         }
         pathRetries = 0;
@@ -200,14 +204,13 @@ public final class MomoTaxiEntity extends PathfinderMob {
     }
 
     private boolean navigateToWaypoint() {
-        return getNavigation().moveTo(waypoint.getX() + 0.5, waypoint.getY(), waypoint.getZ() + 0.5,
-            navigationSpeed);
+        return getNavigation().moveTo(waypoint.getX() + 0.5, waypoint.getY(), waypoint.getZ() + 0.5, navigationSpeed);
     }
 
     private boolean atWaypoint() {
         double dx = getX() - (waypoint.getX() + 0.5);
         double dz = getZ() - (waypoint.getZ() + 0.5);
-        return dx * dx + dz * dz <= 4.0 && Math.abs(getY() - waypoint.getY()) <= 2.5;
+        return dx * dx + dz * dz <= 5.5 && Math.abs(getY() - waypoint.getY()) <= 3.5;
     }
 
     private void arrive(ServerPlayer passenger) {
@@ -217,18 +220,17 @@ public final class MomoTaxiEntity extends PathfinderMob {
             landing = MomoTaxiService.findNonLavaLanding(server, getBlockX(), getBlockZ(), 8);
         if (landing == null) {
             notifyLavaBlocked(passenger);
-            return; // Keep the passenger mounted; never eject them into a lava-filled area.
+            return;
         }
         getNavigation().stop();
+        honkHorn();
         passenger.stopRiding();
         passenger.teleportTo(server, landing.getX() + 0.5, landing.getY(), landing.getZ() + 0.5,
             java.util.Set.of(), passenger.getYRot(), passenger.getXRot());
         passenger.resetFallDistance();
         passenger.sendSystemMessage(Component.literal(
-            "Момо такси бесплатно доставило вас к X=" + landing.getX() + ", Z=" + landing.getZ() +
-                ". Высота выбрана автоматически; опасная поверхность допустима, лава — нет."));
-        DFcraft.taxiReply(passenger, "Доставили бесплатно к X=" + landing.getX() + ", Z=" + landing.getZ() +
-            ". Высота подобрана автоматически; лава исключена.");
+            "Момо такси бесплатно доставило вас к X=" + landing.getX() + ", Z=" + landing.getZ() + "."));
+        DFcraft.taxiReply(passenger, "Доставили бесплатно к X=" + landing.getX() + ", Z=" + landing.getZ() + ".");
         MomoTaxiService.forget(this);
         entityData.set(PHASE, PARKED);
         parkedTicks = 0;
@@ -239,7 +241,7 @@ public final class MomoTaxiEntity extends PathfinderMob {
         BlockPos landing = MomoTaxiService.findNonLavaLanding(server, getBlockX(), getBlockZ(), 8);
         if (landing == null) {
             notifyLavaBlocked(passenger);
-            return; // Retry while the passenger remains protected inside the taxi.
+            return;
         }
         getNavigation().stop();
         passenger.stopRiding();
@@ -282,7 +284,7 @@ public final class MomoTaxiEntity extends PathfinderMob {
         passenger.hurtMarked = true;
         passenger.resetFallDistance();
         passenger.addEffect(new MobEffectInstance(MobEffects.SLOW_FALLING, 80, 0, true, false, false));
-        DFcraft.taxiReply(passenger, "Поездка отменена. Момо такси исчезло с облаком; бесплатная поездка не списывает алмазы.");
+        DFcraft.taxiReply(passenger, "Поездка отменена. Момо такси исчезло с облаком.");
         MomoTaxiService.forget(this);
         dismiss(null);
     }

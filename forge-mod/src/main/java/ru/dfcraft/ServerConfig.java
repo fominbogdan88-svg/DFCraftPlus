@@ -1,0 +1,120 @@
+package ru.dfcraft;
+
+import net.minecraftforge.common.ForgeConfigSpec;
+
+/** Server-side balance and cooldown configuration for DFCraftPlus. */
+public final class ServerConfig {
+    public static final ForgeConfigSpec SPEC;
+
+    public static final ForgeConfigSpec.DoubleValue DOPAMINE_DECAY_MULTIPLIER;
+    public static final ForgeConfigSpec.DoubleValue DOPAMINE_GAIN_MULTIPLIER;
+    public static final ForgeConfigSpec.DoubleValue ADDICTION_GAIN_MULTIPLIER;
+    public static final ForgeConfigSpec.IntValue BATTERY_DRAIN_SECONDS_PER_PERCENT;
+    public static final ForgeConfigSpec.IntValue DETOX_SAFE_DURATION_SECONDS;
+    public static final ForgeConfigSpec.IntValue DETOX_SAFE_DECAY_MULTIPLIER;
+    public static final ForgeConfigSpec.IntValue STREAM_DAILY_LIMIT_TICKS;
+    public static final ForgeConfigSpec.DoubleValue PROXIMITY_CRAVING_RADIUS;
+    public static final ForgeConfigSpec.IntValue PROXIMITY_CRAVING_COOLDOWN_SECONDS;
+    public static final ForgeConfigSpec.IntValue PVP_DOPAMINE_STEAL_AMOUNT;
+    public static final ForgeConfigSpec.IntValue MATH_TUTOR_CALL_INTERVAL_SECONDS;
+    public static final ForgeConfigSpec.IntValue MATH_TUTOR_DOPAMINE_PENALTY;
+    public static final ForgeConfigSpec.IntValue MAMO_FAILS_FOR_BOSS;
+
+    static {
+        ForgeConfigSpec.Builder b = new ForgeConfigSpec.Builder();
+
+        b.push("dopamine_and_addiction");
+        DOPAMINE_DECAY_MULTIPLIER = b.comment("Multiplier for passive dopamine decay speed.")
+            .defineInRange("dopamineDecayMultiplier", 2.0, 0.25, 10.0);
+        DOPAMINE_GAIN_MULTIPLIER = b.comment("Multiplier for dopamine rewards.")
+            .defineInRange("dopamineGainMultiplier", 2.5, 0.25, 10.0);
+        ADDICTION_GAIN_MULTIPLIER = b.comment("Multiplier for addiction growth.")
+            .defineInRange("addictionGainMultiplier", 1.67, 0.25, 10.0);
+        b.pop();
+
+        b.push("phone_and_detox");
+        BATTERY_DRAIN_SECONDS_PER_PERCENT = b.comment("Seconds of active app usage per 1% phone battery drain.")
+            .defineInRange("batteryDrainSecondsPerPercent", 6, 1, 120);
+        DETOX_SAFE_DURATION_SECONDS = b.comment("How long the Digital Detox Safe locks the phone (seconds).")
+            .defineInRange("detoxSafeDurationSeconds", 180, 15, 3600);
+        DETOX_SAFE_DECAY_MULTIPLIER = b.comment("Addiction decay speed multiplier while phone is locked in the Detox Safe.")
+            .defineInRange("detoxSafeDecayMultiplier", 3, 1, 20);
+        b.pop();
+
+        b.push("streams_and_tutors");
+        STREAM_DAILY_LIMIT_TICKS = b.comment("Maximum livestream ticks allowed per Minecraft day (2000 = 2 in-game hours).")
+            .defineInRange("streamDailyLimitTicks", 2000, 200, 24000);
+        MATH_TUTOR_CALL_INTERVAL_SECONDS = b.comment("Average seconds between annoying math tutor calls.")
+            .defineInRange("mathTutorCallIntervalSeconds", 240, 30, 3600);
+        MATH_TUTOR_DOPAMINE_PENALTY = b.comment("Dopamine drained when failing or ignoring a math tutor call.")
+            .defineInRange("mathTutorDopaminePenalty", 6, 1, 50);
+        b.pop();
+
+        b.push("multiplayer_and_boss");
+        PROXIMITY_CRAVING_RADIUS = b.comment("Radius in blocks for multiplayer craving triggers.")
+            .defineInRange("proximityCravingRadius", 12.0, 2.0, 64.0);
+        PROXIMITY_CRAVING_COOLDOWN_SECONDS = b.comment("Cooldown between proximity craving pulses per player (seconds).")
+            .defineInRange("proximityCravingCooldownSeconds", 20, 3, 600);
+        PVP_DOPAMINE_STEAL_AMOUNT = b.comment("Dopamine stolen on PvP kill inside Nazar's Dacha / Arena.")
+            .defineInRange("pvpDopamineStealAmount", 15, 1, 100);
+        MAMO_FAILS_FOR_BOSS = b.comment("Number of failed Mamo/Momo quests before Batyok boss spawns.")
+            .defineInRange("mamoFailsForBoss", 3, 1, 20);
+        b.pop();
+
+        SPEC = b.build();
+    }
+
+    private ServerConfig() { }
+
+    public static double dopamineDecayMultiplier() {
+        return SPEC.isLoaded() ? DOPAMINE_DECAY_MULTIPLIER.get() : 2.0;
+    }
+
+    public static double dopamineGainMultiplier() {
+        return SPEC.isLoaded() ? DOPAMINE_GAIN_MULTIPLIER.get() : 2.5;
+    }
+
+    public static double addictionGainMultiplier() {
+        return SPEC.isLoaded() ? ADDICTION_GAIN_MULTIPLIER.get() : 1.67;
+    }
+
+    public static int batteryDrainSecondsPerPercent() {
+        return SPEC.isLoaded() ? BATTERY_DRAIN_SECONDS_PER_PERCENT.get() : 6;
+    }
+
+    public static int detoxSafeDurationSeconds() {
+        return SPEC.isLoaded() ? DETOX_SAFE_DURATION_SECONDS.get() : 180;
+    }
+
+    public static int detoxSafeDecayMultiplier() {
+        return SPEC.isLoaded() ? DETOX_SAFE_DECAY_MULTIPLIER.get() : 3;
+    }
+
+    public static int streamDailyLimitTicks() {
+        return SPEC.isLoaded() ? STREAM_DAILY_LIMIT_TICKS.get() : 2000;
+    }
+
+    public static double proximityCravingRadius() {
+        return SPEC.isLoaded() ? PROXIMITY_CRAVING_RADIUS.get() : 12.0;
+    }
+
+    public static int proximityCravingCooldownSeconds() {
+        return SPEC.isLoaded() ? PROXIMITY_CRAVING_COOLDOWN_SECONDS.get() : 20;
+    }
+
+    public static int pvpDopamineStealAmount() {
+        return SPEC.isLoaded() ? PVP_DOPAMINE_STEAL_AMOUNT.get() : 15;
+    }
+
+    public static int mathTutorCallIntervalSeconds() {
+        return SPEC.isLoaded() ? MATH_TUTOR_CALL_INTERVAL_SECONDS.get() : 240;
+    }
+
+    public static int mathTutorDopaminePenalty() {
+        return SPEC.isLoaded() ? MATH_TUTOR_DOPAMINE_PENALTY.get() : 6;
+    }
+
+    public static int mamoFailsForBoss() {
+        return SPEC.isLoaded() ? MAMO_FAILS_FOR_BOSS.get() : 3;
+    }
+}

@@ -3,6 +3,8 @@ package ru.dfcraft;
 import com.mojang.brigadier.arguments.StringArgumentType;
 import net.minecraft.ChatFormatting;
 import net.minecraft.commands.Commands;
+import net.minecraft.core.BlockPos;
+import net.minecraft.core.Direction;
 import net.minecraft.core.component.DataComponents;
 import net.minecraft.core.registries.Registries;
 import net.minecraft.nbt.CompoundTag;
@@ -114,7 +116,7 @@ public final class DFcraft {
     private static final int TIKTOK_MAX_VIEWS = 40;
     private static final long TIKTOK_MIN_VIDEO_MS = 250L;
     private static final long TIKTOK_MAX_VIDEO_MS = 86_400_000L;
-    private static final long TIKTOK_COMPLETION_GRACE_MS = 1_500L;
+    private static final long TIKTOK_COMPLETION_GRACE_MS = 4_000L;
     private static final long TIKTOK_COMPLETION_MAX_EXTRA_MS = 60_000L;
     private static final String[] SECOND_TIMERS = {
         "cooldown", "restCooldown", "foodCooldown", "craftCooldown", "walkCooldown",
@@ -149,10 +151,18 @@ public final class DFcraft {
         new OctopusBannerBlock(BlockBehaviour.Properties.of().noCollission().instabreak().sound(SoundType.WOOL)));
     public static final RegistryObject<Item> OCTOPUS_BANNER_ITEM = ITEMS.register("octopus_banner", () ->
         new BlockItem(OCTOPUS_BANNER.get(), new Item.Properties()));
-    public static final RegistryObject<Block> BOOMBOX = BLOCKS.register("boombox", () ->
-        new BoomboxBlock(BlockBehaviour.Properties.of().strength(1.5f).sound(SoundType.METAL).noOcclusion()));
-    public static final RegistryObject<Item> BOOMBOX_ITEM = ITEMS.register("boombox", () ->
-        new BlockItem(BOOMBOX.get(), new Item.Properties()));
+    public static final RegistryObject<Block> CHARGING_DOCK = BLOCKS.register("charging_dock", () ->
+        new ChargingDockBlock(BlockBehaviour.Properties.of().strength(1.5f).sound(SoundType.METAL).noOcclusion()));
+    public static final RegistryObject<Item> CHARGING_DOCK_ITEM = ITEMS.register("charging_dock", () ->
+        new BlockItem(CHARGING_DOCK.get(), new Item.Properties()));
+    public static final RegistryObject<Block> DETOX_SAFE = BLOCKS.register("detox_safe", () ->
+        new DigitalDetoxSafeBlock(BlockBehaviour.Properties.of().strength(3.5f).sound(SoundType.METAL).noOcclusion()));
+    public static final RegistryObject<Item> DETOX_SAFE_ITEM = ITEMS.register("detox_safe", () ->
+        new BlockItem(DETOX_SAFE.get(), new Item.Properties()));
+    public static final RegistryObject<Block> HOLED_MELON = BLOCKS.register("holed_melon", () ->
+        new HoledMelonBlock(BlockBehaviour.Properties.of().strength(1.0f).sound(SoundType.WOOD)));
+    public static final RegistryObject<Item> HOLED_MELON_ITEM = ITEMS.register("holed_melon", () ->
+        new BlockItem(HOLED_MELON.get(), new Item.Properties()));
     private static final DeferredRegister<EntityType<?>> ENTITIES = DeferredRegister.create(ForgeRegistries.ENTITY_TYPES, ID);
     public static final RegistryObject<EntityType<DiEntity>> DI = ENTITIES.register("di", () ->
         EntityType.Builder.of(DiEntity::new, MobCategory.CREATURE).sized(0.6f, 1.8f).clientTrackingRange(10).build("di"));
@@ -176,10 +186,23 @@ public final class DFcraft {
     public static final RegistryObject<EntityType<CyberScooterEntity>> CYBER_SCOOTER = ENTITIES.register("cyber_scooter", () ->
         EntityType.Builder.of(CyberScooterEntity::new, MobCategory.MISC).sized(0.85f, 1.15f)
             .clientTrackingRange(16).updateInterval(2).build("cyber_scooter"));
+    public static final RegistryObject<EntityType<SportsCarEntity>> SPORTS_CAR = ENTITIES.register("sports_car", () ->
+        EntityType.Builder.of(SportsCarEntity::new, MobCategory.MISC).sized(2.2f, 1.85f)
+            .clientTrackingRange(32).updateInterval(2).build("sports_car"));
+    public static final RegistryObject<EntityType<MathTutorEntity>> MATH_TUTOR = ENTITIES.register("math_tutor", () ->
+        EntityType.Builder.of(MathTutorEntity::new, MobCategory.CREATURE).sized(0.6f, 1.9f)
+            .clientTrackingRange(16).updateInterval(3).build("math_tutor"));
+    public static final RegistryObject<EntityType<SquirrelManEntity>> SQUIRREL_MAN = ENTITIES.register("squirrel_man", () ->
+        EntityType.Builder.of(SquirrelManEntity::new, MobCategory.MONSTER).sized(0.75f, 2.05f)
+            .clientTrackingRange(24).updateInterval(2).build("squirrel_man"));
     public static final RegistryObject<Item> ENERGY_DRINK = ITEMS.register("energy_drink", () ->
         new YouthItems.EnergyDrinkItem(new Item.Properties().stacksTo(16)));
-    public static final RegistryObject<Item> SMART_WATCH = ITEMS.register("smart_watch", () ->
-        new YouthItems.SmartWatchItem(new Item.Properties().stacksTo(1)));
+    public static final RegistryObject<Item> POWERBANK = ITEMS.register("powerbank", () ->
+        new PowerbankItem(new Item.Properties().stacksTo(1).durability(3)));
+    public static final RegistryObject<Item> VODKA_HUSKY = ITEMS.register("vodka_husky", () ->
+        new VodkaHuskyItem(new Item.Properties().stacksTo(16)));
+    public static final RegistryObject<Item> SPORTS_CAR_ITEM = ITEMS.register("sports_car", () ->
+        new YouthItems.SportsCarItem(new Item.Properties().stacksTo(1)));
     public static final RegistryObject<Item> CYBER_SCOOTER_ITEM = ITEMS.register("cyber_scooter", () ->
         new YouthItems.CyberScooterItem(new Item.Properties().stacksTo(1)));
     public static final RegistryObject<Item> HYPE_CRATE = ITEMS.register("hype_crate", () ->
@@ -237,6 +260,7 @@ public final class DFcraft {
         PhoneNetwork.init();
         BLOCKS.register(context.getModEventBus());
         context.registerConfig(ModConfig.Type.CLIENT, ClientConfig.SPEC);
+        context.registerConfig(ModConfig.Type.SERVER, ServerConfig.SPEC);
         ARMOR_MATERIALS.register(context.getModEventBus());
         ITEMS.register(context.getModEventBus());
         CREATIVE_TABS.register(context.getModEventBus());
@@ -257,6 +281,8 @@ public final class DFcraft {
         MinecraftForge.EVENT_BUS.register(new MomoService());
         MinecraftForge.EVENT_BUS.register(new MamoService());
         MinecraftForge.EVENT_BUS.register(new NazarArena());
+        MinecraftForge.EVENT_BUS.register(new MathTutorService());
+        MinecraftForge.EVENT_BUS.register(new MultiplayerVibeService());
         MinecraftForge.EVENT_BUS.register(new TestCommands());
     }
 
@@ -269,15 +295,20 @@ public final class DFcraft {
         event.put(SON.get(), SonEntity.attributes().build());
         event.put(MAMO.get(), MamoEntity.attributes().build());
         event.put(CYBER_SCOOTER.get(), CyberScooterEntity.attributes().build());
+        event.put(SPORTS_CAR.get(), SportsCarEntity.attributes().build());
+        event.put(MATH_TUTOR.get(), MathTutorEntity.attributes().build());
+        event.put(SQUIRREL_MAN.get(), SquirrelManEntity.attributes().build());
     }
 
     static List<Item> userFacingCustomItems() {
         // Phone-growth entries are render-only overlays. Surge tools need owner data;
         // the legacy hoe has no phone option, so raw stacks are excluded as well.
         return List.of(OCTOPUS_BANNER_ITEM.get(), NAZAR_BADGE.get(), PHONE.get(),
+            POWERBANK.get(), CHARGING_DOCK_ITEM.get(), DETOX_SAFE_ITEM.get(), HOLED_MELON_ITEM.get(),
+            VODKA_HUSKY.get(), SPORTS_CAR_ITEM.get(),
             SPARK.get(), WAVE.get(), BLACK.get(), NAZAR_POD.get(), DANILA_POD.get(),
-            SHAWARMA.get(), BANANA.get(), ENERGY_DRINK.get(), SMART_WATCH.get(),
-            BOOMBOX_ITEM.get(), CYBER_SCOOTER_ITEM.get(), HYPE_CRATE.get(),
+            SHAWARMA.get(), BANANA.get(), ENERGY_DRINK.get(),
+            CYBER_SCOOTER_ITEM.get(), HYPE_CRATE.get(),
             CYBER_SNEAKERS.get(), STREAM_CAMERA.get());
     }
 
@@ -1006,6 +1037,10 @@ public final class DFcraft {
         if (action.equals("karina_signal")) return signalKarinaForProtein(p);
         if (!hasPhone(p)) { message(p, "Нужен телефон в инвентаре."); return 0; }
         CompoundTag s = state(p);
+        if (!PhoneBatteryService.hasPower(p) && !action.equals("dismiss_status") && !action.equals("cancel") && !action.startsWith("admin_")) {
+            message(p, "Телефон разряжен (0%). Используйте Пауэрбанк или Док-станцию.");
+            return 0;
+        }
         if (action.startsWith("admin_")) {
             if (!OwnerAccess.allowed(p.createCommandSourceStack())) {
                 message(p, "Нет доступа к управлению.");
@@ -1373,6 +1408,7 @@ public final class DFcraft {
             storyOctopus(p, "Привет! Мы заметили, что тебе нравится чувствовать себя хорошо. Мы можем помочь тебе чувствовать себя ещё лучше.");
             p.sendSystemMessage(Component.literal("Телефон открывается нажатием ПКМ. В нём есть отдельная переписка OCTOPUS."));
         }
+        if (hasPhone(p)) grantAdvancement(p, "first_phone");
         if (!s.getBoolean("freedom")) {
             ServerBossEvent bar = new ServerBossEvent(Component.literal("Дофамин"), BossEvent.BossBarColor.PURPLE, BossEvent.BossBarOverlay.PROGRESS);
             bar.addPlayer(p);
@@ -1526,6 +1562,87 @@ public final class DFcraft {
         return 1;
     }
 
+    static void grantAdvancement(ServerPlayer player, String name) {
+        if (player.getServer() == null) return;
+        var adv = player.getServer().getAdvancements().get(ResourceLocation.fromNamespaceAndPath(ID, name));
+        if (adv == null) return;
+        var progress = player.getAdvancements().getOrStartProgress(adv);
+        if (!progress.isDone()) {
+            for (String criterion : progress.getRemainingCriteria()) {
+                player.getAdvancements().award(adv, criterion);
+            }
+        }
+    }
+
+    static void grantPhoneDopamine(ServerPlayer player, String source, int amount) {
+        CompoundTag s = state(player);
+        if (!s.getBoolean("freedom") && !s.getBoolean("diBargain")) {
+            addToleratedDopamine(s, source, amount);
+        }
+    }
+
+    static void grantPhoneAddiction(ServerPlayer player, int amount) {
+        CompoundTag s = state(player);
+        if (!s.getBoolean("freedom")) addAddiction(s, amount);
+    }
+
+    static void handleProteinTransfer(ServerPlayer player, int targetEntityId, int bx, int by, int bz, int requested) {
+        if (!(player.level() instanceof ServerLevel srv)) return;
+        CompoundTag s = state(player);
+        int available = NutritionSystem.proteinGrams(s);
+        int amount = Math.min(available, Math.max(5, requested));
+        if (available < 5) {
+            player.displayClientMessage(Component.literal("Недостаточно белка для передачи (минимум 5 г)."), true);
+            return;
+        }
+        Vec3 start = player.getEyePosition().add(player.getLookAngle().scale(0.45));
+        if (targetEntityId >= 0) {
+            Entity ent = srv.getEntity(targetEntityId);
+            if (!(ent instanceof KarinaEntity karina) || player.distanceToSqr(karina) > 36.0) return;
+            if (!NutritionSystem.spendProtein(player, amount)) return;
+            spawnWhiteProteinStream(srv, start, karina.getEyePosition());
+            karina.respondToProteinSignal(player);
+            karina.heal(Math.max(2.0f, amount / 10.0f));
+            srv.sendParticles(ParticleTypes.HEART, karina.getX(), karina.getY() + 1.5, karina.getZ(), 6, 0.3, 0.3, 0.3, 0.02);
+            srv.playSound(null, karina.blockPosition(), SoundEvents.AMETHYST_BLOCK_CHIME, SoundSource.PLAYERS, 0.6f, 1.4f);
+            player.displayClientMessage(Component.literal("🤍 Передано " + amount + " г белка → " + karina.companionName() +
+                " (осталось " + NutritionSystem.proteinGrams(s) + " г)."), true);
+            PhoneNetwork.sync(player);
+            return;
+        }
+
+        BlockPos pos = new BlockPos(bx, by, bz);
+        if (player.distanceToSqr(pos.getX() + 0.5, pos.getY() + 0.5, pos.getZ() + 0.5) > 36.0) return;
+        var blockState = srv.getBlockState(pos);
+        if (!blockState.is(Blocks.MELON) && !blockState.is(HOLED_MELON.get())) return;
+        if (!NutritionSystem.spendProtein(player, amount)) return;
+
+        if (blockState.is(Blocks.MELON)) {
+            Direction facing = player.getDirection().getOpposite();
+            srv.setBlockAndUpdate(pos, HOLED_MELON.get().defaultBlockState().setValue(HoledMelonBlock.FACING, facing));
+        }
+        spawnWhiteProteinStream(srv, start, Vec3.atCenterOf(pos));
+        srv.playSound(null, pos, SoundEvents.SLIME_SQUISH, SoundSource.BLOCKS, 0.7f, 1.15f);
+        var slice = new net.minecraft.world.entity.item.ItemEntity(srv, pos.getX() + 0.5, pos.getY() + 1.05, pos.getZ() + 0.5,
+            new ItemStack(Items.MELON_SLICE, 1 + player.getRandom().nextInt(2)));
+        srv.addFreshEntity(slice);
+        if (!s.getBoolean("freedom") && !s.getBoolean("diBargain")) addToleratedDopamine(s, "watermelon", 4);
+        grantAdvancement(player, "watermelon_ritual");
+        player.displayClientMessage(Component.literal("🍉 Передано " + amount + " г белка в арбуз! +дофамин."), true);
+        PhoneNetwork.sync(player);
+    }
+
+    private static void spawnWhiteProteinStream(ServerLevel srv, Vec3 from, Vec3 to) {
+        DustParticleOptions whiteDust = new DustParticleOptions(new Vector3f(0.98f, 0.98f, 1.0f), 1.35f);
+        Vec3 delta = to.subtract(from);
+        for (int i = 0; i <= 16; i++) {
+            double t = i / 16.0;
+            Vec3 pt = from.add(delta.scale(t));
+            srv.sendParticles(whiteDust, pt.x, pt.y, pt.z, 2, 0.04, 0.04, 0.04, 0.01);
+            if ((i & 1) == 0) srv.sendParticles(ParticleTypes.END_ROD, pt.x, pt.y, pt.z, 1, 0.02, 0.02, 0.02, 0.0);
+        }
+    }
+
     static void rewardKarinaHit(ServerPlayer player, String companionName) {
         if (player.isCreative() || player.isSpectator()) return;
         CompoundTag s = state(player);
@@ -1534,7 +1651,7 @@ public final class DFcraft {
         long readyAt = s.getLong("karinaHitRewardReadyAtMs");
         if (readyAt > now) return;
         s.putLong("karinaHitRewardReadyAtMs", now + 500L);
-        int gained = addToleratedDopamine(s, "karina_hit", 2);
+        int gained = addToleratedDopamine(s, "karina_hit", 4);
         if (gained > 0)
             player.displayClientMessage(Component.literal("Удар по " + companionName + ": +" + gained + " дофамина."), true);
     }
@@ -1570,8 +1687,21 @@ public final class DFcraft {
         if (GreyWorld.inside(p)) return;
         CompoundTag s = state(p);
         if (s.getInt("foodCooldown") > 0) return;
-        if (!s.getBoolean("freedom") && !s.getBoolean("diBargain")) addToleratedDopamine(s, "food", 3);
-        s.putInt("foodCooldown", 20);
+        NutritionSystem.FoodCategory cat = NutritionSystem.category(event.getItem());
+        if (!s.getBoolean("freedom") && !s.getBoolean("diBargain")) {
+            if (cat == NutritionSystem.FoodCategory.FAST_FOOD) {
+                int gain = addToleratedDopamine(s, "fast_food", 12);
+                s.putInt("fastFoodCrashTicks", 600); // 30s post-effect crash
+                p.displayClientMessage(Component.literal("🍔 Фастфуд: +" + gain + " дофамина! (Ожидается спад через 30 с)"), true);
+            } else if (cat == NutritionSystem.FoodCategory.HEALTHY) {
+                int gain = addToleratedDopamine(s, "healthy_food", 6);
+                s.putInt("healthyCalmSeconds", 120); // Slower GreyWorld decay
+                p.displayClientMessage(Component.literal("🥗 Полезная еда: +" + gain + " дофамина, замедленный распад (2 мин)."), true);
+            } else {
+                addToleratedDopamine(s, "food", 4);
+            }
+        }
+        s.putInt("foodCooldown", 10);
     }
 
     /** Cake is consumed as a block interaction rather than an item-use event. */
@@ -1776,13 +1906,6 @@ public final class DFcraft {
         // Ignore teleportation and unusually large one-tick position changes.
         if (distance <= 0 || distance > 0.8) return;
         double total = Math.min(50.0, s.getDouble("walkDistance") + distance);
-        double watchFrac = s.getDouble("watchStepFrac") + distance;
-        int wholeSteps = (int) Math.floor(watchFrac);
-        if (wholeSteps > 0) {
-            YouthSystems.recordWatchSteps(p, wholeSteps);
-            watchFrac -= wholeSteps;
-        }
-        s.putDouble("watchStepFrac", watchFrac);
         if (total >= 50.0 && s.getInt("walkCooldown") == 0) {
             if (!s.getBoolean("freedom") && !s.getBoolean("diBargain")) addToleratedDopamine(s, "walking", 2);
             int recovery = s.getInt("sugarRecovery") > 0 ? 1 : 2;
@@ -1976,7 +2099,21 @@ public final class DFcraft {
         emitShawarmaParticles(p);
         applyPotassiumScale(p, s);
         applyPotassiumWidth(p, s);
+        ProteinSystem.tick(p, s);
         expireDanilaPod(p, s, true);
+        int vodkaTrip = s.getInt("vodkaTripTicks");
+        if (vodkaTrip > 0) s.putInt("vodkaTripTicks", vodkaTrip - 1);
+        int ffCrash = s.getInt("fastFoodCrashTicks");
+        if (ffCrash > 0) {
+            ffCrash--;
+            s.putInt("fastFoodCrashTicks", ffCrash);
+            if (ffCrash == 0 && !s.getBoolean("freedom")) {
+                s.putInt("dopamine", Math.max(0, s.getInt("dopamine") - 6));
+                p.addEffect(new MobEffectInstance(MobEffects.MOVEMENT_SLOWDOWN, 160, 0, true, false, true));
+                p.addEffect(new MobEffectInstance(MobEffects.HUNGER, 160, 0, true, false, true));
+                p.displayClientMessage(Component.literal("😵 Сахарный откат после фастфуда: −6 дофамина!").withStyle(ChatFormatting.YELLOW), true);
+            }
+        }
         applyHappinessEffects(p, s);
         applyNazarPodEffects(p, s);
         applyDanilaPodEffects(p, s);
@@ -2026,12 +2163,17 @@ public final class DFcraft {
             }
             if (p.tickCount % 60 == 0) lipstickFireworks(p);
         }
-        if (!s.getBoolean("freedom") && !showHappinessBar && !p.isCreative() && !p.isSpectator() && !hasPhone(p)) {
+        if (!s.getBoolean("freedom") && !showHappinessBar && !p.isCreative() && !p.isSpectator()
+            && !hasPhone(p) && !DigitalDetoxSafeBlock.isLocked(s)) {
             // Twenty server ticks per second: lose one point every two ticks (0.1 s)
-            // while the phone is absent, regardless of any stale local music session.
+            // while the phone is absent, unless safely locked in the Digital Detox Safe.
             if ((ticks & 1) == 0) s.putInt("dopamine", Math.max(0, s.getInt("dopamine") - 1));
         }
         if (ticks % 20 != 0) return;
+        PhoneBatteryService.tickSecond(p, s);
+        PhoneAppsService.tickSecond(p, s);
+        DigitalDetoxSafeBlock.tickSecond(p, s);
+        if (s.getInt("healthyCalmSeconds") > 0) s.putInt("healthyCalmSeconds", s.getInt("healthyCalmSeconds") - 1);
         applyDopamineEffects(p, s.getInt("dopamine"));
         for (String timer : SECOND_TIMERS)
             if (s.getInt(timer) > 0) s.putInt(timer, s.getInt(timer) - 1);
@@ -2084,12 +2226,13 @@ public final class DFcraft {
         } else if (!phonePresent) {
             // The rapid tick-based drain above replaces the normal phone-present decay.
             s.putInt("dopamineDrainSeconds", 0);
-        } else if (!spotifyPlaying) {
-            // With the phone present, decay remains scaled by addiction and is twice the old rate.
+        } else if (!spotifyPlaying && !DigitalDetoxSafeBlock.isLocked(s)) {
+            // With the phone present, decay remains scaled by addiction and ServerConfig, slowed by healthy food.
             int addiction = Math.clamp(s.getInt("addiction"), 0, 100);
             int originalInterval = s.getBoolean("diBargain") ? 12 : 12 - 9 * addiction / 100;
-            int interval = Math.max(1, (originalInterval + DOPAMINE_DECAY_SPEED_MULTIPLIER - 1) /
-                DOPAMINE_DECAY_SPEED_MULTIPLIER);
+            double mult = Math.max(0.25, ServerConfig.dopamineDecayMultiplier());
+            if (s.getInt("healthyCalmSeconds") > 0) mult *= 0.5;
+            int interval = Math.max(1, (int) Math.round(originalInterval / mult));
             int elapsed = s.getInt("dopamineDrainSeconds") + 1;
             if (elapsed >= interval) {
                 s.putInt("dopamine", Math.max(0, s.getInt("dopamine") - 1));

@@ -1,0 +1,11 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "misc",
+  "pattern": ["III", "IRI", "ICI"],
+  "key": {
+    "I": {"item": "minecraft:iron_ingot"},
+    "R": {"item": "minecraft:redstone_block"},
+    "C": {"item": "minecraft:clock"}
+  },
+  "result": {"id": "dfcraft:detox_safe", "count": 1}
+}

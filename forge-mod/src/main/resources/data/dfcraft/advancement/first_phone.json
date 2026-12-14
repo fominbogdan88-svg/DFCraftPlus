@@ -1,0 +1,12 @@
+{
+  "parent": "dfcraft:root",
+  "display": {
+    "icon": { "id": "dfcraft:phone" },
+    "title": { "text": "Первый экран" },
+    "description": { "text": "Получите смартфон и откройте цифровой мир." },
+    "frame": "task",
+    "show_toast": true,
+    "announce_to_chat": true
+  },
+  "criteria": { "got": { "trigger": "minecraft:impossible" } }
+}

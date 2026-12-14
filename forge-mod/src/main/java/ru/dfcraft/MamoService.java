@@ -23,7 +23,7 @@ public final class MamoService {
     private static final int FIRST_VISIT_SECONDS = 45;
     private static final int REPEAT_VISIT_SECONDS = 5 * 60;
     private static final int REQUIRED_APOLOGIES = 3;
-    private static final int REQUIRED_VIOLATIONS = 4;
+    private static int requiredViolations() { return ServerConfig.mamoFailsForBoss(); }
 
     private record Task(Item item, int amount, String description) { }
     private static final List<Task> TASKS = List.of(
@@ -236,12 +236,12 @@ public final class MamoService {
     private static int status(ServerPlayer player) {
         CompoundTag state = DFcraft.state(player);
         if (state.getBoolean("mamoPunished")) {
-            say(player, "Нарушений: " + state.getInt("mamoViolations") + "/" + REQUIRED_VIOLATIONS +
+            say(player, "Нарушений: " + state.getInt("mamoViolations") + "/" + requiredViolations() +
                 "; извинений всего: " + state.getInt("mamoApologies") + "; нужно ещё " +
                 Math.max(0, state.getInt("mamoApologiesRequiredCurrent") - state.getInt("mamoApologiesSinceViolation")) +
                 " извинений для возврата вещей.");
         } else if (state.getBoolean("mamoTaskActive")) showTask(player, state);
-        else say(player, "Нарушений: " + state.getInt("mamoViolations") + "/" + REQUIRED_VIOLATIONS +
+        else say(player, "Нарушений: " + state.getInt("mamoViolations") + "/" + requiredViolations() +
             "; извинений: " + state.getInt("mamoApologies") + ". Следующий визит Мамо — примерно через " +
             state.getInt("mamoNextVisitSeconds") + " с. Команда /mamo task выдаёт задание.");
         return 1;
@@ -261,10 +261,9 @@ public final class MamoService {
         player.closeContainer();
         confiscateInventory(player, state);
         say(player, "Мамо: " + reason + " Нарушение " + state.getInt("mamoViolations") +
-            "/" + REQUIRED_VIOLATIONS + ". Я забираю вещи. Чтобы вернуть их, извинись " +
+            "/" + requiredViolations() + ". Я забираю вещи. Чтобы вернуть их, извинись " +
             state.getInt("mamoApologiesRequiredCurrent") + " раз(а): /mamo apologize.");
-        if (state.getInt("mamoViolations") >= REQUIRED_VIOLATIONS &&
-            state.getInt("mamoApologies") >= REQUIRED_APOLOGIES) {
+        if (state.getInt("mamoViolations") >= requiredViolations()) {
             state.putBoolean("mamoPunished", false);
             state.putInt("mamoApologiesSinceViolation", 0);
             restoreConfiscatedItems(player, state);
@@ -314,13 +313,13 @@ public final class MamoService {
     private static void maybeStartBoss(ServerPlayer player, CompoundTag state) {
         if (state.getBoolean("mamoArcComplete") || state.getBoolean("mamoBossTriggered") ||
             state.getBoolean("mamoPunished") || state.getBoolean("nazarActive") ||
-            state.getInt("mamoViolations") < REQUIRED_VIOLATIONS || state.getInt("mamoApologies") < REQUIRED_APOLOGIES ||
+            state.getInt("mamoViolations") < requiredViolations() ||
             state.getInt("mamoBossRetrySeconds") > 0 || !player.isAlive() || player.isCreative() || player.isSpectator() ||
             GreyWorld.inside(player) || NazarArena.inside(player)) return;
         if (NazarArena.startFromMamo(player) == 1) {
             state.putBoolean("mamoBossTriggered", true);
             state.putBoolean("mamoTaskActive", false);
-            say(player, "Три извинения и четыре нарушения позади. Мамо зовёт вас на бой с Батёком.");
+            say(player, "Три провала задания Момо/Мамо позади! Батёк вызывает вас на Дачу Назара!");
         }
     }
 

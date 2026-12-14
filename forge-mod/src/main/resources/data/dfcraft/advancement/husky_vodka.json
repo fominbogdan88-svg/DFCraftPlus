@@ -1,0 +1,12 @@
+{
+  "parent": "dfcraft:root",
+  "display": {
+    "icon": { "id": "dfcraft:vodka_husky" },
+    "title": { "text": "Ледяной градус" },
+    "description": { "text": "Выпейте водку «Хаски» и сбросьте цифровую зависимость до нуля." },
+    "frame": "task",
+    "show_toast": true,
+    "announce_to_chat": true
+  },
+  "criteria": { "drank": { "trigger": "minecraft:impossible" } }
+}
