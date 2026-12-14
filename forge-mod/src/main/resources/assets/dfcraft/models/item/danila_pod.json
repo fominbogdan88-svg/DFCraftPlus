@@ -1,0 +1,151 @@
+{
+  "credit": "DFcraft 3D Vape Model (Danila Edition)",
+  "texture_size": [32, 32],
+  "textures": {
+    "0": "dfcraft:item/danila_pod_3d",
+    "particle": "dfcraft:item/danila_pod_3d"
+  },
+  "elements": [
+    {
+      "name": "bottom_cap",
+      "from": [6.5, 2.0, 6.8],
+      "to": [9.5, 3.0, 9.2],
+      "faces": {
+        "north": {"uv": [0, 0, 3, 1], "texture": "#0"},
+        "east":  {"uv": [3, 0, 5.5, 1], "texture": "#0"},
+        "south": {"uv": [0, 1, 3, 2], "texture": "#0"},
+        "west":  {"uv": [3, 1, 5.5, 2], "texture": "#0"},
+        "up":    {"uv": [6, 0, 9, 2.5], "texture": "#0"},
+        "down":  {"uv": [6, 2.5, 9, 5], "texture": "#0"}
+      }
+    },
+    {
+      "name": "main_body",
+      "from": [6.2, 3.0, 6.6],
+      "to": [9.8, 10.6, 9.4],
+      "faces": {
+        "north": {"uv": [0, 6, 4, 14], "texture": "#0"},
+        "east":  {"uv": [4, 6, 7, 14], "texture": "#0"},
+        "south": {"uv": [7, 6, 11, 14], "texture": "#0"},
+        "west":  {"uv": [11, 6, 14, 14], "texture": "#0"},
+        "up":    {"uv": [0, 14, 4, 17], "texture": "#0"},
+        "down":  {"uv": [4, 14, 8, 17], "texture": "#0"}
+      }
+    },
+    {
+      "name": "grip_left",
+      "from": [6.0, 3.4, 7.1],
+      "to": [6.2, 10.2, 8.9],
+      "faces": {
+        "north": {"uv": [14, 6, 14.5, 13], "texture": "#0"},
+        "east":  {"uv": [14, 6, 16, 13], "texture": "#0"},
+        "south": {"uv": [14, 6, 14.5, 13], "texture": "#0"},
+        "west":  {"uv": [14, 6, 16, 13], "texture": "#0"},
+        "up":    {"uv": [14, 13, 15, 15], "texture": "#0"},
+        "down":  {"uv": [14, 13, 15, 15], "texture": "#0"}
+      }
+    },
+    {
+      "name": "grip_right",
+      "from": [9.8, 3.4, 7.1],
+      "to": [10.0, 10.2, 8.9],
+      "faces": {
+        "north": {"uv": [14, 6, 14.5, 13], "texture": "#0"},
+        "east":  {"uv": [14, 6, 16, 13], "texture": "#0"},
+        "south": {"uv": [14, 6, 14.5, 13], "texture": "#0"},
+        "west":  {"uv": [14, 6, 16, 13], "texture": "#0"},
+        "up":    {"uv": [14, 13, 15, 15], "texture": "#0"},
+        "down":  {"uv": [14, 13, 15, 15], "texture": "#0"}
+      }
+    },
+    {
+      "name": "oled_screen",
+      "from": [6.9, 5.2, 6.45],
+      "to": [9.1, 8.8, 6.6],
+      "faces": {
+        "north": {"uv": [0, 18, 3, 22], "texture": "#0"},
+        "east":  {"uv": [0, 18, 0.5, 22], "texture": "#0"},
+        "south": {"uv": [0, 18, 3, 22], "texture": "#0"},
+        "west":  {"uv": [0, 18, 0.5, 22], "texture": "#0"},
+        "up":    {"uv": [0, 18, 3, 18.5], "texture": "#0"},
+        "down":  {"uv": [0, 21.5, 3, 22], "texture": "#0"}
+      }
+    },
+    {
+      "name": "led_strip",
+      "from": [6.9, 3.8, 6.42],
+      "to": [9.1, 4.5, 6.6],
+      "faces": {
+        "north": {"uv": [4, 18, 7, 19], "texture": "#0"},
+        "east":  {"uv": [4, 18, 4.5, 19], "texture": "#0"},
+        "south": {"uv": [4, 18, 7, 19], "texture": "#0"},
+        "west":  {"uv": [4, 18, 4.5, 19], "texture": "#0"},
+        "up":    {"uv": [4, 18, 7, 18.5], "texture": "#0"},
+        "down":  {"uv": [4, 18, 7, 18.5], "texture": "#0"}
+      }
+    },
+    {
+      "name": "cartridge",
+      "from": [6.5, 10.6, 6.9],
+      "to": [9.5, 12.6, 9.1],
+      "faces": {
+        "north": {"uv": [8, 18, 11, 20], "texture": "#0"},
+        "east":  {"uv": [11, 18, 13.5, 20], "texture": "#0"},
+        "south": {"uv": [8, 20, 11, 22], "texture": "#0"},
+        "west":  {"uv": [11, 20, 13.5, 22], "texture": "#0"},
+        "up":    {"uv": [8, 22, 11, 24.5], "texture": "#0"},
+        "down":  {"uv": [11, 22, 14, 24.5], "texture": "#0"}
+      }
+    },
+    {
+      "name": "mouthpiece",
+      "from": [6.9, 12.6, 7.2],
+      "to": [9.1, 14.3, 8.8],
+      "faces": {
+        "north": {"uv": [0, 23, 2.5, 25], "texture": "#0"},
+        "east":  {"uv": [2.5, 23, 4.5, 25], "texture": "#0"},
+        "south": {"uv": [0, 25, 2.5, 27], "texture": "#0"},
+        "west":  {"uv": [2.5, 25, 4.5, 27], "texture": "#0"},
+        "up":    {"uv": [5, 23, 7.5, 25], "texture": "#0"},
+        "down":  {"uv": [5, 25, 7.5, 27], "texture": "#0"}
+      }
+    }
+  ],
+  "display": {
+    "thirdperson_righthand": {
+      "rotation": [8, 0, 0],
+      "translation": [0, 2.2, 1.0],
+      "scale": [0.72, 0.72, 0.72]
+    },
+    "thirdperson_lefthand": {
+      "rotation": [8, 180, 0],
+      "translation": [0, 2.2, 1.0],
+      "scale": [0.72, 0.72, 0.72]
+    },
+    "firstperson_righthand": {
+      "rotation": [-8, -22, 6],
+      "translation": [1.5, 2.5, -1.0],
+      "scale": [0.85, 0.85, 0.85]
+    },
+    "firstperson_lefthand": {
+      "rotation": [-8, 158, -6],
+      "translation": [1.5, 2.5, -1.0],
+      "scale": [0.85, 0.85, 0.85]
+    },
+    "ground": {
+      "rotation": [0, 0, 0],
+      "translation": [0, 2.5, 0],
+      "scale": [0.7, 0.7, 0.7]
+    },
+    "gui": {
+      "rotation": [24, -36, -14],
+      "translation": [0, 0.2, 0],
+      "scale": [1.35, 1.35, 1.35]
+    },
+    "fixed": {
+      "rotation": [0, 0, 0],
+      "translation": [0, 0, 0],
+      "scale": [1.2, 1.2, 1.2]
+    }
+  }
+}

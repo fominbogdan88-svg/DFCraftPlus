@@ -1,0 +1,76 @@
+package ru.dfcraft.client;
+
+import com.mojang.blaze3d.vertex.PoseStack;
+import net.minecraft.client.Minecraft;
+import net.minecraft.world.entity.player.Player;
+import net.minecraftforge.api.distmarker.Dist;
+import net.minecraftforge.client.event.RenderPlayerEvent;
+import net.minecraftforge.event.TickEvent;
+import net.minecraftforge.eventbus.api.SubscribeEvent;
+import net.minecraftforge.fml.common.Mod;
+import ru.dfcraft.DFcraft;
+import ru.dfcraft.NutritionSystem;
+import ru.dfcraft.PotassiumWidth;
+
+import java.util.HashMap;
+import java.util.Map;
+
+/** Mirrors server potassium width state to player dimensions and rendered player models. */
+@Mod.EventBusSubscriber(modid = DFcraft.ID, value = Dist.CLIENT)
+public final class PotassiumWidthClient {
+    private static final Map<Integer, Integer> POTASSIUM_BY_ENTITY = new HashMap<>();
+    private static final Map<Integer, Float> APPLIED_RENDER_SCALE = new HashMap<>();
+
+    static {
+        PotassiumWidth.setClientLookup(id -> POTASSIUM_BY_ENTITY.getOrDefault(id, NutritionSystem.INITIAL_POTASSIUM_MG));
+    }
+
+    private PotassiumWidthClient() { }
+
+    public static void receive(int entityId, int potassiumMg) {
+        POTASSIUM_BY_ENTITY.put(entityId, potassiumMg);
+        Minecraft mc = Minecraft.getInstance();
+        if (mc.level != null && mc.level.getEntity(entityId) instanceof Player player) {
+            PotassiumWidth.syncDimensions(player, potassiumMg);
+        }
+    }
+
+    @SubscribeEvent
+    public static void tick(TickEvent.ClientTickEvent.Post event) {
+        Minecraft client = Minecraft.getInstance();
+        if (client.level == null) {
+            POTASSIUM_BY_ENTITY.clear();
+            APPLIED_RENDER_SCALE.clear();
+            return;
+        }
+        for (Player player : client.level.players()) {
+            PotassiumWidth.syncDimensions(player, POTASSIUM_BY_ENTITY.getOrDefault(
+                player.getId(), NutritionSystem.INITIAL_POTASSIUM_MG));
+        }
+    }
+
+    @SubscribeEvent
+    public static void renderPre(RenderPlayerEvent.Pre event) {
+        float scale = (float) widthScale(event.getEntity());
+        if (scale < 0.999F) {
+            APPLIED_RENDER_SCALE.put(event.getEntity().getId(), scale);
+            event.getPoseStack().scale(scale, 1.0F, scale);
+        } else {
+            APPLIED_RENDER_SCALE.remove(event.getEntity().getId());
+        }
+    }
+
+    @SubscribeEvent
+    public static void renderPost(RenderPlayerEvent.Post event) {
+        Float applied = APPLIED_RENDER_SCALE.remove(event.getEntity().getId());
+        if (applied != null && applied > 0.0F && applied < 0.999F) {
+            PoseStack pose = event.getPoseStack();
+            pose.scale(1.0F / applied, 1.0F, 1.0F / applied);
+        }
+    }
+
+    private static double widthScale(Player player) {
+        return NutritionSystem.potassiumWidthScale(POTASSIUM_BY_ENTITY.getOrDefault(
+            player.getId(), NutritionSystem.INITIAL_POTASSIUM_MG));
+    }
+}

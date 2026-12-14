@@ -1,0 +1,8 @@
+{
+  "variants": {
+    "facing=north": { "model": "dfcraft:block/boombox" },
+    "facing=south": { "model": "dfcraft:block/boombox", "y": 180 },
+    "facing=west":  { "model": "dfcraft:block/boombox", "y": 270 },
+    "facing=east":  { "model": "dfcraft:block/boombox", "y": 90 }
+  }
+}

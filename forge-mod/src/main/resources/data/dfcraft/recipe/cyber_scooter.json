@@ -1,0 +1,12 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "misc",
+  "pattern": [" I ", "IRI", "BDB"],
+  "key": {
+    "I": {"item": "minecraft:iron_ingot"},
+    "R": {"item": "minecraft:redstone_block"},
+    "B": {"item": "minecraft:coal_block"},
+    "D": {"item": "minecraft:diamond"}
+  },
+  "result": {"id": "dfcraft:cyber_scooter", "count": 1}
+}

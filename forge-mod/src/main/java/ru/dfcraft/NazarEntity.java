@@ -1,0 +1,469 @@
+package ru.dfcraft;
+
+import net.minecraft.core.BlockPos;
+import net.minecraft.core.particles.DustParticleOptions;
+import net.minecraft.core.particles.ParticleTypes;
+import net.minecraft.network.chat.Component;
+import net.minecraft.network.syncher.EntityDataAccessor;
+import net.minecraft.network.syncher.EntityDataSerializers;
+import net.minecraft.network.syncher.SynchedEntityData;
+import net.minecraft.server.level.ServerBossEvent;
+import net.minecraft.server.level.ServerLevel;
+import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.sounds.SoundEvents;
+import net.minecraft.sounds.SoundSource;
+import net.minecraft.world.BossEvent;
+import net.minecraft.world.damagesource.DamageSource;
+import net.minecraft.world.entity.EntityType;
+import net.minecraft.world.entity.LivingEntity;
+import net.minecraft.world.entity.ai.attributes.AttributeInstance;
+import net.minecraft.world.entity.ai.attributes.AttributeSupplier;
+import net.minecraft.world.entity.ai.attributes.Attributes;
+import net.minecraft.world.entity.ai.goal.FloatGoal;
+import net.minecraft.world.entity.ai.goal.Goal;
+import net.minecraft.world.entity.ai.goal.LookAtPlayerGoal;
+import net.minecraft.world.entity.ai.goal.MeleeAttackGoal;
+import net.minecraft.world.entity.ai.goal.RandomStrollGoal;
+import net.minecraft.world.entity.ai.goal.target.NearestAttackableTargetGoal;
+import net.minecraft.world.entity.monster.Monster;
+import net.minecraft.world.entity.player.Player;
+import net.minecraft.world.entity.projectile.SmallFireball;
+import net.minecraft.world.level.ClipContext;
+import net.minecraft.world.level.Level;
+import net.minecraft.world.phys.EntityHitResult;
+import net.minecraft.world.phys.Vec3;
+import org.joml.Vector3f;
+
+import java.util.EnumSet;
+
+/** Multi-phase Batyok encounter with melee combos, telegraphed AoE slam, shadow dash, tracking lasers, and minions. */
+public final class NazarEntity extends Monster {
+    private static final EntityDataAccessor<Byte> PHASE = SynchedEntityData.defineId(
+        NazarEntity.class, EntityDataSerializers.BYTE);
+    private static final EntityDataAccessor<Byte> TELEGRAPH = SynchedEntityData.defineId(
+        NazarEntity.class, EntityDataSerializers.BYTE);
+
+    private static final DustParticleOptions LASER = new DustParticleOptions(new Vector3f(1.0f, 0.08f, 0.08f), 1.4f);
+    private static final DustParticleOptions WARNING_RING = new DustParticleOptions(new Vector3f(0.95f, 0.12f, 0.72f), 1.6f);
+    private static final DustParticleOptions SHIELD_TETHER = new DustParticleOptions(new Vector3f(0.55f, 0.15f, 1.0f), 1.2f);
+
+    private final ServerBossEvent bar = new ServerBossEvent(Component.literal("Батёк"),
+        BossEvent.BossBarColor.PURPLE, BossEvent.BossBarOverlay.PROGRESS);
+
+    private int overclockBurstTicks;
+
+    public NazarEntity(EntityType<? extends Monster> type, Level level) {
+        super(type, level);
+        setPersistenceRequired();
+        setCustomName(Component.literal("Батёк"));
+    }
+
+    public static AttributeSupplier.Builder attributes() {
+        return Monster.createMonsterAttributes()
+            .add(Attributes.MAX_HEALTH, 220.0)
+            .add(Attributes.ARMOR, 6.0)
+            .add(Attributes.KNOCKBACK_RESISTANCE, 0.65)
+            .add(Attributes.ATTACK_DAMAGE, 9.0)
+            .add(Attributes.MOVEMENT_SPEED, 0.30)
+            .add(Attributes.FOLLOW_RANGE, 40.0);
+    }
+
+    @Override
+    protected void defineSynchedData(SynchedEntityData.Builder builder) {
+        super.defineSynchedData(builder);
+        builder.define(PHASE, (byte) 0);
+        builder.define(TELEGRAPH, (byte) 0);
+    }
+
+    @Override
+    protected void registerGoals() {
+        goalSelector.addGoal(0, new FloatGoal(this));
+        goalSelector.addGoal(1, new BatyokAbilityGoal(this));
+        goalSelector.addGoal(2, new BatyokMeleeComboGoal(this));
+        goalSelector.addGoal(5, new RandomStrollGoal(this, 0.8));
+        goalSelector.addGoal(6, new LookAtPlayerGoal(this, Player.class, 24.0F));
+
+        targetSelector.addGoal(2, new NearestAttackableTargetGoal<>(this, Player.class, 10, true, false,
+            entity -> entity instanceof ServerPlayer player && (isDecoy() || participant(player))));
+    }
+
+    public int screenMask() { return getPersistentData().getInt("nazarScreens"); }
+    public void setScreenMask(int mask) { getPersistentData().putInt("nazarScreens", mask); }
+    public boolean finalScreen() { return getPersistentData().getBoolean("nazarFinalScreen"); }
+    public void setFinalScreen() { getPersistentData().putBoolean("nazarFinalScreen", true); }
+    public boolean isDecoy() { return getPersistentData().getBoolean("nazarDecoy"); }
+    public boolean isOverclocked() { return entityData.get(PHASE) >= 2; }
+    public boolean isTelegraphing() { return entityData.get(TELEGRAPH) != 0; }
+
+    @Override
+    public boolean hurt(DamageSource source, float amount) {
+        if (isDecoy()) return super.hurt(source, amount);
+        if (overclockBurstTicks > 0) return false;
+        if (!(source.getEntity() instanceof ServerPlayer attacker) || !participant(attacker)) return false;
+        float max = getMaxHealth(), health = getHealth();
+        float second = max * 2.0f / 3.0f, third = max / 3.0f;
+        if (health <= second && screenMask() != 7) return false;
+        if (health <= third && !finalScreen()) return false;
+        if (health > second && health - amount < second) amount = health - second;
+        else if (health > third && health - amount < third) amount = health - third;
+        return super.hurt(source, amount);
+    }
+
+    @Override
+    public void die(DamageSource cause) {
+        super.die(cause);
+        if (isDecoy() && level() instanceof ServerLevel server) {
+            server.sendParticles(ParticleTypes.SOUL_FIRE_FLAME, getX(), getY() + 0.8, getZ(), 18, 0.3, 0.4, 0.3, 0.05);
+            if (cause.getEntity() instanceof ServerPlayer killer) {
+                killer.heal(2.0f);
+            }
+        }
+    }
+
+    @Override public void startSeenByPlayer(ServerPlayer p) { super.startSeenByPlayer(p); if (!isDecoy() && participant(p)) bar.addPlayer(p); }
+    @Override public void stopSeenByPlayer(ServerPlayer p) { super.stopSeenByPlayer(p); bar.removePlayer(p); }
+
+    private void announce(String text) {
+        if (!(level() instanceof ServerLevel server)) return;
+        for (ServerPlayer p : server.players())
+            if (participant(p) && p.distanceToSqr(this) < 64 * 64) p.sendSystemMessage(Component.literal(text));
+    }
+
+    private void spawnAlgorithmBots(ServerLevel server, int maxCount) {
+        int current = server.getEntitiesOfClass(NazarEntity.class, getBoundingBox().inflate(32), NazarEntity::isDecoy).size();
+        int toSpawn = Math.max(0, maxCount - current);
+        for (int n = 0; n < toSpawn; n++) {
+            for (int attempt = 0; attempt < 10; attempt++) {
+                int x = getBlockX() + getRandom().nextInt(9) - 4;
+                int z = getBlockZ() + getRandom().nextInt(9) - 4;
+                BlockPos pos = new BlockPos(x, getBlockY(), z);
+                if (!server.isEmptyBlock(pos) || !server.isEmptyBlock(pos.above()) ||
+                    !server.getBlockState(pos.below()).blocksMotion()) continue;
+                NazarEntity bot = DFcraft.NAZAR.get().create(server);
+                if (bot == null) return;
+                bot.getPersistentData().putBoolean("nazarDecoy", true);
+                bot.setCustomName(Component.literal("Бот Алгоритма"));
+                AttributeInstance hp = bot.getAttribute(Attributes.MAX_HEALTH);
+                if (hp != null) hp.setBaseValue(12.0);
+                AttributeInstance spd = bot.getAttribute(Attributes.MOVEMENT_SPEED);
+                if (spd != null) spd.setBaseValue(0.36);
+                AttributeInstance dmg = bot.getAttribute(Attributes.ATTACK_DAMAGE);
+                if (dmg != null) dmg.setBaseValue(4.0);
+                bot.setHealth(12.0f);
+                bot.setGlowingTag(true);
+                bot.moveTo(x + 0.5, pos.getY(), z + 0.5, getYRot(), 0);
+                if (!server.noCollision(bot)) continue;
+                server.addFreshEntity(bot);
+                server.sendParticles(ParticleTypes.WITCH, x + 0.5, pos.getY() + 1.0, z + 0.5, 12, 0.25, 0.4, 0.25, 0.04);
+                break;
+            }
+        }
+    }
+
+    private boolean participant(ServerPlayer p) {
+        var state = DFcraft.state(p);
+        return p.isAlive() && !p.isCreative() && !p.isSpectator() && state.getBoolean("nazarActive") &&
+            state.hasUUID("nazarBoss") && state.getUUID("nazarBoss").equals(getUUID());
+    }
+
+    private static final class ParticipantFireball extends SmallFireball {
+        private final NazarEntity encounter;
+        private ParticipantFireball(ServerLevel level, NazarEntity encounter, Vec3 direction) {
+            super(level, encounter, direction);
+            this.encounter = encounter;
+        }
+        @Override protected void onHitEntity(EntityHitResult result) {
+            if (!(result.getEntity() instanceof ServerPlayer target) || !encounter.participant(target)) {
+                discard();
+                return;
+            }
+            super.onHitEntity(result);
+        }
+    }
+
+    private void fireVolley(ServerLevel server, Player target, boolean overclock) {
+        Vec3 start = new Vec3(getX(), getEyeY() - 0.35, getZ());
+        Vec3 aim = target.getEyePosition().subtract(start).normalize();
+        int count = overclock ? 5 : 3;
+        double spread = overclock ? 0.14 : 0.12;
+        for (int i = 0; i < count; i++) {
+            double angle = (i - (count - 1) / 2.0) * spread;
+            Vec3 direction = aim.yRot((float) angle).normalize();
+            SmallFireball projectile = new ParticipantFireball(server, this, direction);
+            projectile.setPos(start.x + direction.x * 0.9, start.y, start.z + direction.z * 0.9);
+            server.addFreshEntity(projectile);
+        }
+        server.playSound(null, blockPosition(), SoundEvents.BLAZE_SHOOT, SoundSource.HOSTILE, 1.0f, overclock ? 1.05f : 0.8f);
+    }
+
+    private void shootLaser(ServerLevel server, Vec3 aimPos) {
+        Vec3 center = new Vec3(getX(), getEyeY() - 0.15, getZ());
+        Vec3 forward = aimPos.subtract(center).normalize();
+        Vec3 side = new Vec3(-forward.z, 0, forward.x).normalize().scale(0.24);
+        for (int eye = -1; eye <= 1; eye += 2) {
+            Vec3 from = center.add(side.scale(eye));
+            Vec3 direction = aimPos.subtract(from).normalize();
+            Vec3 end = from.add(direction.scale(32));
+            var hit = server.clip(new ClipContext(from, end, ClipContext.Block.COLLIDER, ClipContext.Fluid.NONE, this));
+            Vec3 stopped = hit.getLocation();
+            double length = from.distanceTo(stopped);
+            for (double d = 0; d < length; d += 0.28) {
+                Vec3 point = from.add(direction.scale(d));
+                server.sendParticles(LASER, point.x, point.y, point.z, 1, 0, 0, 0, 0);
+            }
+            for (ServerPlayer player : server.players()) {
+                if (!participant(player)) continue;
+                var collision = player.getBoundingBox().inflate(0.15).clip(from, stopped);
+                if (collision.isPresent()) player.hurt(server.damageSources().mobAttack(this), 8.5f);
+            }
+        }
+        server.playSound(null, blockPosition(), SoundEvents.GUARDIAN_ATTACK, SoundSource.HOSTILE, 1.2f, 0.7f);
+    }
+
+    private void drawShieldTethers(ServerLevel server) {
+        if (!getPersistentData().contains("nazarOriginX")) return;
+        int ox = getPersistentData().getInt("nazarOriginX");
+        int oz = getPersistentData().getInt("nazarOriginZ");
+        Vec3 bossMid = new Vec3(getX(), getY() + 1.8, getZ());
+        float hp = getHealth(), max = getMaxHealth();
+        if (hp <= max * 2f / 3f && screenMask() != 7) {
+            int[][] screens = {{4, 3}, {22, 3}, {13, 15}};
+            for (int i = 0; i < screens.length; i++) {
+                if ((screenMask() & (1 << i)) != 0) continue;
+                Vec3 lamp = new Vec3(ox + screens[i][0] + 0.5, 65.8, oz + screens[i][1] + 0.5);
+                drawParticleBeam(server, lamp, bossMid, SHIELD_TETHER, 0.55);
+            }
+        } else if (hp <= max / 3f && !finalScreen()) {
+            Vec3 centerCrystal = new Vec3(ox + 13.5, 65.8, oz + 9.5);
+            drawParticleBeam(server, centerCrystal, bossMid, SHIELD_TETHER, 0.45);
+        }
+    }
+
+    private static void drawParticleBeam(ServerLevel server, Vec3 from, Vec3 to, DustParticleOptions opt, double step) {
+        Vec3 delta = to.subtract(from);
+        double len = delta.length();
+        if (len < 0.2) return;
+        Vec3 dir = delta.scale(1.0 / len);
+        for (double d = 0; d < len; d += step) {
+            Vec3 pt = from.add(dir.scale(d));
+            server.sendParticles(opt, pt.x, pt.y, pt.z, 1, 0, 0, 0, 0);
+        }
+    }
+
+    @Override
+    public void tick() {
+        super.tick();
+        if (isDecoy()) {
+            if (level() instanceof ServerLevel && tickCount >= 400) discard();
+            return;
+        }
+        if (getCustomName() == null || !getCustomName().getString().contains("Батёк"))
+            setCustomName(Component.literal("Батёк"));
+        if (!(level() instanceof ServerLevel server)) return;
+
+        if (overclockBurstTicks > 0) overclockBurstTicks--;
+        bar.setProgress(Math.clamp(getHealth() / getMaxHealth(), 0f, 1f));
+
+        float max = getMaxHealth(), hp = getHealth();
+        boolean second = hp <= max * 2f / 3f;
+        boolean overclock = hp <= max * 0.5f;
+        boolean third = hp <= max / 3f;
+        byte phaseByte = (byte) (third ? 3 : overclock ? 2 : second ? 1 : 0);
+        if (entityData.get(PHASE) != phaseByte) entityData.set(PHASE, phaseByte);
+
+        if (second && !getPersistentData().getBoolean("nazarWarnedSecond")) {
+            getPersistentData().putBoolean("nazarWarnedSecond", true);
+            setGlowingTag(true);
+            announce("Батёк защищён экранами! Отключите три светящихся блока по краям зала.");
+        }
+        if (overclock && !getPersistentData().getBoolean("nazarOverclocked")) {
+            getPersistentData().putBoolean("nazarOverclocked", true);
+            overclockBurstTicks = 20;
+            AttributeInstance spd = getAttribute(Attributes.MOVEMENT_SPEED);
+            if (spd != null) spd.setBaseValue(0.35);
+            bar.setColor(BossEvent.BossBarColor.RED);
+            bar.setOverlay(BossEvent.BossBarOverlay.NOTCHED_10);
+            bar.setName(Component.literal("Батёк · ПЕРЕГРУЗКА"));
+            server.sendParticles(ParticleTypes.DRAGON_BREATH, getX(), getY() + 1.5, getZ(), 48, 2.2, 1.2, 2.2, 0.08);
+            server.sendParticles(ParticleTypes.ELECTRIC_SPARK, getX(), getY() + 1.5, getZ(), 36, 1.8, 1.0, 1.8, 0.25);
+            server.playSound(null, blockPosition(), SoundEvents.WITHER_SPAWN, SoundSource.HOSTILE, 0.75f, 1.15f);
+            announce("⚡ БАТЁК ВОШЁЛ В РЕЖИМ ПЕРЕГРУЗКИ (50% HP)! Новые атаки: Теневой рывок и Ударная волна!");
+        }
+        if (third && screenMask() == 7 && !getPersistentData().getBoolean("nazarWarnedThird")) {
+            getPersistentData().putBoolean("nazarWarnedThird", true);
+            announce("Последний щит! Отключите фиолетовый экран в центре зала.");
+        }
+
+        if (tickCount % 10 == 0) drawShieldTethers(server);
+        if (second && tickCount % (overclock ? 180 : 240) == 0) {
+            spawnAlgorithmBots(server, overclock ? 3 : 2);
+        }
+    }
+
+    /** 3-hit melee combo with a sweeping knockback finisher on the third strike. */
+    private static final class BatyokMeleeComboGoal extends MeleeAttackGoal {
+        private final NazarEntity boss;
+        private int comboStep;
+
+        BatyokMeleeComboGoal(NazarEntity boss) {
+            super(boss, 1.08, false);
+            this.boss = boss;
+        }
+
+        @Override
+        public boolean canUse() {
+            return !boss.isTelegraphing() && super.canUse();
+        }
+
+        @Override
+        public boolean canContinueToUse() {
+            return !boss.isTelegraphing() && super.canContinueToUse();
+        }
+
+        @Override
+        protected void checkAndPerformAttack(LivingEntity target) {
+            if (!canPerformAttack(target)) return;
+            resetAttackCooldown();
+            boss.swing(net.minecraft.world.InteractionHand.MAIN_HAND);
+            comboStep = (comboStep + 1) % 3;
+            if (comboStep == 0 && !boss.isDecoy() && boss.level() instanceof ServerLevel server) {
+                target.hurt(server.damageSources().mobAttack(boss), 11.5f);
+                target.knockback(1.1, boss.getX() - target.getX(), boss.getZ() - target.getZ());
+                server.sendParticles(ParticleTypes.SWEEP_ATTACK, target.getX(), target.getY() + 1.0, target.getZ(), 2, 0.3, 0.2, 0.3, 0);
+                server.playSound(null, boss.blockPosition(), SoundEvents.PLAYER_ATTACK_SWEEP, SoundSource.HOSTILE, 1.0f, 0.8f);
+            } else {
+                boss.doHurtTarget(target);
+            }
+        }
+    }
+
+    /** Orchestrates rotating telegraphed boss abilities: Laser, AoE Slam, Shadow Dash, and Fireball Barrage. */
+    private static final class BatyokAbilityGoal extends Goal {
+        private final NazarEntity boss;
+        private int cooldownTicks = 50;
+        private int activeMode; // 0=none, 1=laser, 2=aoe_slam, 3=shadow_dash
+        private int chargeTicks;
+        private Vec3 lockedAim;
+        private int nextPattern;
+
+        BatyokAbilityGoal(NazarEntity boss) {
+            this.boss = boss;
+            setFlags(EnumSet.of(Goal.Flag.LOOK));
+        }
+
+        @Override
+        public boolean canUse() {
+            if (boss.isDecoy()) return false;
+            return boss.getTarget() instanceof ServerPlayer sp && boss.participant(sp);
+        }
+
+        @Override
+        public void tick() {
+            if (!(boss.level() instanceof ServerLevel server)) return;
+            if (!(boss.getTarget() instanceof ServerPlayer target) || !boss.participant(target)) {
+                resetCharge();
+                return;
+            }
+            boss.getLookControl().setLookAt(target, 30.0f, 30.0f);
+
+            if (activeMode == 0) {
+                if (--cooldownTicks > 0) return;
+                boolean overclock = boss.isOverclocked();
+                int pattern = nextPattern % (overclock ? 4 : 3);
+                nextPattern++;
+                switch (pattern) {
+                    case 0 -> {
+                        if (!boss.hasLineOfSight(target)) { cooldownTicks = 20; return; }
+                        activeMode = 1;
+                        chargeTicks = 25;
+                        lockedAim = target.getEyePosition();
+                        boss.entityData.set(TELEGRAPH, (byte) 1);
+                        boss.announce("👁 Батёк наводит лазер! Уклонитесь!");
+                        server.playSound(null, boss.blockPosition(), SoundEvents.BEACON_POWER_SELECT, SoundSource.HOSTILE, 1.0f, 0.65f);
+                    }
+                    case 1 -> {
+                        activeMode = 2;
+                        chargeTicks = 24;
+                        boss.entityData.set(TELEGRAPH, (byte) 2);
+                        boss.getNavigation().stop();
+                        boss.setDeltaMovement(0.0, 0.36, 0.0);
+                        boss.announce("💥 Батёк готовит ударную волну — отойдите на 6 блоков!");
+                        server.playSound(null, boss.blockPosition(), SoundEvents.NOTE_BLOCK_BASS.value(), SoundSource.HOSTILE, 1.2f, 0.6f);
+                    }
+                    case 2 -> {
+                        if (boss.hasLineOfSight(target)) boss.fireVolley(server, target, overclock);
+                        cooldownTicks = overclock ? 48 : 65;
+                    }
+                    case 3 -> {
+                        activeMode = 3;
+                        chargeTicks = 14;
+                        lockedAim = target.position();
+                        boss.entityData.set(TELEGRAPH, (byte) 3);
+                        boss.announce("⚡ Теневой рывок Батёка!");
+                        server.playSound(null, boss.blockPosition(), SoundEvents.ENDERMAN_STARE, SoundSource.HOSTILE, 0.8f, 1.3f);
+                    }
+                }
+                return;
+            }
+
+            chargeTicks--;
+            if (activeMode == 1) {
+                if (chargeTicks > 8) lockedAim = target.getEyePosition();
+                if (lockedAim != null && chargeTicks % 3 == 0) {
+                    Vec3 eye = new Vec3(boss.getX(), boss.getEyeY() - 0.15, boss.getZ());
+                    drawParticleBeam(server, eye, lockedAim, WARNING_RING, 1.2);
+                }
+                if (chargeTicks <= 0 && lockedAim != null) {
+                    boss.shootLaser(server, lockedAim);
+                    resetCharge();
+                    cooldownTicks = boss.isOverclocked() ? 45 : 65;
+                }
+            } else if (activeMode == 2) {
+                boss.getNavigation().stop();
+                if (chargeTicks % 4 == 0) {
+                    double r = 5.5 * (1.0 - chargeTicks / 24.0);
+                    for (int i = 0; i < 18; i++) {
+                        double ang = Math.PI * 2.0 * i / 18.0;
+                        server.sendParticles(WARNING_RING, boss.getX() + Math.cos(ang) * r,
+                            boss.getY() + 0.15, boss.getZ() + Math.sin(ang) * r, 1, 0, 0, 0, 0);
+                    }
+                }
+                if (chargeTicks <= 0) {
+                    server.sendParticles(ParticleTypes.EXPLOSION_EMITTER, boss.getX(), boss.getY() + 0.3, boss.getZ(), 1, 0, 0, 0, 0);
+                    server.sendParticles(ParticleTypes.ELECTRIC_SPARK, boss.getX(), boss.getY() + 0.4, boss.getZ(), 32, 2.5, 0.4, 2.5, 0.25);
+                    server.playSound(null, boss.blockPosition(), SoundEvents.GENERIC_EXPLODE.value(), SoundSource.HOSTILE, 1.0f, 0.9f);
+                    for (ServerPlayer p : server.players()) {
+                        if (!boss.participant(p) || p.distanceToSqr(boss) > 5.5 * 5.5) continue;
+                        p.hurt(server.damageSources().mobAttack(boss), 7.5f);
+                        p.knockback(1.2, boss.getX() - p.getX(), boss.getZ() - p.getZ());
+                    }
+                    resetCharge();
+                    cooldownTicks = boss.isOverclocked() ? 50 : 75;
+                }
+            } else if (activeMode == 3) {
+                server.sendParticles(ParticleTypes.PORTAL, boss.getX(), boss.getY() + 1.2, boss.getZ(), 10, 0.3, 0.5, 0.3, 0.1);
+                if (chargeTicks <= 0) {
+                    Vec3 behind = target.position().subtract(target.getLookAngle().normalize().scale(2.2));
+                    BlockPos dest = BlockPos.containing(behind.x, target.getY(), behind.z);
+                    if (server.isEmptyBlock(dest) && server.isEmptyBlock(dest.above())) {
+                        boss.teleportTo(dest.getX() + 0.5, dest.getY(), dest.getZ() + 0.5);
+                        server.playSound(null, boss.blockPosition(), SoundEvents.ENDERMAN_TELEPORT, SoundSource.HOSTILE, 1.0f, 0.9f);
+                    }
+                    if (boss.distanceToSqr(target) <= 4.2 * 4.2) {
+                        target.hurt(server.damageSources().mobAttack(boss), 8.5f);
+                        server.sendParticles(ParticleTypes.SWEEP_ATTACK, target.getX(), target.getY() + 1.0, target.getZ(), 3, 0.3, 0.2, 0.3, 0);
+                    }
+                    resetCharge();
+                    cooldownTicks = 45;
+                }
+            }
+        }
+
+        private void resetCharge() {
+            activeMode = 0;
+            chargeTicks = 0;
+            lockedAim = null;
+            boss.entityData.set(TELEGRAPH, (byte) 0);
+        }
+    }
+}

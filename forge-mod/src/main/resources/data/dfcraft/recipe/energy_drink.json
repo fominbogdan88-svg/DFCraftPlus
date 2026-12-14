@@ -1,0 +1,12 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "misc",
+  "pattern": [" S ", "IGI", " R "],
+  "key": {
+    "S": {"item": "minecraft:sugar"},
+    "I": {"item": "minecraft:iron_ingot"},
+    "G": {"item": "minecraft:glowstone_dust"},
+    "R": {"item": "minecraft:redstone"}
+  },
+  "result": {"id": "dfcraft:energy_drink", "count": 2}
+}
