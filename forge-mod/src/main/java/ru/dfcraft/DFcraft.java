@@ -75,6 +75,7 @@ import net.minecraftforge.fml.config.ModConfig;
 import net.minecraftforge.registries.DeferredRegister;
 import net.minecraftforge.registries.ForgeRegistries;
 import net.minecraftforge.registries.RegistryObject;
+import static ru.dfcraft.DfCommands.*;
 import static ru.dfcraft.ChatService.*;
 import static ru.dfcraft.PodikService.*;
 
@@ -298,7 +299,7 @@ public final class DFcraft {
         MinecraftForge.EVENT_BUS.register(new TestCommands());
     }
 
-    private void attributes(EntityAttributeCreationEvent event) {
+    void attributes(EntityAttributeCreationEvent event) {
         event.put(DI.get(), Mob.createMobAttributes().build());
         event.put(NAZAR.get(), NazarEntity.attributes().build());
         event.put(MOMO_TAXI.get(), MomoTaxiEntity.attributes().build());
@@ -1151,71 +1152,8 @@ public final class DFcraft {
         return 1;
     }
 
-    private static int finishCommand(ServerPlayer p, int result) {
-        String feedback = state(p).getString(DfKeys.PHONE_STATUS);
-        if (!feedback.isBlank()) p.sendSystemMessage(Component.literal(feedback));
-        else if (result == 0)
-            p.sendSystemMessage(Component.translatable("dfcraft.action.failed")
-                .withStyle(ChatFormatting.RED));
-        PhoneNetwork.sync(p);
-        return result;
-    }
-
-    private static int commandAction(ServerPlayer p, String action) {
-        state(p).putString(DfKeys.PHONE_STATUS, "");
-        if (action.equals("lipstick_start") || action.equals("lipstick_resume") ||
-            action.equals("lipstick_heartbeat")) {
-            message(p, "Сигнал LIPSTICK доступен только проигрывателю после подтверждения аудио.");
-            return finishCommand(p, 0);
-        }
-        return finishCommand(p, action(p, action));
-    }
-
-    private static int commandDoubleWhopperChat(ServerPlayer p, String text) {
-        state(p).putString(DfKeys.PHONE_STATUS, "");
-        return finishCommand(p, doubleWhopperChat(p, text));
-    }
-
-    private static int commandDanilaPod(ServerPlayer p) {
-        state(p).putString(DfKeys.PHONE_STATUS, "");
-        return finishCommand(p, DanilaService.call(p));
-    }
-
     @SubscribeEvent public void commands(RegisterCommandsEvent event) {
-        event.getDispatcher().register(Commands.literal("dfcraft")
-                .executes(c -> {
-                    ServerPlayer p = c.getSource().getPlayerOrException();
-                    p.sendSystemMessage(Component.translatable("dfcraft.load.hint"));
-                    return 1;
-                })
-                .then(Commands.literal("help").executes(c -> {
-                    ServerPlayer p = c.getSource().getPlayerOrException();
-                    p.sendSystemMessage(Component.translatable("dfcraft.help.commands"));
-                    return 1;
-                }))
-                .then(Commands.literal("status").executes(c -> {
-                    ServerPlayer p = c.getSource().getPlayerOrException();
-                    CompoundTag s = state(p);
-                    String report = "Дофамин " + s.getInt(DfKeys.DOPAMINE) + "%.";
-                    if (s.getBoolean(DfKeys.ADDICTION_BAR_UNLOCKED)) report += " Зависимость " + s.getInt(DfKeys.ADDICTION) + "%.";
-                    else report += " Шкала зависимости пока скрыта.";
-                    p.sendSystemMessage(Component.literal(report));
-                    return 1;
-                }))
-                .then(Commands.argument("action", StringArgumentType.word())
-                        .executes(c -> commandAction(c.getSource().getPlayerOrException(), StringArgumentType.getString(c, "action")))));
-        event.getDispatcher().register(Commands.literal("octochat")
-                .then(Commands.argument("message", StringArgumentType.greedyString())
-                    .executes(c -> commandDoubleWhopperChat(c.getSource().getPlayerOrException(),
-                        StringArgumentType.getString(c, "message")))));
-        event.getDispatcher().register(Commands.literal("podik")
-            .executes(c -> {
-                DanilaService.sendContactCard(c.getSource().getPlayerOrException());
-                return 1;
-            })
-            .then(Commands.literal("danila").executes(c -> commandDanilaPod(c.getSource().getPlayerOrException()))));
-        event.getDispatcher().register(Commands.literal("sandevistan")
-            .executes(c -> SandevistanService.toggle(c.getSource().getPlayerOrException())));
+        DfCommands.register(event);
     }
 
     @SubscribeEvent public void readOctopusBanner(PlayerInteractEvent.RightClickBlock event) {
@@ -1638,7 +1576,6 @@ public final class DFcraft {
         event.setCancellationResult(InteractionResult.CONSUME);
         event.setCanceled(true);
         if (!(player instanceof ServerPlayer serverPlayer) || player.level().isClientSide) return;
-
 
         NutritionSystem.consume(serverPlayer, stack);
         player.getFoodData().eat(meal.hungerPoints(), meal.saturationModifier());
