@@ -50,7 +50,7 @@ public final class SandevistanService {
     public static final DeferredRegister<MobEffect> EFFECTS =
             DeferredRegister.create(ForgeRegistries.MOB_EFFECTS, DFcraft.ID);
     public static final RegistryObject<MobEffect> SAND_EVISTAN = EFFECTS.register("sandevistan", () ->
-            new MobEffect(MobEffectCategory.BENEFICIAL, 0x33FFEE)
+            new MobEffect(MobEffectCategory.BENEFICIAL, 0x33FFEE) { }
                     .addAttributeModifier(Attributes.MOVEMENT_SPEED,
                             ResourceLocation.fromNamespaceAndPath(DFcraft.ID, "sandevistan_speed"),
                             1.5, AttributeModifier.Operation.ADD_MULTIPLIED_TOTAL)
@@ -136,7 +136,7 @@ public final class SandevistanService {
             return;
         }
         // Nosebleed + come-down: slowness, hunger, exhaustion.
-        lvl.sendParticles(ParticleTypes.FALLING_BLOOD, player.getX(), player.getY() + 1.6, player.getZ(), 14, 0.12, 0.1, 0.12, 0.02);
+        lvl.sendParticles(ParticleTypes.DAMAGE_INDICATOR, player.getX(), player.getY() + 1.6, player.getZ(), 14, 0.12, 0.1, 0.12, 0.02);
         player.addEffect(new MobEffectInstance(MobEffects.MOVEMENT_SLOWDOWN, 100, 1, false, true, false));
         player.addEffect(new MobEffectInstance(MobEffects.HUNGER, 200, 0, false, true, false));
         player.getFoodData().addExhaustion(3.0F);
