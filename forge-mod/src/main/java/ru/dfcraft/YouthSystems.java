@@ -37,7 +37,8 @@ public final class YouthSystems {
         "ночной_вайб: ЛУЧШИЙ СТРИМЕР НА СЕРВЕРЕ"
     };
 
-    private static int marketPrice = 42;
+    private static final int MARKET_BASE_PRICE = 42;
+    private static int marketPrice = MARKET_BASE_PRICE;
     private static int marketTrend = 1;
     private static long lastMarketTick;
 
@@ -51,6 +52,13 @@ public final class YouthSystems {
         CompoundTag s = DFcraft.state(player);
         int current = Math.max(0, s.getInt("hypeCoins"));
         s.putInt("hypeCoins", Math.max(0, current + delta));
+    }
+
+    /** Called on server stop so a new world does not inherit the previous market state. */
+    static void resetMarket() {
+        marketPrice = MARKET_BASE_PRICE;
+        marketTrend = 1;
+        lastMarketTick = 0L;
     }
 
     public static int marketPrice() { return marketPrice; }
@@ -322,6 +330,9 @@ public final class YouthSystems {
     @SubscribeEvent
     public void onServerTick(TickEvent.ServerTickEvent.Post event) {
         long tick = event.getServer().getTickCount();
+        // getTickCount() restarts at zero with a new server while the static survives: a backwards jump
+        // means a restart, otherwise the market would stay frozen until the old counter is reached again.
+        if (tick < lastMarketTick) lastMarketTick = 0L;
         if (tick - lastMarketTick >= 300L) {
             lastMarketTick = tick;
             int delta = event.getServer().overworld().getRandom().nextInt(25) - 12;

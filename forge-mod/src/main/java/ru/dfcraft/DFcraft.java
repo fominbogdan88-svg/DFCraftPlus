@@ -1513,6 +1513,18 @@ public final class DFcraft {
         if (dependency != null) dependency.removeAllPlayers();
         walking.remove(id);
         if (bar != null) bar.removeAllPlayers();
+        PhoneNetwork.forget(id);
+    }
+
+    /** Static caches live outside the world: they must not survive a server stop or a new save. */
+    @SubscribeEvent public void serverStopped(net.minecraftforge.event.server.ServerStoppedEvent event) {
+        for (ServerBossEvent bar : bars.values()) bar.removeAllPlayers();
+        for (ServerBossEvent bar : addictionBars.values()) bar.removeAllPlayers();
+        bars.clear();
+        addictionBars.clear();
+        walking.clear();
+        PhoneNetwork.clearAll();
+        YouthSystems.resetMarket();
     }
 
     @SubscribeEvent public void respawn(PlayerEvent.PlayerRespawnEvent event) {
