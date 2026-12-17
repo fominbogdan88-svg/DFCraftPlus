@@ -330,6 +330,7 @@ public final class DFcraft {
             persistent.put(DATA, tag);
         }
         CompoundTag state = persistent.getCompound(DATA);
+        StateSchema.ensure(state);
         NutritionSystem.initialize(state);
         mirrorHappinessToDopamine(state);
         return state;
