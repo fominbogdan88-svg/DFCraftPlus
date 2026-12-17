@@ -228,8 +228,8 @@ public final class DFcraft {
         new ModItems.DanilaPod(new Item.Properties().stacksTo(1)));
     public static final RegistryObject<Item> SANDEVISTAN = ITEMS.register("sandevistan", () ->
         new SandevistanItem(new Item.Properties().stacksTo(1).fireResistant()));
-    public static final RegistryObject<Item> SHAWARMA = ITEMS.register("shawarma", Shawarma::new);
-    public static final RegistryObject<Item> BANANA = ITEMS.register("banana", Banana::new);
+    public static final RegistryObject<Item> SHAWARMA = ITEMS.register("shawarma", ModItems.Shawarma::new);
+    public static final RegistryObject<Item> BANANA = ITEMS.register("banana", ModItems.Banana::new);
     public static final RegistryObject<Item> SURGE_PICKAXE = ITEMS.register("surge_pickaxe", () ->
         new PickaxeItem(Tiers.DIAMOND, new Item.Properties().attributes(PickaxeItem.createAttributes(Tiers.DIAMOND, 1, -2.8f))));
     public static final RegistryObject<Item> SURGE_AXE = ITEMS.register("surge_axe", () ->
