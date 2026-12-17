@@ -17,6 +17,7 @@ import net.minecraftforge.fml.common.Mod;
 import org.lwjgl.glfw.GLFW;
 import ru.dfcraft.DFcraft;
 import ru.dfcraft.KarinaEntity;
+import ru.dfcraft.ModBlocks;
 import ru.dfcraft.PhoneNetwork;
 
 /** Mouse-wheel protein transfer selection & G-key confirmation for Karina and watermelons. */
@@ -50,7 +51,7 @@ public final class KarinaSignalClient {
             BlockPos pos = bhr.getBlockPos();
             if (mc.player.distanceToSqr(pos.getX() + 0.5, pos.getY() + 0.5, pos.getZ() + 0.5) <= 30.0) {
                 BlockState st = mc.level.getBlockState(pos);
-                if (st.is(Blocks.MELON) || st.is(DFcraft.HOLED_MELON.get())) {
+                if (st.is(Blocks.MELON) || st.is(ModBlocks.HOLED_MELON.get())) {
                     return new TransferTarget(true, "Арбуз", -1, pos);
                 }
             }
