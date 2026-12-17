@@ -161,7 +161,7 @@ final class ChatService {
         return 1;
     }
 
-    private static void octopusLine(CompoundTag s, String line) {
+    static void octopusLine(CompoundTag s, String line) {
         String history = s.getString(DfKeys.OCTOPUS_CHAT) + line + "\n";
         while (history.length() > 1800 && history.indexOf('\n') >= 0)
             history = history.substring(history.indexOf('\n') + 1);
