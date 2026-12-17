@@ -58,6 +58,17 @@ public final class NazarEntity extends Monster {
         setCustomName(Component.literal("Батёк"));
     }
 
+    /** Bosses are never dropped by a difficulty change or by distance; only a player kill ends them. */
+    @Override
+    public boolean shouldDespawnInPeaceful() {
+        return false;
+    }
+
+    @Override
+    public boolean removeWhenFarAway(double distance) {
+        return false;
+    }
+
     public static AttributeSupplier.Builder attributes() {
         return Monster.createMonsterAttributes()
             .add(Attributes.MAX_HEALTH, 220.0)

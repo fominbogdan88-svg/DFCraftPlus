@@ -85,5 +85,6 @@
   "dfcraft.time.seconds": "%ss",
   "dfcraft.time.minutes": "%s min",
   "dfcraft.time.hours_minutes": "%sh %s min",
-  "dfcraft.podik.danila_notice": "Danila's Podik: Resistance I and Night Vision for another %s. %s"
+  "dfcraft.podik.danila_notice": "Danila's Podik: Resistance I and Night Vision for another %s. %s",
+  "dfcraft.nazar.boss_back": "Batyok is back on the lot — the fight continues."
 }

@@ -382,6 +382,32 @@ public final class NazarArena {
         ServerLevel arena = p.getServer().getLevel(DIMENSION);
         boolean savedVictory = arena != null && s.hasUUID("nazarBoss") && NazarResults.of(arena).won(s.getUUID("nazarBoss"));
         if (s.getBoolean("nazarWon") || savedVictory) { goBack(p,true); return; }
-        if (inside(p) && boss((ServerLevel)p.level(),s)==null) goBack(p,false);
+        if (!inside(p) || boss((ServerLevel) p.level(), s) != null) return;
+        // A missing entity is not a defeat: it can be lost to a chunk reload or an entity wipe.
+        // Only a recorded player kill wins; anything else re-creates the boss and the fight goes on.
+        if (s.hasUUID("nazarBoss") && NazarResults.of((ServerLevel) p.level()).won(s.getUUID("nazarBoss"))) {
+            goBack(p, true);
+            return;
+        }
+        restoreBoss(p, s);
+    }
+
+    /** Re-creates the boss after its entity was lost; full health, the encounter continues. */
+    private static void restoreBoss(ServerPlayer p, CompoundTag s) {
+        ServerLevel arena = p.getServer().getLevel(DIMENSION);
+        if (arena == null || !s.hasUUID("nazarHost")) return;
+        UUID host = s.getUUID("nazarHost");
+        AABB bounds = new AABB(pos(host, 24, 65, 24)).inflate(48);
+        if (!arena.getEntitiesOfClass(NazarEntity.class, bounds).isEmpty()) return;
+        NazarEntity n = DFcraft.NAZAR.get().create(arena);
+        if (n == null) return;
+        BlockPos spawn = pos(host, NazarDachaBuilder.BOSS_SPAWN[0], NazarDachaBuilder.BOSS_SPAWN[1],
+            NazarDachaBuilder.BOSS_SPAWN[2]);
+        n.getPersistentData().putInt("nazarOriginX", ox(host));
+        n.getPersistentData().putInt("nazarOriginZ", oz(host));
+        n.moveTo(spawn.getX() + .5, spawn.getY(), spawn.getZ() + .5, 0, 0);
+        if (!arena.addFreshEntity(n)) { n.discard(); return; }
+        s.putUUID("nazarBoss", n.getUUID());
+        p.sendSystemMessage(net.minecraft.network.chat.Component.translatable("dfcraft.nazar.boss_back"));
     }
 }

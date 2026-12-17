@@ -84,5 +84,6 @@
   "dfcraft.time.seconds": "%s с",
   "dfcraft.time.minutes": "%s мин",
   "dfcraft.time.hours_minutes": "%s ч %s мин",
-  "dfcraft.podik.danila_notice": "Подик Данила: сопротивление I и ночное зрение ещё %s. %s"
+  "dfcraft.podik.danila_notice": "Подик Данила: сопротивление I и ночное зрение ещё %s. %s",
+  "dfcraft.nazar.boss_back": "Батёк вернулся на участок — бой продолжается."
 }
