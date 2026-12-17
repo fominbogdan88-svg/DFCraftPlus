@@ -12,3 +12,6 @@
 !/forge-mod/gradle/wrapper/gradle-wrapper.jar
 /Mini-Tools-*.zip
 *.diff
+
+# Резервные копии Sandevistan Kit (kit/install_kit.py)
+.sandevistan-backup/

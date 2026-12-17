@@ -291,6 +291,7 @@ public final class DFcraft {
         MinecraftForge.EVENT_BUS.register(new MathTutorService());
         MinecraftForge.EVENT_BUS.register(new DanilaService());
         MinecraftForge.EVENT_BUS.register(new SandevistanService());
+        MinecraftForge.EVENT_BUS.register(new SandevistanAbilities());
         MinecraftForge.EVENT_BUS.register(new MultiplayerVibeService());
         MinecraftForge.EVENT_BUS.register(new TestCommands());
     }

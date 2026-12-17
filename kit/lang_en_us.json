@@ -1,0 +1,20 @@
+{
+  "item.dfcraft.sandevistan": "Sandevistan",
+  "item.dfcraft.sandevistan.tooltip1": "Spinal neural accelerator. Implant for the chest slot.",
+  "item.dfcraft.sandevistan.tooltip2": "V - 10 s: speed, attack, step and a time-slowing field.",
+  "item.dfcraft.sandevistan.tooltip3": "45 s cooldown. Frequent use builds heat - cyberpsychosis risk.",
+  "effect.dfcraft.sandevistan": "Sandevistan",
+  "key.dfcraft.sandevistan": "Toggle Sandevistan",
+  "sandevistan.ability.time_dilation": "Time Dilation",
+  "sandevistan.ability.time_dilation.desc": "Every living entity and foreign projectile within 24 blocks is slowed. You stay in normal time.",
+  "sandevistan.ability.afterimage": "Afterimages",
+  "sandevistan.ability.afterimage.desc": "While active you leave cyan-to-green silhouettes that fade in 0.7 s.",
+  "sandevistan.ability.overclock": "Neuro Overclock",
+  "sandevistan.ability.overclock.desc": "Movement speed, attack speed, step height and fall protection while active.",
+  "sandevistan.ability.kinetic_strike": "Kinetic Strike",
+  "sandevistan.ability.kinetic_strike.desc": "Melee damage scales with your running speed, up to +60%.",
+  "sandevistan.ability.kill_extend": "Harvest",
+  "sandevistan.ability.kill_extend.desc": "Each kill while active extends the effect by 2 seconds.",
+  "sandevistan.ability.overload": "Overload",
+  "sandevistan.ability.overload.desc": "Nosebleed after the come-down. The more you use it within 5 minutes, the worse: nausea, then damage."
+}
