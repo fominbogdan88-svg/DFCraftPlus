@@ -78,7 +78,8 @@ public final class SandevistanGhosts {
         var buffer = mc.renderBuffers().bufferSource();
         var vertices = buffer.getBuffer(RenderType.entityTranslucent(skin));
         var camera = event.getCamera().getPosition();
-        var pose = event.getPoseStack();
+        PoseStack pose = new PoseStack();
+        pose.last().pose().set(event.getPoseStack());
         float partial = event.getPartialTick();
 
         model.crouching = player.isCrouching();
@@ -94,7 +95,8 @@ public final class SandevistanGhosts {
             }
             int alpha = (int) (fade * 255.0F) << 24;
             pose.pushPose();
-            pose.translate(snap.x() - camera.x, snap.y() - camera.y, snap.z() - camera.z);
+            pose.translate((float) (snap.x() - camera.x), (float) (snap.y() - camera.y),
+                    (float) (snap.z() - camera.z));
             pose.mulPose(Axis.YP.rotationDegrees(180.0F - snap.yaw()));
             pose.scale(-1.0F, -1.0F, 1.0F);
             pose.translate(0.0F, -1.501F, 0.0F);
