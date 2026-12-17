@@ -27,6 +27,7 @@ import net.minecraftforge.event.TickEvent;
 import net.minecraftforge.event.entity.living.LivingDeathEvent;
 import net.minecraftforge.event.entity.player.PlayerInteractEvent;
 import net.minecraftforge.event.level.BlockEvent;
+import net.minecraftforge.eventbus.api.Event;
 import net.minecraftforge.eventbus.api.SubscribeEvent;
 
 import java.util.Set;
@@ -374,8 +375,13 @@ public final class GreyWorld {
     }
 
     @SubscribeEvent public void use(PlayerInteractEvent.RightClickBlock event) {
-        if (!(event.getEntity() instanceof ServerPlayer p) || !inside(p) || event.getHand() != InteractionHand.MAIN_HAND) return;
-        event.setCanceled(true);
+        Player player = event.getEntity();
+        if (!inside(player) || event.getHand() != InteractionHand.MAIN_HAND) return;
+        // Deny only the block. Cancelling the whole event also blocked the held item, so the phone
+        // could not be opened while looking at a block, and the client predicted the vanilla click.
+        event.setUseBlock(Event.Result.DENY);
+        event.setUseItem(Event.Result.ALLOW);
+        if (!(player instanceof ServerPlayer p)) return;
         CompoundTag s = DFcraft.state(p);
         if (!s.getBoolean("greyActive") || !p.level().dimension().equals(DIMENSION)) return;
         for (int i = 0; i < LECTERN_X.length; i++) {

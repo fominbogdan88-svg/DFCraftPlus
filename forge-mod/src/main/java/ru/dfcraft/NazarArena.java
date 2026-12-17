@@ -25,6 +25,7 @@ import net.minecraftforge.event.entity.living.LivingDeathEvent;
 import net.minecraftforge.event.entity.player.PlayerEvent;
 import net.minecraftforge.event.entity.player.PlayerInteractEvent;
 import net.minecraftforge.event.level.BlockEvent;
+import net.minecraftforge.eventbus.api.Event;
 import net.minecraftforge.eventbus.api.SubscribeEvent;
 
 import java.util.Set;
@@ -303,8 +304,13 @@ public final class NazarArena {
         registerEncounterCommand(event, "nazar");
     }
     @SubscribeEvent public void use(PlayerInteractEvent.RightClickBlock event) {
-        if (!(event.getEntity() instanceof ServerPlayer p) || !inside(p) || event.getHand()!=InteractionHand.MAIN_HAND) return;
-        event.setCanceled(true);
+        Player player = event.getEntity();
+        if (!inside(player) || event.getHand() != InteractionHand.MAIN_HAND) return;
+        // Same as the grey world: block the block, not the whole interaction, and act on both sides
+        // so the client does not predict a door/lectern click the server refuses.
+        event.setUseBlock(Event.Result.DENY);
+        event.setUseItem(Event.Result.ALLOW);
+        if (!(player instanceof ServerPlayer p)) return;
         CompoundTag s=DFcraft.state(p);
         if (!s.getBoolean("nazarActive") || !s.hasUUID("nazarHost")) return;
         UUID host=s.getUUID("nazarHost");
