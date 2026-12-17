@@ -6,7 +6,7 @@
 | F24 | `/dfcraft_admin test …` только при `debugCommands=true`; ник владельца убран из подсказки | `5ebd0de` |
 | F15 | `docs/ARCHITECTURE.md`, `docs/MECHANICS.md`, `docs/BALANCE.md`, обновлён `README.md` (статус, сборка, админ, возрастная маркировка, ассеты) | `9241f69` |
 | F21 | `ClientConfig.reduceFlashes`/`reduceMotion`, LIPSTICK-алерт без мигания при `reduceFlashes` | `ea51508` |
-| F18 | `mods.toml`: `authors`, `logoFile`, `issueTrackerURL`, `displayName`/`description` из `gradle.properties`; добавлен `logo.png` 128×128 | см. `git log --grep=F18` |
+| F18 | `mods.toml`: `authors`, `logoFile`, `issueTrackerURL`, `displayName`/`description` из `gradle.properties`; добавлен `logo.png` 128×128 | `ea51508` (вошёл в коммит F21) |
 
 ## Не сделано (требует отдельного решения)
 
@@ -21,3 +21,9 @@
   сверить по документации, а угадывание ломает загрузку пака.
 - **F23**: разбиение `DFcraft.java` не начато (план в `docs/ARCHITECTURE.md`).
 - **F12 (часть)**: вынос ключей в `DfKeys` не делался.
+
+## Точность журнала
+
+Правило «один пункт = один коммит» соблюдено для P0-P2 и F16/F24/F15/F21. Единственное исключение:
+правка `mods.toml` + `logo.png` (F18) попала в коммит F21 `ea51508` — по файлам они пересекались,
+разделять коммиты задним числом не стал.
