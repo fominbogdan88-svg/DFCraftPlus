@@ -83,7 +83,7 @@ public final class CyberScooterEntity extends PathfinderMob {
         float rad = this.yBodyRot * Mth.DEG_TO_RAD;
         double fwdX = -Mth.sin(rad);
         double fwdZ = Mth.cos(rad);
-        callback.accept(passenger, getX() - fwdX * 0.12, getY() + 0.12, getZ() - fwdZ * 0.12);
+        callback.accept(passenger, getX() - fwdX * 0.12, getY() + 0.30, getZ() - fwdZ * 0.12);
     }
 
     @Override public InteractionResult mobInteract(Player player, InteractionHand hand) {
