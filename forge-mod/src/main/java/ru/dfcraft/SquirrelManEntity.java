@@ -71,7 +71,7 @@ public final class SquirrelManEntity extends Monster {
 
     public void setHallucinationTarget(UUID uuid) {
         targetOwner = uuid;
-        getPersistentData().putUUID("squirrelOwner", uuid);
+        getPersistentData().putUUID(DfKeys.SQUIRREL_OWNER, uuid);
     }
 
     @Override

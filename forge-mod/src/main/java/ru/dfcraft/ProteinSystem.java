@@ -27,8 +27,8 @@ public final class ProteinSystem {
             grams = NutritionSystem.proteinGrams(state);
         }
 
-        if (!state.contains("proteinSyncedGrams") || state.getInt("proteinSyncedGrams") != grams) {
-            state.putInt("proteinSyncedGrams", grams);
+        if (!state.contains(DfKeys.PROTEIN_SYNCED_GRAMS) || state.getInt(DfKeys.PROTEIN_SYNCED_GRAMS) != grams) {
+            state.putInt(DfKeys.PROTEIN_SYNCED_GRAMS, grams);
             applyAttributes(player, grams);
             PhoneNetwork.broadcastProteinBulk(player, grams);
             if (grams >= NutritionSystem.HIGH_PROTEIN_GRAMS) {

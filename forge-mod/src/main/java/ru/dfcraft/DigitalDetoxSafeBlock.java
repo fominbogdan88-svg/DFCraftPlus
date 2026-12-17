@@ -71,7 +71,7 @@ public final class DigitalDetoxSafeBlock extends HorizontalDirectionalBlock {
         if (level.isClientSide) return InteractionResult.SUCCESS;
         if (!(player instanceof ServerPlayer sp)) return InteractionResult.PASS;
         CompoundTag s = DFcraft.state(sp);
-        if (s.getBoolean("freedom")) {
+        if (s.getBoolean(DfKeys.FREEDOM)) {
             sp.displayClientMessage(Component.literal("Вы уже свободны от телефона.").withStyle(ChatFormatting.GREEN), true);
             return InteractionResult.CONSUME;
         }
@@ -109,13 +109,13 @@ public final class DigitalDetoxSafeBlock extends HorizontalDirectionalBlock {
 
         // Triple addiction decay while locked in the detox safe.
         int mult = Math.max(1, ServerConfig.detoxSafeDecayMultiplier());
-        int tickCounter = s.getInt("detoxDecayTicker") + mult;
+        int tickCounter = s.getInt(DfKeys.DETOX_DECAY_TICKER) + mult;
         if (tickCounter >= 12) {
             tickCounter = 0;
-            int add = s.getInt("addiction");
-            if (add > 0) s.putInt("addiction", Math.max(0, add - 1));
+            int add = s.getInt(DfKeys.ADDICTION);
+            if (add > 0) s.putInt(DfKeys.ADDICTION, Math.max(0, add - 1));
         }
-        s.putInt("detoxDecayTicker", tickCounter);
+        s.putInt(DfKeys.DETOX_DECAY_TICKER, tickCounter);
 
         remaining--;
         s.putInt(LOCK_SECONDS_KEY, remaining);
@@ -126,7 +126,7 @@ public final class DigitalDetoxSafeBlock extends HorizontalDirectionalBlock {
             : new ItemStack(DFcraft.PHONE.get());
         if (stored.isEmpty()) stored = new ItemStack(DFcraft.PHONE.get());
         s.remove(STORED_PHONE_KEY);
-        s.putInt("detoxDecayTicker", 0);
+        s.putInt(DfKeys.DETOX_DECAY_TICKER, 0);
         if (!player.getInventory().add(stored)) player.drop(stored, false);
         player.getInventory().setChanged();
         player.inventoryMenu.broadcastChanges();

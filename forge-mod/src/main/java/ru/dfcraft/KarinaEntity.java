@@ -169,7 +169,7 @@ public class KarinaEntity extends PathfinderMob {
     private static boolean isStick(ItemStack stack) {
         if (stack.is(Items.STICK)) return true;
         var id = ForgeRegistries.ITEMS.getKey(stack.getItem());
-        return id != null && (id.getPath().endsWith("_stick") || id.getPath().contains("stick"));
+        return id != null && (id.getPath().endsWith("_stick") || id.getPath().contains(DfKeys.STICK));
     }
 
     @Override public boolean hurt(DamageSource source, float amount) {

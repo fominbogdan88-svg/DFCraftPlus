@@ -74,16 +74,16 @@ public abstract class AbstractCarEntity extends PathfinderMob {
     @Override
     public void addAdditionalSaveData(CompoundTag tag) {
         super.addAdditionalSaveData(tag);
-        tag.putBoolean("carHeadlights", headlightsOn());
-        tag.putInt("carRadioTrack", radioTrack());
+        tag.putBoolean(DfKeys.CAR_HEADLIGHTS, headlightsOn());
+        tag.putInt(DfKeys.CAR_RADIO_TRACK, radioTrack());
     }
 
     @Override
     public void readAdditionalSaveData(CompoundTag tag) {
         super.readAdditionalSaveData(tag);
         setPersistenceRequired();
-        if (tag.contains("carHeadlights")) entityData.set(HEADLIGHTS, tag.getBoolean("carHeadlights"));
-        if (tag.contains("carRadioTrack")) entityData.set(RADIO_TRACK, tag.getInt("carRadioTrack"));
+        if (tag.contains(DfKeys.CAR_HEADLIGHTS)) entityData.set(HEADLIGHTS, tag.getBoolean(DfKeys.CAR_HEADLIGHTS));
+        if (tag.contains(DfKeys.CAR_RADIO_TRACK)) entityData.set(RADIO_TRACK, tag.getInt(DfKeys.CAR_RADIO_TRACK));
     }
 
     public boolean isTaxiVariant() { return false; }

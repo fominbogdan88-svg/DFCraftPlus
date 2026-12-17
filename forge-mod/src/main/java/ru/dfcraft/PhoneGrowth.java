@@ -29,12 +29,12 @@ public final class PhoneGrowth {
     @SubscribeEvent public void tick(TickEvent.PlayerTickEvent.Post event) {
         if (!(event.player instanceof ServerPlayer p) || p.tickCount % 20 != 0) return;
         CompoundTag state = DFcraft.state(p);
-        int stage = Math.clamp(state.getInt("phoneGrowStage"), 0, 3);
-        boolean low = state.getInt("dopamine") <= 15 && !GreyWorld.inside(p);
+        int stage = Math.clamp(state.getInt(DfKeys.PHONE_GROW_STAGE), 0, 3);
+        boolean low = state.getInt(DfKeys.DOPAMINE) <= 15 && !GreyWorld.inside(p);
         int direction = low ? 1 : -1;
-        int time = state.getInt("phoneGrowTimer");
-        if (state.getInt("phoneGrowDirection") != direction) time = 0;
-        state.putInt("phoneGrowDirection", direction);
+        int time = state.getInt(DfKeys.PHONE_GROW_TIMER);
+        if (state.getInt(DfKeys.PHONE_GROW_DIRECTION) != direction) time = 0;
+        state.putInt(DfKeys.PHONE_GROW_DIRECTION, direction);
         boolean hasPhone = p.getInventory().items.stream().anyMatch(item -> item.is(DFcraft.PHONE.get()));
         if (low && hasPhone && stage < 3) {
             time++;
@@ -43,8 +43,8 @@ public final class PhoneGrowth {
         } else if (!low && stage > 0) {
             if (++time >= 10) { stage--; time = 0; }
         } else time = 0;
-        state.putInt("phoneGrowStage", stage);
-        state.putInt("phoneGrowTimer", time);
+        state.putInt(DfKeys.PHONE_GROW_STAGE, stage);
+        state.putInt(DfKeys.PHONE_GROW_TIMER, time);
         // Keep the same marked phone when there are several; do not silently bind a
         // replacement if the locked phone is temporarily outside the main inventory.
         ItemStack selected = ItemStack.EMPTY;
@@ -52,7 +52,7 @@ public final class PhoneGrowth {
             for (ItemStack stack : p.getInventory().items) {
                 if (stage(stack) > 0) { selected = stack; break; }
             }
-            if (selected.isEmpty() && !state.contains("lockedPhoneSlot")) {
+            if (selected.isEmpty() && !state.contains(DfKeys.LOCKED_PHONE_SLOT)) {
                 for (ItemStack stack : p.getInventory().items) {
                     if (stack.is(DFcraft.PHONE.get())) { selected = stack; break; }
                 }

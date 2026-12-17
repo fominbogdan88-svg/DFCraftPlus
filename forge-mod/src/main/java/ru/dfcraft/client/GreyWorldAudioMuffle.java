@@ -1,5 +1,6 @@
 package ru.dfcraft.client;
 
+import ru.dfcraft.DfKeys;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.resources.sounds.Sound;
 import net.minecraft.client.resources.sounds.SoundInstance;
@@ -36,9 +37,9 @@ public final class GreyWorldAudioMuffle {
 
         String path = orig.getLocation().getPath();
         // Leave footsteps, heartbeat, UI & phone/tutor call sounds unmuffled
-        if (path.contains("step") || path.contains("heartbeat") || path.contains("note_block")
-            || path.contains("amethyst") || path.contains("experience_orb")
-            || path.contains("levelup") || path.contains("ui.")) {
+        if (path.contains(DfKeys.STEP) || path.contains(DfKeys.HEARTBEAT) || path.contains(DfKeys.NOTE_BLOCK)
+            || path.contains(DfKeys.AMETHYST) || path.contains(DfKeys.EXPERIENCE_ORB)
+            || path.contains(DfKeys.LEVELUP) || path.contains("ui.")) {
             return;
         }
         event.setSound(new MuffledSound(orig));

@@ -85,7 +85,7 @@ public final class MomoTaxiEntity extends AbstractCarEntity {
 
     private void updateRideSpeed(ServerPlayer passenger) {
         var state = DFcraft.state(passenger);
-        double dopamine = Math.clamp(state.getInt("dopamine"), 0, 100) / 100.0;
+        double dopamine = Math.clamp(state.getInt(DfKeys.DOPAMINE), 0, 100) / 100.0;
         double dopamineBoost = 1.0 + 3.0 * dopamine * dopamine;
         double potassiumPenalty = 1.0 - 0.75 * NutritionSystem.lowPotassiumSeverity(
             NutritionSystem.potassiumMg(state));

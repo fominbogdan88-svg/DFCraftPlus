@@ -79,7 +79,7 @@ public final class DanilaService {
         }
         s.putBoolean(OWNER_TAG, false);
         s.putLong(EXPIRY_STATE, 0);
-        s.putBoolean("danilaPodSmoked", false);
+        s.putBoolean(DfKeys.DANILA_POD_SMOKED, false);
         DFcraft.message(player, "«Подик Данила» испарился — как и обещал Данил.");
         DFcraft.message(player, "Сегодня сварено: " + brewedToday(s, now) + "/" + MAX_PODS_PER_DAY + ".");
     }

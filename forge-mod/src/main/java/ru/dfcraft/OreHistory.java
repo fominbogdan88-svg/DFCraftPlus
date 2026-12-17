@@ -23,7 +23,7 @@ public final class OreHistory extends SavedData {
 
     private static OreHistory load(CompoundTag data, HolderLookup.Provider registries) {
         OreHistory history = new OreHistory();
-        for (long position : data.getLongArray("positions")) history.placed.add(position);
+        for (long position : data.getLongArray(DfKeys.POSITIONS)) history.placed.add(position);
         return history;
     }
 

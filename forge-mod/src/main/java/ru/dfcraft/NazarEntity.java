@@ -98,11 +98,11 @@ public final class NazarEntity extends Monster {
             entity -> entity instanceof ServerPlayer player && (isDecoy() || participant(player))));
     }
 
-    public int screenMask() { return getPersistentData().getInt("nazarScreens"); }
-    public void setScreenMask(int mask) { getPersistentData().putInt("nazarScreens", mask); }
-    public boolean finalScreen() { return getPersistentData().getBoolean("nazarFinalScreen"); }
-    public void setFinalScreen() { getPersistentData().putBoolean("nazarFinalScreen", true); }
-    public boolean isDecoy() { return getPersistentData().getBoolean("nazarDecoy"); }
+    public int screenMask() { return getPersistentData().getInt(DfKeys.NAZAR_SCREENS); }
+    public void setScreenMask(int mask) { getPersistentData().putInt(DfKeys.NAZAR_SCREENS, mask); }
+    public boolean finalScreen() { return getPersistentData().getBoolean(DfKeys.NAZAR_FINAL_SCREEN); }
+    public void setFinalScreen() { getPersistentData().putBoolean(DfKeys.NAZAR_FINAL_SCREEN, true); }
+    public boolean isDecoy() { return getPersistentData().getBoolean(DfKeys.NAZAR_DECOY); }
     public boolean isOverclocked() { return entityData.get(PHASE) >= 2; }
     public boolean isTelegraphing() { return entityData.get(TELEGRAPH) != 0; }
 
@@ -152,7 +152,7 @@ public final class NazarEntity extends Monster {
                     !server.getBlockState(pos.below()).blocksMotion()) continue;
                 NazarEntity bot = DFcraft.NAZAR.get().create(server);
                 if (bot == null) return;
-                bot.getPersistentData().putBoolean("nazarDecoy", true);
+                bot.getPersistentData().putBoolean(DfKeys.NAZAR_DECOY, true);
                 bot.setCustomName(Component.literal("Бот Алгоритма"));
                 AttributeInstance hp = bot.getAttribute(Attributes.MAX_HEALTH);
                 if (hp != null) hp.setBaseValue(12.0);
@@ -200,9 +200,9 @@ public final class NazarEntity extends Monster {
         }
         if (++shieldTicks < SHIELD_FAILSAFE_TICKS) return;
         shieldTicks = 0;
-        if (!getPersistentData().contains("nazarOriginX")) return;
-        int ox = getPersistentData().getInt("nazarOriginX");
-        int oz = getPersistentData().getInt("nazarOriginZ");
+        if (!getPersistentData().contains(DfKeys.NAZAR_ORIGIN_X)) return;
+        int ox = getPersistentData().getInt(DfKeys.NAZAR_ORIGIN_X);
+        int oz = getPersistentData().getInt(DfKeys.NAZAR_ORIGIN_Z);
         if (relayShield) {
             setScreenMask(7);
             for (int[] r : NazarDachaBuilder.RELAYS)
@@ -244,8 +244,8 @@ public final class NazarEntity extends Monster {
 
     private boolean participant(ServerPlayer p) {
         var state = DFcraft.state(p);
-        return p.isAlive() && !p.isCreative() && !p.isSpectator() && state.getBoolean("nazarActive") &&
-            state.hasUUID("nazarBoss") && state.getUUID("nazarBoss").equals(getUUID());
+        return p.isAlive() && !p.isCreative() && !p.isSpectator() && state.getBoolean(DfKeys.NAZAR_ACTIVE) &&
+            state.hasUUID(DfKeys.NAZAR_BOSS) && state.getUUID(DfKeys.NAZAR_BOSS).equals(getUUID());
     }
 
     private static final class ParticipantFireball extends SmallFireball {
@@ -303,9 +303,9 @@ public final class NazarEntity extends Monster {
     }
 
     private void drawShieldTethers(ServerLevel server) {
-        if (!getPersistentData().contains("nazarOriginX")) return;
-        int ox = getPersistentData().getInt("nazarOriginX");
-        int oz = getPersistentData().getInt("nazarOriginZ");
+        if (!getPersistentData().contains(DfKeys.NAZAR_ORIGIN_X)) return;
+        int ox = getPersistentData().getInt(DfKeys.NAZAR_ORIGIN_X);
+        int oz = getPersistentData().getInt(DfKeys.NAZAR_ORIGIN_Z);
         Vec3 bossMid = new Vec3(getX(), getY() + 1.8, getZ());
         float hp = getHealth(), max = getMaxHealth();
         if (hp <= max * 2f / 3f && screenMask() != 7) {
@@ -359,13 +359,13 @@ public final class NazarEntity extends Monster {
         tickShieldFailsafe(server, second, third);
         tickPotassiumDrain(server);
 
-        if (second && !getPersistentData().getBoolean("nazarWarnedSecond")) {
-            getPersistentData().putBoolean("nazarWarnedSecond", true);
+        if (second && !getPersistentData().getBoolean(DfKeys.NAZAR_WARNED_SECOND)) {
+            getPersistentData().putBoolean(DfKeys.NAZAR_WARNED_SECOND, true);
             setGlowingTag(true);
             announce("Батёк защищён экранами! Отключите три светящихся блока по краям зала.");
         }
-        if (overclock && !getPersistentData().getBoolean("nazarOverclocked")) {
-            getPersistentData().putBoolean("nazarOverclocked", true);
+        if (overclock && !getPersistentData().getBoolean(DfKeys.NAZAR_OVERCLOCKED)) {
+            getPersistentData().putBoolean(DfKeys.NAZAR_OVERCLOCKED, true);
             overclockBurstTicks = 20;
             AttributeInstance spd = getAttribute(Attributes.MOVEMENT_SPEED);
             if (spd != null) spd.setBaseValue(0.35);
@@ -377,8 +377,8 @@ public final class NazarEntity extends Monster {
             server.playSound(null, blockPosition(), SoundEvents.WITHER_SPAWN, SoundSource.HOSTILE, 0.75f, 1.15f);
             announce("⚡ БАТЁК ВОШЁЛ В РЕЖИМ ПЕРЕГРУЗКИ (50% HP)! Новые атаки: Теневой рывок и Ударная волна!");
         }
-        if (third && screenMask() == 7 && !getPersistentData().getBoolean("nazarWarnedThird")) {
-            getPersistentData().putBoolean("nazarWarnedThird", true);
+        if (third && screenMask() == 7 && !getPersistentData().getBoolean(DfKeys.NAZAR_WARNED_THIRD)) {
+            getPersistentData().putBoolean(DfKeys.NAZAR_WARNED_THIRD, true);
             announce("Последний щит! Отключите фиолетовый экран в центре зала.");
         }
 

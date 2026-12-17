@@ -327,7 +327,7 @@ public final class DFcraft {
         CompoundTag persistent = p.getPersistentData();
         if (!persistent.contains(DATA)) {
             CompoundTag tag = new CompoundTag();
-            tag.putInt("dopamine", 60);
+            tag.putInt(DfKeys.DOPAMINE, 60);
             persistent.put(DATA, tag);
         }
         CompoundTag state = persistent.getCompound(DATA);
@@ -338,7 +338,7 @@ public final class DFcraft {
     }
 
     static void message(ServerPlayer p, String text) {
-        state(p).putString("phoneStatus", text.length() > 500 ? text.substring(0, 500) : text);
+        state(p).putString(DfKeys.PHONE_STATUS, text.length() > 500 ? text.substring(0, 500) : text);
     }
 
     private static Component button(String label, String action) {
@@ -365,31 +365,31 @@ public final class DFcraft {
 
     private static void addAddiction(CompoundTag s, int amount) {
         if (amount <= 0) return;
-        int current = Math.clamp(s.getInt("addiction"), 0, 100);
-        int remainder = Math.clamp(s.getInt("addictionGainRemainder"), 0, RATE_SCALE - 1);
+        int current = Math.clamp(s.getInt(DfKeys.ADDICTION), 0, 100);
+        int remainder = Math.clamp(s.getInt(DfKeys.ADDICTION_GAIN_REMAINDER), 0, RATE_SCALE - 1);
         long scaled = (long) amount * addictionGainNumerator() + remainder;
         int increase = (int) Math.min(100L, scaled / RATE_SCALE);
         int next = Math.min(100, current + increase);
-        s.putInt("addiction", next);
-        s.putInt("addictionGainRemainder", next >= 100 ? 0 : (int) (scaled % RATE_SCALE));
+        s.putInt(DfKeys.ADDICTION, next);
+        s.putInt(DfKeys.ADDICTION_GAIN_REMAINDER, next >= 100 ? 0 : (int) (scaled % RATE_SCALE));
         // Keep clearing the unused fraction key left by older builds.
-        s.putInt("addictionFraction", 0);
+        s.putInt(DfKeys.ADDICTION_FRACTION, 0);
     }
 
     private static boolean happinessActive(CompoundTag state) {
-        return Math.clamp(state.getInt("sugarVisionSeconds"), 0, HAPPINESS_BAR_MAX_SECONDS) > 0;
+        return Math.clamp(state.getInt(DfKeys.SUGAR_VISION_SECONDS), 0, HAPPINESS_BAR_MAX_SECONDS) > 0;
     }
 
     private static int happinessAsDopamine(CompoundTag state) {
-        int seconds = Math.clamp(state.getInt("sugarVisionSeconds"), 0, HAPPINESS_BAR_MAX_SECONDS);
+        int seconds = Math.clamp(state.getInt(DfKeys.SUGAR_VISION_SECONDS), 0, HAPPINESS_BAR_MAX_SECONDS);
         return Math.clamp(Math.round(seconds * 100.0f / HAPPINESS_BAR_MAX_SECONDS), 0, 100);
     }
 
     private static void mirrorHappinessToDopamine(CompoundTag state) {
         if (!happinessActive(state)) return;
-        state.putInt("dopamine", happinessAsDopamine(state));
-        state.putInt("dopamineDrainSeconds", 0);
-        state.putBoolean("happinessBarConverted", false);
+        state.putInt(DfKeys.DOPAMINE, happinessAsDopamine(state));
+        state.putInt(DfKeys.DOPAMINE_DRAIN_SECONDS, 0);
+        state.putBoolean(DfKeys.HAPPINESS_BAR_CONVERTED, false);
     }
 
     private static int addToleratedDopamine(CompoundTag s, String source, int requested) {
@@ -402,7 +402,7 @@ public final class DFcraft {
             mirrorHappinessToDopamine(s);
             return 0;
         }
-        if (s.getBoolean("freedom") || requested <= 0 || gainNumerator <= 0 || gainDenominator <= 0) return 0;
+        if (s.getBoolean(DfKeys.FREEDOM) || requested <= 0 || gainNumerator <= 0 || gainDenominator <= 0) return 0;
         String toleranceKey = "dopamineTolerance_" + source;
         String lastUseKey = "dopamineToleranceLastUse_" + source;
         String remainderKey = "dopamineRewardRemainder_" + source;
@@ -414,7 +414,7 @@ public final class DFcraft {
             int recovered = (int)Math.min(sourceTolerance, elapsed / SOURCE_TOLERANCE_RECOVERY_MS);
             sourceTolerance -= recovered;
         }
-        int addiction = Math.clamp(s.getInt("addiction"), 0, 100);
+        int addiction = Math.clamp(s.getInt(DfKeys.ADDICTION), 0, 100);
         int remainder = Math.max(0, s.getInt(remainderKey));
         if (!s.getBoolean(remainderVersionKey)) {
             // Legacy remainders were recorded at denominator 10,000; scale them
@@ -427,9 +427,9 @@ public final class DFcraft {
             + remainder;
         int requestedCredit = (int)(scaledReward / denominator);
         int nextRemainder = (int)(scaledReward % denominator);
-        int dopamine = Math.clamp(s.getInt("dopamine"), 0, 100);
+        int dopamine = Math.clamp(s.getInt(DfKeys.DOPAMINE), 0, 100);
         int credited = Math.min(requestedCredit, 100 - dopamine);
-        if (credited > 0) s.putInt("dopamine", dopamine + credited);
+        if (credited > 0) s.putInt(DfKeys.DOPAMINE, dopamine + credited);
         s.putInt(remainderKey, dopamine == 100 || credited < requestedCredit ? 0 : nextRemainder);
         s.putInt(toleranceKey, Math.min(SOURCE_TOLERANCE_MAX, sourceTolerance + SOURCE_TOLERANCE_PER_REWARD));
         s.putLong(lastUseKey, now);
@@ -445,14 +445,14 @@ public final class DFcraft {
 
     /** Apply half-speed dopamine (2.5x base) and 5/3 addiction growth, with separate tolerance per podik. */
     private static PodikReward applyPodikReward(CompoundTag s, String source, int dopamineBase, int addictionBase) {
-        if (s.getBoolean("freedom"))
-            return new PodikReward(0, 0, Math.clamp(s.getInt("addiction"), 0, 100), false);
+        if (s.getBoolean(DfKeys.FREEDOM))
+            return new PodikReward(0, 0, Math.clamp(s.getInt(DfKeys.ADDICTION), 0, 100), false);
         int dopamineGained = addToleratedDopamine(s, source, dopamineBase);
-        int addictionBefore = Math.clamp(s.getInt("addiction"), 0, 100);
+        int addictionBefore = Math.clamp(s.getInt(DfKeys.ADDICTION), 0, 100);
         addAddiction(s, addictionBase);
-        int addictionNow = Math.clamp(s.getInt("addiction"), 0, 100);
+        int addictionNow = Math.clamp(s.getInt(DfKeys.ADDICTION), 0, 100);
         int addictionGained = Math.max(0, addictionNow - addictionBefore);
-        s.putInt("sugarRecovery", PODIK_RECOVERY_PENALTY_SECONDS);
+        s.putInt(DfKeys.SUGAR_RECOVERY, PODIK_RECOVERY_PENALTY_SECONDS);
         return new PodikReward(dopamineGained, addictionGained, addictionNow, true);
     }
 
@@ -473,11 +473,11 @@ public final class DFcraft {
 
     private static void reward(ServerPlayer p, int dopamine, int addiction, int cooldown, boolean octopus, String source) {
         CompoundTag s = state(p);
-        int actual = (!s.getBoolean("freedom") && (!s.getBoolean("diBargain") || octopus))
+        int actual = (!s.getBoolean(DfKeys.FREEDOM) && (!s.getBoolean(DfKeys.DI_BARGAIN) || octopus))
             ? addToleratedDopamine(s, source, dopamine) : 0;
         addAddiction(s, addiction);
-        s.putInt("cooldown", cooldown);
-        message(p, s.getBoolean("freedom") || (s.getBoolean("diBargain") && !octopus)
+        s.putInt(DfKeys.COOLDOWN, cooldown);
+        message(p, s.getBoolean(DfKeys.FREEDOM) || (s.getBoolean(DfKeys.DI_BARGAIN) && !octopus)
             ? "Приложение завершено без дофамина."
             : (long)actual * RATE_SCALE < (long)dopamine * dopamineGainNumerator()
                 ? "Получен заряд с толерантностью: +" + actual
@@ -486,17 +486,17 @@ public final class DFcraft {
 
     private static void startSession(ServerPlayer p, String session, int duration) {
         CompoundTag s = state(p);
-        CompoundTag sessions = s.getCompound("sessions");
+        CompoundTag sessions = s.getCompound(DfKeys.SESSIONS);
         if (sessions.contains(session)) { message(p, "Это приложение уже открыто."); return; }
         sessions.putInt(session, duration);
         s.put("sessions", sessions);
-        String primary = s.getString("session");
-        if (primary.isEmpty() || primary.equals("spotify")) s.putString("session", session);
-        s.putInt("sessionTimer", duration);
+        String primary = s.getString(DfKeys.SESSION);
+        if (primary.isEmpty() || primary.equals("spotify")) s.putString(DfKeys.SESSION, session);
+        s.putInt(DfKeys.SESSION_TIMER, duration);
         if (session.equals("dota")) {
-            s.putInt("dotaStep", 0);
-            s.putBoolean("dotaCompleted", false);
-            s.putInt("dotaChoice", 0);
+            s.putInt(DfKeys.DOTA_STEP, 0);
+            s.putBoolean(DfKeys.DOTA_COMPLETED, false);
+            s.putInt(DfKeys.DOTA_CHOICE, 0);
             message(p, "Выберите героя: ОГРМАГ или другого героя.");
         }
         if (!session.equals("dota")) message(p, "Приложение открыто. Осталось: " + duration + " с.");
@@ -504,12 +504,12 @@ public final class DFcraft {
 
     private static void advanceSession(ServerPlayer p, CompoundTag s) {
         if (NazarArena.inside(p)) {
-            boolean active = s.getBoolean("spotifyActive") || s.getBoolean("tiktokFeedActive") ||
-                s.getBoolean("youtubeActive") || !s.getCompound("sessions").getAllKeys().isEmpty();
-            s.remove("sessions");
-            s.putString("session", ""); s.putInt("sessionTimer", 0);
-            s.putBoolean("spotifyActive", false); s.putBoolean("spotifyPaused", false);
-            s.putInt("spotifyLease", 0); s.putInt("lipstickLease", 0);
+            boolean active = s.getBoolean(DfKeys.SPOTIFY_ACTIVE) || s.getBoolean(DfKeys.TIKTOK_FEED_ACTIVE) ||
+                s.getBoolean(DfKeys.YOUTUBE_ACTIVE) || !s.getCompound(DfKeys.SESSIONS).getAllKeys().isEmpty();
+            s.remove(DfKeys.SESSIONS);
+            s.putString(DfKeys.SESSION, ""); s.putInt(DfKeys.SESSION_TIMER, 0);
+            s.putBoolean(DfKeys.SPOTIFY_ACTIVE, false); s.putBoolean(DfKeys.SPOTIFY_PAUSED, false);
+            s.putInt(DfKeys.SPOTIFY_LEASE, 0); s.putInt(DfKeys.LIPSTICK_LEASE, 0);
             LipstickDomain.release(p);
             stopTikTokFeed(s);
             stopYouTubePlayback(s);
@@ -517,32 +517,32 @@ public final class DFcraft {
             return;
         }
         if (GreyWorld.inside(p)) {
-            if (s.getBoolean("tiktokFeedActive")) {
+            if (s.getBoolean(DfKeys.TIKTOK_FEED_ACTIVE)) {
                 stopTikTokFeed(s);
                 message(p, "Лента TikTok отключена в Сером мире.");
             }
-            if (s.getBoolean("youtubeActive")) {
+            if (s.getBoolean(DfKeys.YOUTUBE_ACTIVE)) {
                 stopYouTubePlayback(s);
                 message(p, "Видео YouTube отключено в Сером мире.");
             }
         }
-        CompoundTag sessions = s.getCompound("sessions");
-        String legacy = s.getString("session");
+        CompoundTag sessions = s.getCompound(DfKeys.SESSIONS);
+        String legacy = s.getString(DfKeys.SESSION);
         if (sessions.getAllKeys().isEmpty() && !legacy.isEmpty() && !legacy.equals("spotify")) {
-            int legacyTimer = s.getInt("sessionTimer");
+            int legacyTimer = s.getInt(DfKeys.SESSION_TIMER);
             if (legacyTimer > 0) sessions.putInt(legacy, legacyTimer);
         }
         if (!hasPhone(p)) {
-            boolean active = s.getBoolean("spotifyActive") || s.getBoolean("tiktokFeedActive") ||
-                s.getBoolean("youtubeActive") || !s.getString("session").isEmpty() ||
-                !s.getCompound("sessions").getAllKeys().isEmpty();
-            s.putString("session", "");
-            s.putInt("sessionTimer", 0);
-            s.remove("sessions");
-            s.putBoolean("spotifyActive", false);
-            s.putBoolean("spotifyPaused", false);
-            s.putInt("spotifyLease", 0);
-            s.putInt("lipstickLease", 0);
+            boolean active = s.getBoolean(DfKeys.SPOTIFY_ACTIVE) || s.getBoolean(DfKeys.TIKTOK_FEED_ACTIVE) ||
+                s.getBoolean(DfKeys.YOUTUBE_ACTIVE) || !s.getString(DfKeys.SESSION).isEmpty() ||
+                !s.getCompound(DfKeys.SESSIONS).getAllKeys().isEmpty();
+            s.putString(DfKeys.SESSION, "");
+            s.putInt(DfKeys.SESSION_TIMER, 0);
+            s.remove(DfKeys.SESSIONS);
+            s.putBoolean(DfKeys.SPOTIFY_ACTIVE, false);
+            s.putBoolean(DfKeys.SPOTIFY_PAUSED, false);
+            s.putInt(DfKeys.SPOTIFY_LEASE, 0);
+            s.putInt(DfKeys.LIPSTICK_LEASE, 0);
             LipstickDomain.release(p);
             stopTikTokFeed(s);
             stopYouTubePlayback(s);
@@ -550,24 +550,24 @@ public final class DFcraft {
             return;
         }
         advanceYouTubePlayback(p, s);
-        String session = s.getString("session");
-        if (s.getBoolean("spotifyActive")) {
-            if (GreyWorld.inside(p) || NazarArena.inside(p) || s.getBoolean("diBargain") || s.getInt("spotifyLease") <= 0) {
-                s.putBoolean("spotifyActive", false); s.putBoolean("spotifyPaused", false);
-                s.putString("session", "");
-                s.putInt("spotifyLease", 0); s.putInt("lipstickLease", 0);
+        String session = s.getString(DfKeys.SESSION);
+        if (s.getBoolean(DfKeys.SPOTIFY_ACTIVE)) {
+            if (GreyWorld.inside(p) || NazarArena.inside(p) || s.getBoolean(DfKeys.DI_BARGAIN) || s.getInt(DfKeys.SPOTIFY_LEASE) <= 0) {
+                s.putBoolean(DfKeys.SPOTIFY_ACTIVE, false); s.putBoolean(DfKeys.SPOTIFY_PAUSED, false);
+                s.putString(DfKeys.SESSION, "");
+                s.putInt(DfKeys.SPOTIFY_LEASE, 0); s.putInt(DfKeys.LIPSTICK_LEASE, 0);
                 LipstickDomain.release(p);
                 message(p, "Музыка остановлена.");
-            } else if (!s.getBoolean("spotifyPaused")) {
-                s.putInt("spotifyLease", s.getInt("spotifyLease") - 1);
-                int time = s.getInt("spotifyTimer") + 1;
+            } else if (!s.getBoolean(DfKeys.SPOTIFY_PAUSED)) {
+                s.putInt(DfKeys.SPOTIFY_LEASE, s.getInt(DfKeys.SPOTIFY_LEASE) - 1);
+                int time = s.getInt(DfKeys.SPOTIFY_TIMER) + 1;
                 if (time >= 10) {
                     time = 0;
-                    if (!s.getBoolean("freedom") && !s.getBoolean("diBargain"))
+                    if (!s.getBoolean(DfKeys.FREEDOM) && !s.getBoolean(DfKeys.DI_BARGAIN))
                         addToleratedDopamine(s, "spotify", 1);
                     addAddiction(s, 3);
                 }
-                s.putInt("spotifyTimer", time);
+                s.putInt(DfKeys.SPOTIFY_TIMER, time);
             }
         }
         for (String key : new java.util.ArrayList<>(sessions.getAllKeys())) {
@@ -582,22 +582,22 @@ public final class DFcraft {
         s.put("sessions", sessions);
         if (!sessions.getAllKeys().isEmpty()) {
             String next = sessions.getAllKeys().iterator().next();
-            s.putString("session", next);
-            s.putInt("sessionTimer", sessions.getInt(next));
-        } else if (s.getBoolean("spotifyActive")) {
-            s.putString("session", "spotify");
-            s.putInt("sessionTimer", s.getInt("spotifyTimer"));
+            s.putString(DfKeys.SESSION, next);
+            s.putInt(DfKeys.SESSION_TIMER, sessions.getInt(next));
+        } else if (s.getBoolean(DfKeys.SPOTIFY_ACTIVE)) {
+            s.putString(DfKeys.SESSION, "spotify");
+            s.putInt(DfKeys.SESSION_TIMER, s.getInt(DfKeys.SPOTIFY_TIMER));
         } else {
-            s.putString("session", "");
-            s.putInt("sessionTimer", 0);
+            s.putString(DfKeys.SESSION, "");
+            s.putInt(DfKeys.SESSION_TIMER, 0);
         }
     }
 
     private static void finishSession(ServerPlayer p, CompoundTag s, String session) {
-        if (session.equals("dota") && s.getInt("dotaStage") < 4) {
-            s.putInt("dotaStage", 4);
-            s.putBoolean("dotaCompleted", false);
-            s.putString("dotaLog", "Время катки вышло.");
+        if (session.equals("dota") && s.getInt(DfKeys.DOTA_STAGE) < 4) {
+            s.putInt(DfKeys.DOTA_STAGE, 4);
+            s.putBoolean(DfKeys.DOTA_COMPLETED, false);
+            s.putString(DfKeys.DOTA_LOG, "Время катки вышло.");
             message(p, "Мини-матч завершился без награды: раунды не пройдены.");
             return;
         }
@@ -616,8 +616,8 @@ public final class DFcraft {
             message(p, "TikTok сейчас недоступен.");
             return;
         }
-        s.putBoolean("tiktokFeedActive", true);
-        if (s.getInt("views") >= TIKTOK_MAX_VIEWS) {
+        s.putBoolean(DfKeys.TIKTOK_FEED_ACTIVE, true);
+        if (s.getInt(DfKeys.VIEWS) >= TIKTOK_MAX_VIEWS) {
             stopTikTokFeed(s);
             message(p, "Лента больше не радует. Проверьте сообщения OCTOPUS.");
             return;
@@ -634,19 +634,19 @@ public final class DFcraft {
             return;
         }
         clearTikTokVideo(s);
-        s.putLong("tiktokVideoStartedAt", System.currentTimeMillis());
-        s.putLong("tiktokVideoDurationMs", duration);
-        s.putBoolean("tiktokVideoInProgress", true);
+        s.putLong(DfKeys.TIKTOK_VIDEO_STARTED_AT, System.currentTimeMillis());
+        s.putLong(DfKeys.TIKTOK_VIDEO_DURATION_MS, duration);
+        s.putBoolean(DfKeys.TIKTOK_VIDEO_IN_PROGRESS, true);
         message(p, "Видео TikTok воспроизводится.");
     }
 
     private static void completeTikTokVideo(ServerPlayer p, CompoundTag s) {
-        if (!s.getBoolean("tiktokFeedActive") || !s.getBoolean("tiktokVideoInProgress")) {
+        if (!s.getBoolean(DfKeys.TIKTOK_FEED_ACTIVE) || !s.getBoolean(DfKeys.TIKTOK_VIDEO_IN_PROGRESS)) {
             message(p, "Нет активного просмотра для награды.");
             return;
         }
-        long duration = s.getLong("tiktokVideoDurationMs");
-        long elapsed = Math.max(0L, System.currentTimeMillis() - s.getLong("tiktokVideoStartedAt"));
+        long duration = s.getLong(DfKeys.TIKTOK_VIDEO_DURATION_MS);
+        long elapsed = Math.max(0L, System.currentTimeMillis() - s.getLong(DfKeys.TIKTOK_VIDEO_STARTED_AT));
         clearTikTokVideo(s);
         long maxAllowed = Math.max(duration * 3L, duration + TIKTOK_COMPLETION_MAX_EXTRA_MS);
         if (duration < TIKTOK_MIN_VIDEO_MS || duration > TIKTOK_MAX_VIDEO_MS ||
@@ -654,30 +654,30 @@ public final class DFcraft {
             message(p, "Видео не было просмотрено до конца. Награды нет.");
             return;
         }
-        if (s.getInt("views") >= TIKTOK_MAX_VIEWS) {
-            s.putBoolean("tiktokFeedActive", false);
+        if (s.getInt(DfKeys.VIEWS) >= TIKTOK_MAX_VIEWS) {
+            s.putBoolean(DfKeys.TIKTOK_FEED_ACTIVE, false);
             message(p, "Лента больше не радует. Проверьте сообщения OCTOPUS.");
             return;
         }
 
-        int views = s.getInt("views") + 1;
-        s.putInt("views", views);
+        int views = s.getInt(DfKeys.VIEWS) + 1;
+        s.putInt(DfKeys.VIEWS, views);
         reward(p, 8, 2, 10, false, "tiktok");
         YouthSystems.addHypeCoins(p, 8);
         if (views >= TIKTOK_MAX_VIEWS) {
-            s.putBoolean("tiktokFeedActive", false);
+            s.putBoolean(DfKeys.TIKTOK_FEED_ACTIVE, false);
             storyOctopus(p, "Лента больше не радует? Ты привык к прежним впечатлениям. У нас есть кое-что интереснее — загляни в магазин.");
         }
     }
 
     private static void clearTikTokVideo(CompoundTag s) {
-        s.putBoolean("tiktokVideoInProgress", false);
-        s.putLong("tiktokVideoStartedAt", 0L);
-        s.putLong("tiktokVideoDurationMs", 0L);
+        s.putBoolean(DfKeys.TIKTOK_VIDEO_IN_PROGRESS, false);
+        s.putLong(DfKeys.TIKTOK_VIDEO_STARTED_AT, 0L);
+        s.putLong(DfKeys.TIKTOK_VIDEO_DURATION_MS, 0L);
     }
 
     private static void stopTikTokFeed(CompoundTag s) {
-        s.putBoolean("tiktokFeedActive", false);
+        s.putBoolean(DfKeys.TIKTOK_FEED_ACTIVE, false);
         clearTikTokVideo(s);
     }
 
@@ -690,17 +690,17 @@ public final class DFcraft {
             message(p, "YouTube отключён в этой зоне.");
             return;
         }
-        CompoundTag sessions = s.getCompound("sessions");
-        sessions.remove("youtube");
+        CompoundTag sessions = s.getCompound(DfKeys.SESSIONS);
+        sessions.remove(DfKeys.YOUTUBE);
         s.put("sessions", sessions);
-        if (s.getString("session").equals("youtube")) {
-            s.putString("session", "");
-            s.putInt("sessionTimer", 0);
+        if (s.getString(DfKeys.SESSION).equals("youtube")) {
+            s.putString(DfKeys.SESSION, "");
+            s.putInt(DfKeys.SESSION_TIMER, 0);
         }
         clearYouTubeVideo(s);
-        s.putBoolean("youtubePaused", false);
-        s.putLong("youtubePausedAtMs", 0L);
-        s.putBoolean("youtubeActive", true);
+        s.putBoolean(DfKeys.YOUTUBE_PAUSED, false);
+        s.putLong(DfKeys.YOUTUBE_PAUSED_AT_MS, 0L);
+        s.putBoolean(DfKeys.YOUTUBE_ACTIVE, true);
         message(p, "YouTube открыт. Начисляется до +0,5 базового дофамина в секунду и Хайпкоины.");
     }
 
@@ -709,7 +709,7 @@ public final class DFcraft {
             message(p, "YouTube недоступен в этой зоне.");
             return;
         }
-        s.putBoolean("youtubeActive", true);
+        s.putBoolean(DfKeys.YOUTUBE_ACTIVE, true);
         long duration;
         try {
             duration = Long.parseLong(durationText);
@@ -722,19 +722,19 @@ public final class DFcraft {
             return;
         }
         clearYouTubeVideo(s);
-        s.putBoolean("youtubePaused", false);
-        s.putLong("youtubePausedAtMs", 0L);
-        s.putLong("youtubeVideoStartedAt", System.currentTimeMillis());
-        s.putLong("youtubeVideoDurationMs", duration);
-        s.putInt("youtubeVideoRewardedSeconds", 0);
-        s.putBoolean("youtubeVideoInProgress", true);
+        s.putBoolean(DfKeys.YOUTUBE_PAUSED, false);
+        s.putLong(DfKeys.YOUTUBE_PAUSED_AT_MS, 0L);
+        s.putLong(DfKeys.YOUTUBE_VIDEO_STARTED_AT, System.currentTimeMillis());
+        s.putLong(DfKeys.YOUTUBE_VIDEO_DURATION_MS, duration);
+        s.putInt(DfKeys.YOUTUBE_VIDEO_REWARDED_SECONDS, 0);
+        s.putBoolean(DfKeys.YOUTUBE_VIDEO_IN_PROGRESS, true);
         message(p, "Видео YouTube воспроизводится.");
     }
 
     private static void advanceYouTubePlayback(ServerPlayer p, CompoundTag s) {
-        if (!s.getBoolean("youtubeActive") || !s.getBoolean("youtubeVideoInProgress") || s.getBoolean("youtubePaused")) return;
-        long duration = s.getLong("youtubeVideoDurationMs");
-        long startedAt = s.getLong("youtubeVideoStartedAt");
+        if (!s.getBoolean(DfKeys.YOUTUBE_ACTIVE) || !s.getBoolean(DfKeys.YOUTUBE_VIDEO_IN_PROGRESS) || s.getBoolean(DfKeys.YOUTUBE_PAUSED)) return;
+        long duration = s.getLong(DfKeys.YOUTUBE_VIDEO_DURATION_MS);
+        long startedAt = s.getLong(DfKeys.YOUTUBE_VIDEO_STARTED_AT);
         if (duration < TIKTOK_MIN_VIDEO_MS || duration > TIKTOK_MAX_VIDEO_MS || startedAt <= 0) {
             clearYouTubeVideo(s);
             message(p, "Сеанс YouTube сброшен: длительность видео не прошла проверку.");
@@ -743,17 +743,17 @@ public final class DFcraft {
         long elapsed = Math.max(0L, System.currentTimeMillis() - startedAt);
         int fullSeconds = (int)Math.min(duration / 1_000L, elapsed / 1_000L);
         int maximumSeconds = (int)(duration / 1_000L);
-        int rewardedSeconds = Math.clamp(s.getInt("youtubeVideoRewardedSeconds"), 0, maximumSeconds);
+        int rewardedSeconds = Math.clamp(s.getInt(DfKeys.YOUTUBE_VIDEO_REWARDED_SECONDS), 0, maximumSeconds);
         while (rewardedSeconds < fullSeconds) {
-            if (!s.getBoolean("freedom") && !s.getBoolean("diBargain"))
+            if (!s.getBoolean(DfKeys.FREEDOM) && !s.getBoolean(DfKeys.DI_BARGAIN))
                 addYouTubeDopamine(s);
             rewardedSeconds++;
         }
-        s.putInt("youtubeVideoRewardedSeconds", rewardedSeconds);
+        s.putInt(DfKeys.YOUTUBE_VIDEO_REWARDED_SECONDS, rewardedSeconds);
     }
 
     private static void completeYouTubeVideo(ServerPlayer p, CompoundTag s) {
-        if (!s.getBoolean("youtubeActive") || !s.getBoolean("youtubeVideoInProgress")) {
+        if (!s.getBoolean(DfKeys.YOUTUBE_ACTIVE) || !s.getBoolean(DfKeys.YOUTUBE_VIDEO_IN_PROGRESS)) {
             message(p, "Нет активного видео YouTube для завершения.");
             return;
         }
@@ -762,17 +762,17 @@ public final class DFcraft {
             message(p, "Просмотр YouTube прерван вне допустимых условий.");
             return;
         }
-        if (s.getBoolean("youtubePaused")) {
-            long pausedAt = s.getLong("youtubePausedAtMs");
+        if (s.getBoolean(DfKeys.YOUTUBE_PAUSED)) {
+            long pausedAt = s.getLong(DfKeys.YOUTUBE_PAUSED_AT_MS);
             if (pausedAt > 0) {
                 long shift = Math.max(0L, System.currentTimeMillis() - pausedAt);
-                s.putLong("youtubeVideoStartedAt", s.getLong("youtubeVideoStartedAt") + shift);
+                s.putLong(DfKeys.YOUTUBE_VIDEO_STARTED_AT, s.getLong(DfKeys.YOUTUBE_VIDEO_STARTED_AT) + shift);
             }
-            s.putBoolean("youtubePaused", false);
-            s.putLong("youtubePausedAtMs", 0L);
+            s.putBoolean(DfKeys.YOUTUBE_PAUSED, false);
+            s.putLong(DfKeys.YOUTUBE_PAUSED_AT_MS, 0L);
         }
-        long duration = s.getLong("youtubeVideoDurationMs");
-        long elapsed = Math.max(0L, System.currentTimeMillis() - s.getLong("youtubeVideoStartedAt"));
+        long duration = s.getLong(DfKeys.YOUTUBE_VIDEO_DURATION_MS);
+        long elapsed = Math.max(0L, System.currentTimeMillis() - s.getLong(DfKeys.YOUTUBE_VIDEO_STARTED_AT));
         long maxAllowed = Math.max(duration * 3L, duration + TIKTOK_COMPLETION_MAX_EXTRA_MS);
         boolean complete = duration >= TIKTOK_MIN_VIDEO_MS && duration <= TIKTOK_MAX_VIDEO_MS &&
             elapsed + TIKTOK_COMPLETION_GRACE_MS >= duration && elapsed <= maxAllowed;
@@ -782,7 +782,7 @@ public final class DFcraft {
             message(p, "Видео YouTube не было просмотрено до конца. Новая награда не начислена.");
             return;
         }
-        if (!s.getBoolean("freedom") && !s.getBoolean("diBargain")) {
+        if (!s.getBoolean(DfKeys.FREEDOM) && !s.getBoolean(DfKeys.DI_BARGAIN)) {
             addToleratedDopamine(s, "youtube", 3);
         }
         YouthSystems.addHypeCoins(p, 12);
@@ -790,48 +790,48 @@ public final class DFcraft {
     }
 
     private static void clearYouTubeVideo(CompoundTag s) {
-        s.putBoolean("youtubeVideoInProgress", false);
-        s.putLong("youtubeVideoStartedAt", 0L);
-        s.putLong("youtubeVideoDurationMs", 0L);
-        s.putInt("youtubeVideoRewardedSeconds", 0);
-        s.putBoolean("youtubePaused", false);
-        s.putLong("youtubePausedAtMs", 0L);
+        s.putBoolean(DfKeys.YOUTUBE_VIDEO_IN_PROGRESS, false);
+        s.putLong(DfKeys.YOUTUBE_VIDEO_STARTED_AT, 0L);
+        s.putLong(DfKeys.YOUTUBE_VIDEO_DURATION_MS, 0L);
+        s.putInt(DfKeys.YOUTUBE_VIDEO_REWARDED_SECONDS, 0);
+        s.putBoolean(DfKeys.YOUTUBE_PAUSED, false);
+        s.putLong(DfKeys.YOUTUBE_PAUSED_AT_MS, 0L);
     }
 
     private static void stopYouTubePlayback(CompoundTag s) {
-        s.putBoolean("youtubeActive", false);
-        s.putBoolean("youtubeClipStarted", false);
+        s.putBoolean(DfKeys.YOUTUBE_ACTIVE, false);
+        s.putBoolean(DfKeys.YOUTUBE_CLIP_STARTED, false);
         clearYouTubeVideo(s);
     }
 
     private static void startOrResumeDota(ServerPlayer p, CompoundTag s, boolean forceNew) {
-        if (forceNew || (!s.getCompound("sessions").contains("dota") && s.getInt("dotaStage") >= 4)) {
-            s.putInt("dotaStage", 0);
-            s.putString("dotaHero", "");
-            s.putInt("dotaGold", 600);
-            s.putString("dotaItem", "");
-            s.putString("dotaLog", "Драфт: выберите героя!");
-            s.putBoolean("dotaCompleted", false);
-            s.putInt("dotaStep", 0);
-            s.putInt("dotaChoice", 0);
-            CompoundTag sessions = s.getCompound("sessions");
-            sessions.putInt("dota", 90);
+        if (forceNew || (!s.getCompound(DfKeys.SESSIONS).contains(DfKeys.DOTA) && s.getInt(DfKeys.DOTA_STAGE) >= 4)) {
+            s.putInt(DfKeys.DOTA_STAGE, 0);
+            s.putString(DfKeys.DOTA_HERO, "");
+            s.putInt(DfKeys.DOTA_GOLD, 600);
+            s.putString(DfKeys.DOTA_ITEM, "");
+            s.putString(DfKeys.DOTA_LOG, "Драфт: выберите героя!");
+            s.putBoolean(DfKeys.DOTA_COMPLETED, false);
+            s.putInt(DfKeys.DOTA_STEP, 0);
+            s.putInt(DfKeys.DOTA_CHOICE, 0);
+            CompoundTag sessions = s.getCompound(DfKeys.SESSIONS);
+            sessions.putInt(DfKeys.DOTA, 90);
             s.put("sessions", sessions);
-            s.putString("session", "dota");
-            s.putInt("sessionTimer", 90);
-            if (!s.contains("dotaMmr")) s.putInt("dotaMmr", 1000);
+            s.putString(DfKeys.SESSION, "dota");
+            s.putInt(DfKeys.SESSION_TIMER, 90);
+            if (!s.contains(DfKeys.DOTA_MMR)) s.putInt(DfKeys.DOTA_MMR, 1000);
             message(p, "Катка началась! Выберите героя.");
             return;
         }
-        if (!s.getCompound("sessions").contains("dota") && s.getInt("dotaStage") == 0) {
-            CompoundTag sessions = s.getCompound("sessions");
-            sessions.putInt("dota", 90);
+        if (!s.getCompound(DfKeys.SESSIONS).contains(DfKeys.DOTA) && s.getInt(DfKeys.DOTA_STAGE) == 0) {
+            CompoundTag sessions = s.getCompound(DfKeys.SESSIONS);
+            sessions.putInt(DfKeys.DOTA, 90);
             s.put("sessions", sessions);
-            s.putString("session", "dota");
-            s.putInt("sessionTimer", 90);
-            s.putInt("dotaGold", 600);
-            s.putString("dotaLog", "Драфт: выберите героя!");
-            if (!s.contains("dotaMmr")) s.putInt("dotaMmr", 1000);
+            s.putString(DfKeys.SESSION, "dota");
+            s.putInt(DfKeys.SESSION_TIMER, 90);
+            s.putInt(DfKeys.DOTA_GOLD, 600);
+            s.putString(DfKeys.DOTA_LOG, "Драфт: выберите героя!");
+            if (!s.contains(DfKeys.DOTA_MMR)) s.putInt(DfKeys.DOTA_MMR, 1000);
         }
     }
 
@@ -841,7 +841,7 @@ public final class DFcraft {
             PhoneNetwork.cueDotaVideo(p, java.util.concurrent.ThreadLocalRandom.current().nextInt(2));
             return;
         }
-        int stage = s.getInt("dotaStage");
+        int stage = s.getInt(DfKeys.DOTA_STAGE);
         if (stage == 0) {
             String hero = switch (action) {
                 case "dota_pick_ogrmag", "dota_ogrmag" -> "ОГРМАГ";
@@ -851,17 +851,17 @@ public final class DFcraft {
                 default -> "";
             };
             if (hero.isEmpty()) return;
-            s.putString("dotaHero", hero);
-            s.putInt("dotaChoice", hero.equals("ОГРМАГ") ? 0 : 1);
-            s.putInt("dotaStage", 1);
-            s.putInt("dotaStep", 1);
-            s.putString("dotaLog", hero + " пикнут! Выберите тактику на лайне.");
+            s.putString(DfKeys.DOTA_HERO, hero);
+            s.putInt(DfKeys.DOTA_CHOICE, hero.equals("ОГРМАГ") ? 0 : 1);
+            s.putInt(DfKeys.DOTA_STAGE, 1);
+            s.putInt(DfKeys.DOTA_STEP, 1);
+            s.putString(DfKeys.DOTA_LOG, hero + " пикнут! Выберите тактику на лайне.");
             p.playNotifySound(SoundEvents.EXPERIENCE_ORB_PICKUP, SoundSource.PLAYERS, 0.3f, 1.2f);
             message(p, "Герой: " + hero + ". Выберите тактику лайнинга.");
             return;
         }
         if (stage == 1) {
-            int gold = s.getInt("dotaGold");
+            int gold = s.getInt(DfKeys.DOTA_GOLD);
             int bonus = switch (action) {
                 case "dota_lane_farm" -> 650;
                 case "dota_lane_gank" -> p.getRandom().nextFloat() < 0.7f ? 900 : 350;
@@ -869,13 +869,13 @@ public final class DFcraft {
                 default -> 0;
             };
             if (bonus == 0) return;
-            boolean multicast = s.getString("dotaHero").equals("ОГРМАГ") && p.getRandom().nextFloat() < 0.4f;
+            boolean multicast = s.getString(DfKeys.DOTA_HERO).equals("ОГРМАГ") && p.getRandom().nextFloat() < 0.4f;
             if (multicast) bonus *= 2;
-            s.putInt("dotaGold", gold + bonus);
-            s.putInt("dotaStage", 2);
-            s.putInt("dotaStep", 2);
+            s.putInt(DfKeys.DOTA_GOLD, gold + bonus);
+            s.putInt(DfKeys.DOTA_STAGE, 2);
+            s.putInt(DfKeys.DOTA_STEP, 2);
             String note = multicast ? "МУЛЬТИКАСТ x2! +" + bonus + "g" : "Фарм принес +" + bonus + "g";
-            s.putString("dotaLog", note + ". Выберите ключевой слот!");
+            s.putString(DfKeys.DOTA_LOG, note + ". Выберите ключевой слот!");
             p.playNotifySound(SoundEvents.AMETHYST_BLOCK_CHIME, SoundSource.PLAYERS, 0.4f, multicast ? 1.5f : 1.1f);
             message(p, note);
             return;
@@ -888,50 +888,50 @@ public final class DFcraft {
                 default -> "";
             };
             if (item.isEmpty()) return;
-            s.putString("dotaItem", item);
-            s.putInt("dotaStage", 3);
-            s.putInt("dotaStep", 3);
-            s.putString("dotaLog", "Куплен " + item + "! Решающий тимфайт у трона!");
+            s.putString(DfKeys.DOTA_ITEM, item);
+            s.putInt(DfKeys.DOTA_STAGE, 3);
+            s.putInt(DfKeys.DOTA_STEP, 3);
+            s.putString(DfKeys.DOTA_LOG, "Куплен " + item + "! Решающий тимфайт у трона!");
             p.playNotifySound(SoundEvents.ANVIL_USE, SoundSource.PLAYERS, 0.3f, 1.4f);
             message(p, "Слот собран: " + item + ". Начинайте тимфайт!");
             return;
         }
         if (stage == 3) {
             int winChance = 58;
-            if (s.getString("dotaHero").equals("ОГРМАГ")) winChance += 18;
-            if (s.getInt("dotaGold") >= 1400) winChance += 10;
-            if (s.getString("dotaItem").equals("Аганим")) winChance += 8;
+            if (s.getString(DfKeys.DOTA_HERO).equals("ОГРМАГ")) winChance += 18;
+            if (s.getInt(DfKeys.DOTA_GOLD) >= 1400) winChance += 10;
+            if (s.getString(DfKeys.DOTA_ITEM).equals("Аганим")) winChance += 8;
             if (action.equals("dota_fight_ult")) winChance += 6;
             boolean win = p.getRandom().nextInt(100) < Math.min(94, winChance);
 
-            CompoundTag sessions = s.getCompound("sessions");
-            sessions.remove("dota");
+            CompoundTag sessions = s.getCompound(DfKeys.SESSIONS);
+            sessions.remove(DfKeys.DOTA);
             s.put("sessions", sessions);
-            if (s.getString("session").equals("dota")) {
-                s.putString("session", "");
-                s.putInt("sessionTimer", 0);
+            if (s.getString(DfKeys.SESSION).equals("dota")) {
+                s.putString(DfKeys.SESSION, "");
+                s.putInt(DfKeys.SESSION_TIMER, 0);
             }
-            s.putInt("dotaStage", 4);
-            s.putInt("dotaStep", 4);
-            int mmr = s.contains("dotaMmr") ? s.getInt("dotaMmr") : 1000;
+            s.putInt(DfKeys.DOTA_STAGE, 4);
+            s.putInt(DfKeys.DOTA_STEP, 4);
+            int mmr = s.contains(DfKeys.DOTA_MMR) ? s.getInt(DfKeys.DOTA_MMR) : 1000;
             if (win) {
-                int mmrGain = s.getString("dotaItem").equals("Мидас") ? 35 : 30;
-                s.putInt("dotaMmr", mmr + mmrGain);
-                s.putBoolean("dotaCompleted", true);
+                int mmrGain = s.getString(DfKeys.DOTA_ITEM).equals("Мидас") ? 35 : 30;
+                s.putInt(DfKeys.DOTA_MMR, mmr + mmrGain);
+                s.putBoolean(DfKeys.DOTA_COMPLETED, true);
                 reward(p, 24, 4, 25, false, "dota");
                 YouthSystems.addHypeCoins(p, 40);
                 if (p.level() instanceof ServerLevel srv)
                     net.minecraft.world.entity.ExperienceOrb.award(srv, p.position(), 40);
-                s.putString("dotaLog", "ПОБЕДА! +" + mmrGain + " MMR · +40 HC");
+                s.putString(DfKeys.DOTA_LOG, "ПОБЕДА! +" + mmrGain + " MMR · +40 HC");
                 p.playNotifySound(SoundEvents.UI_TOAST_CHALLENGE_COMPLETE, SoundSource.PLAYERS, 0.6f, 1.15f);
                 message(p, "GG WP! Трон врага пал! +" + mmrGain + " MMR и +40 HC.");
             } else {
                 int nextMmr = Math.max(0, mmr - 15);
-                s.putInt("dotaMmr", nextMmr);
-                s.putBoolean("dotaCompleted", false);
-                s.putInt("dopamine", Math.max(0, s.getInt("dopamine") - 5));
+                s.putInt(DfKeys.DOTA_MMR, nextMmr);
+                s.putBoolean(DfKeys.DOTA_COMPLETED, false);
+                s.putInt(DfKeys.DOPAMINE, Math.max(0, s.getInt(DfKeys.DOPAMINE) - 5));
                 p.hurt(p.damageSources().generic(), 2.0f);
-                s.putString("dotaLog", "ПОРАЖЕНИЕ −15 MMR. Не тильтуй!");
+                s.putString(DfKeys.DOTA_LOG, "ПОРАЖЕНИЕ −15 MMR. Не тильтуй!");
                 p.playNotifySound(SoundEvents.VILLAGER_NO, SoundSource.PLAYERS, 0.6f, 0.9f);
                 message(p, "Трон упал: −15 MMR, −5 дофамина.");
             }
@@ -939,10 +939,10 @@ public final class DFcraft {
     }
 
     private static void doubleWhopperLine(CompoundTag state, String line) {
-        String history = state.getString("doubleWhopperChat") + line + "\n";
+        String history = state.getString(DfKeys.DOUBLE_WHOPPER_CHAT) + line + "\n";
         while (history.length() > 1800 && history.indexOf('\n') >= 0)
             history = history.substring(history.indexOf('\n') + 1);
-        state.putString("doubleWhopperChat", history);
+        state.putString(DfKeys.DOUBLE_WHOPPER_CHAT, history);
     }
 
     static void taxiReply(ServerPlayer player, String text) {
@@ -965,15 +965,15 @@ public final class DFcraft {
         }
         CompoundTag state = state(sender);
         long now = System.currentTimeMillis();
-        long muteUntil = state.getLong("doubleWhopperMuteUntilMs");
+        long muteUntil = state.getLong(DfKeys.DOUBLE_WHOPPER_MUTE_UNTIL_MS);
         if (muteUntil > now) {
             long remainingMinutes = Math.max(1L, (muteUntil - now + 59_999L) / 60_000L);
             message(sender, "Мьют: ещё " + remainingMinutes + " мин.");
             return 0;
         }
-        if (muteUntil != 0) state.remove("doubleWhopperMuteUntilMs");
-        if (state.getInt("doubleWhopperCooldown") > 0) {
-            long[] storedAttempts = state.getLongArray("doubleWhopperSpamTimesMs");
+        if (muteUntil != 0) state.remove(DfKeys.DOUBLE_WHOPPER_MUTE_UNTIL_MS);
+        if (state.getInt(DfKeys.DOUBLE_WHOPPER_COOLDOWN) > 0) {
+            long[] storedAttempts = state.getLongArray(DfKeys.DOUBLE_WHOPPER_SPAM_TIMES_MS);
             java.util.List<Long> recent = new java.util.ArrayList<>(DOUBLE_WHOPPER_SPAM_LIMIT);
             int first = Math.max(0, storedAttempts.length - DOUBLE_WHOPPER_SPAM_LIMIT);
             for (int i = first; i < storedAttempts.length; i++) {
@@ -983,7 +983,7 @@ public final class DFcraft {
             recent.add(now);
             if (recent.size() >= DOUBLE_WHOPPER_SPAM_LIMIT) {
                 state.putLongArray("doubleWhopperSpamTimesMs", new long[0]);
-                state.putLong("doubleWhopperMuteUntilMs", now + DOUBLE_WHOPPER_MUTE_MS);
+                state.putLong(DfKeys.DOUBLE_WHOPPER_MUTE_UNTIL_MS, now + DOUBLE_WHOPPER_MUTE_MS);
                 String notice = "Мьют: 10 мин. · спам 8/8";
                 message(sender, notice);
                 sender.sendSystemMessage(Component.literal("Мьют в группе «дабл воперр» на 10 минут: 8 попыток за 30 секунд.")
@@ -997,7 +997,7 @@ public final class DFcraft {
             return 0;
         }
         if (MomoTaxiService.handleTelegram(sender, submitted)) return 1;
-        state.putInt("doubleWhopperCooldown", 3);
+        state.putInt(DfKeys.DOUBLE_WHOPPER_COOLDOWN, 3);
         String[] replacements = {"ебать карину", "дрочить писюн"};
         String replacement = replacements[sender.getRandom().nextInt(replacements.length)];
         String line = sender.getGameProfile().getName() + ": " + replacement;
@@ -1006,16 +1006,16 @@ public final class DFcraft {
             doubleWhopperLine(state(recipient), line);
             PhoneNetwork.sync(recipient);
         }
-        int gained = state.getBoolean("freedom") ? 0 : addToleratedDopamine(state, "double_whopper", 5);
+        int gained = state.getBoolean(DfKeys.FREEDOM) ? 0 : addToleratedDopamine(state, "double_whopper", 5);
         message(sender, "Сообщение заменено на «" + replacement + "». Дофамин +" + gained + ".");
         return 1;
     }
 
     private static void octopusLine(CompoundTag s, String line) {
-        String history = s.getString("octopusChat") + line + "\n";
+        String history = s.getString(DfKeys.OCTOPUS_CHAT) + line + "\n";
         while (history.length() > 1800 && history.indexOf('\n') >= 0)
             history = history.substring(history.indexOf('\n') + 1);
-        s.putString("octopusChat", history);
+        s.putString(DfKeys.OCTOPUS_CHAT, history);
     }
 
     /** Deliver story messages privately and retain them in the phone conversation. */
@@ -1034,10 +1034,10 @@ public final class DFcraft {
         text = text.strip().replace('\n', ' ').replace('\r', ' ');
         if (text.isEmpty() || text.length() > 160) return 0;
         CompoundTag s = state(p);
-        if (s.getInt("octopusChatCooldown") > 0) {
+        if (s.getInt(DfKeys.OCTOPUS_CHAT_COOLDOWN) > 0) {
             message(p, "Подождите перед следующим сообщением."); return 0;
         }
-        s.putInt("octopusChatCooldown", 3);
+        s.putInt(DfKeys.OCTOPUS_CHAT_COOLDOWN, 3);
         octopusLine(s, "Вы: " + text);
         String lower = text.toLowerCase(java.util.Locale.ROOT);
         String reply = lower.contains("наркот") || lower.contains("куп") || lower.contains("цен")
@@ -1080,108 +1080,108 @@ public final class DFcraft {
             case "cancel" -> {
                 // Legacy UI clients may still send this when a phone screen closes.
                 // Closing a menu is navigation, not a request to stop background apps.
-                s.putBoolean("confirm", false);
-                s.putInt("orderConfirm", 0);
-                s.putInt("sugarConfirmTimer", 0);
+                s.putBoolean(DfKeys.CONFIRM, false);
+                s.putInt(DfKeys.ORDER_CONFIRM, 0);
+                s.putInt(DfKeys.SUGAR_CONFIRM_TIMER, 0);
             }
-            case "dismiss_status" -> s.putString("phoneStatus", "");
+            case "dismiss_status" -> s.putString(DfKeys.PHONE_STATUS, "");
             case "spotify_start" -> {
-                if (s.getBoolean("diBargain")) { message(p, "Музыка больше не играет."); break; }
-                s.putBoolean("spotifyActive", true);
-                s.putString("session", "spotify"); s.putInt("sessionTimer", s.getInt("spotifyTimer")); s.putInt("spotifyLease", 20); s.putBoolean("spotifyPaused", false);
+                if (s.getBoolean(DfKeys.DI_BARGAIN)) { message(p, "Музыка больше не играет."); break; }
+                s.putBoolean(DfKeys.SPOTIFY_ACTIVE, true);
+                s.putString(DfKeys.SESSION, "spotify"); s.putInt(DfKeys.SESSION_TIMER, s.getInt(DfKeys.SPOTIFY_TIMER)); s.putInt(DfKeys.SPOTIFY_LEASE, 20); s.putBoolean(DfKeys.SPOTIFY_PAUSED, false);
                 message(p, "Музыка включена. Зависимость растёт быстрее.");
             }
             case "spotify_pause" -> {
-                if (s.getBoolean("spotifyActive")) {
-                    s.putBoolean("spotifyPaused", true); s.putInt("lipstickLease", 0);
+                if (s.getBoolean(DfKeys.SPOTIFY_ACTIVE)) {
+                    s.putBoolean(DfKeys.SPOTIFY_PAUSED, true); s.putInt(DfKeys.LIPSTICK_LEASE, 0);
                     LipstickDomain.release(p);
                     message(p, "Музыка на паузе.");
                 }
             }
             case "spotify_resume" -> {
-                if (s.getBoolean("spotifyActive") && s.getBoolean("spotifyPaused")) {
-                    s.putBoolean("spotifyPaused", false); s.putInt("spotifyLease", 20);
+                if (s.getBoolean(DfKeys.SPOTIFY_ACTIVE) && s.getBoolean(DfKeys.SPOTIFY_PAUSED)) {
+                    s.putBoolean(DfKeys.SPOTIFY_PAUSED, false); s.putInt(DfKeys.SPOTIFY_LEASE, 20);
                     message(p, "Музыка продолжена.");
                 }
             }
             case "lipstick_resume" -> {
-                if (s.getBoolean("spotifyActive") && !s.getBoolean("spotifyPaused")) {
-                    s.putInt("lipstickLease", 15); s.putInt("spotifyLease", 20);
+                if (s.getBoolean(DfKeys.SPOTIFY_ACTIVE) && !s.getBoolean(DfKeys.SPOTIFY_PAUSED)) {
+                    s.putInt(DfKeys.LIPSTICK_LEASE, 15); s.putInt(DfKeys.SPOTIFY_LEASE, 20);
                     LipstickDomain.start(p);
                     p.sendSystemMessage(Component.literal("LIPSTICK: праздничные эффекты возобновлены."));
                 }
             }
             case "lipstick_start" -> {
-                if (!s.getBoolean("spotifyActive") || s.getBoolean("spotifyPaused")) break;
-                s.putInt("lipstickLease", 15); s.putInt("spotifyLease", 20);
+                if (!s.getBoolean(DfKeys.SPOTIFY_ACTIVE) || s.getBoolean(DfKeys.SPOTIFY_PAUSED)) break;
+                s.putInt(DfKeys.LIPSTICK_LEASE, 15); s.putInt(DfKeys.SPOTIFY_LEASE, 20);
                 LipstickDomain.start(p);
                 lipstickFireworks(p);
                 p.sendSystemMessage(Component.literal("LIPSTICK: включены праздничные эффекты."));
-                if (s.getInt("lipstickCooldown") <= 0) {
-                    s.putInt("lipstickCooldown", 180);
-                    if (!s.getBoolean("freedom") && !s.getBoolean("diBargain"))
+                if (s.getInt(DfKeys.LIPSTICK_COOLDOWN) <= 0) {
+                    s.putInt(DfKeys.LIPSTICK_COOLDOWN, 180);
+                    if (!s.getBoolean(DfKeys.FREEDOM) && !s.getBoolean(DfKeys.DI_BARGAIN))
                         addToleratedDopamine(s, "lipstick", 5);
                     addAddiction(s, 8);
                     message(p, "LIPSTICK: праздничный заряд! Зависимость тоже усилилась.");
                 }
             }
             case "lipstick_heartbeat" -> {
-                if (s.getBoolean("spotifyActive") && !s.getBoolean("spotifyPaused") && s.getInt("lipstickLease") > 0) {
-                    s.putInt("lipstickLease", 15); s.putInt("spotifyLease", 20);
+                if (s.getBoolean(DfKeys.SPOTIFY_ACTIVE) && !s.getBoolean(DfKeys.SPOTIFY_PAUSED) && s.getInt(DfKeys.LIPSTICK_LEASE) > 0) {
+                    s.putInt(DfKeys.LIPSTICK_LEASE, 15); s.putInt(DfKeys.SPOTIFY_LEASE, 20);
                     LipstickDomain.start(p);
                 }
             }
             case "spotify_track_normal" -> {
-                if (s.getBoolean("spotifyActive")) {
-                    s.putInt("lipstickLease", 0); s.putInt("spotifyLease", 20);
+                if (s.getBoolean(DfKeys.SPOTIFY_ACTIVE)) {
+                    s.putInt(DfKeys.LIPSTICK_LEASE, 0); s.putInt(DfKeys.SPOTIFY_LEASE, 20);
                     LipstickDomain.release(p);
                 }
             }
             case "spotify_heartbeat" -> {
-                if (s.getBoolean("spotifyActive") && !s.getBoolean("spotifyPaused")) s.putInt("spotifyLease", 20);
+                if (s.getBoolean(DfKeys.SPOTIFY_ACTIVE) && !s.getBoolean(DfKeys.SPOTIFY_PAUSED)) s.putInt(DfKeys.SPOTIFY_LEASE, 20);
             }
             case "spotify_stop" -> {
-                if (s.getBoolean("spotifyActive")) {
-                    s.putBoolean("spotifyActive", false);
-                    s.putString("session", ""); s.putInt("sessionTimer", 0); s.putInt("spotifyLease", 0); s.putInt("lipstickLease", 0);
-                    s.putBoolean("spotifyPaused", false);
+                if (s.getBoolean(DfKeys.SPOTIFY_ACTIVE)) {
+                    s.putBoolean(DfKeys.SPOTIFY_ACTIVE, false);
+                    s.putString(DfKeys.SESSION, ""); s.putInt(DfKeys.SESSION_TIMER, 0); s.putInt(DfKeys.SPOTIFY_LEASE, 0); s.putInt(DfKeys.LIPSTICK_LEASE, 0);
+                    s.putBoolean(DfKeys.SPOTIFY_PAUSED, false);
                     LipstickDomain.release(p);
-                    CompoundTag sessions = s.getCompound("sessions");
+                    CompoundTag sessions = s.getCompound(DfKeys.SESSIONS);
                     if (!sessions.getAllKeys().isEmpty()) {
                         String next = sessions.getAllKeys().iterator().next();
-                        s.putString("session", next);
-                        s.putInt("sessionTimer", sessions.getInt(next));
+                        s.putString(DfKeys.SESSION, next);
+                        s.putInt(DfKeys.SESSION_TIMER, sessions.getInt(next));
                     }
                     message(p, "Музыка остановлена.");
                 }
             }
             case "tiktok" -> {
-                if (s.getInt("views") >= TIKTOK_MAX_VIEWS) {
+                if (s.getInt(DfKeys.VIEWS) >= TIKTOK_MAX_VIEWS) {
                     stopTikTokFeed(s);
                     message(p, "Лента больше не радует. Проверьте сообщения OCTOPUS.");
                     break;
                 }
                 stopTikTokFeed(s);
-                s.putBoolean("tiktokFeedActive", true);
+                s.putBoolean(DfKeys.TIKTOK_FEED_ACTIVE, true);
                 message(p, "Лента TikTok открыта. Награда начисляется после полного просмотра ролика.");
             }
             case "tiktok_video_begin" -> beginTikTokVideo(p, s, text);
             case "tiktok_video_complete" -> completeTikTokVideo(p, s);
             case "tiktok_video_abort" -> {
-                boolean wasInProgress = s.getBoolean("tiktokVideoInProgress");
+                boolean wasInProgress = s.getBoolean(DfKeys.TIKTOK_VIDEO_IN_PROGRESS);
                 clearTikTokVideo(s);
                 if (wasInProgress) message(p, "Ролик пропущен без награды.");
             }
             case "tiktok_video_stop" -> {
-                boolean wasActive = s.getBoolean("tiktokFeedActive");
+                boolean wasActive = s.getBoolean(DfKeys.TIKTOK_FEED_ACTIVE);
                 stopTikTokFeed(s);
                 if (wasActive) message(p, "Лента TikTok закрыта без награды за незавершённый ролик.");
             }
             case "tiktok_like" -> {
                 long now = System.currentTimeMillis();
-                if (s.getLong("tiktokLikeReadyAt") <= now) {
-                    s.putLong("tiktokLikeReadyAt", now + 2_000L);
-                    s.putInt("tiktokLikes", s.getInt("tiktokLikes") + 1);
+                if (s.getLong(DfKeys.TIKTOK_LIKE_READY_AT) <= now) {
+                    s.putLong(DfKeys.TIKTOK_LIKE_READY_AT, now + 2_000L);
+                    s.putInt(DfKeys.TIKTOK_LIKES, s.getInt(DfKeys.TIKTOK_LIKES) + 1);
                     YouthSystems.addHypeCoins(p, 2);
                     if (p.level() instanceof ServerLevel srv) {
                         srv.sendParticles(ParticleTypes.HEART, p.getX(), p.getY() + 1.5, p.getZ(), 5, 0.3, 0.3, 0.3, 0.02);
@@ -1194,33 +1194,33 @@ public final class DFcraft {
             case "youtube_video_begin" -> beginYouTubeVideo(p, s, text);
             case "youtube_video_complete" -> completeYouTubeVideo(p, s);
             case "youtube_pause" -> {
-                if (s.getBoolean("youtubeActive") && s.getBoolean("youtubeVideoInProgress") && !s.getBoolean("youtubePaused")) {
+                if (s.getBoolean(DfKeys.YOUTUBE_ACTIVE) && s.getBoolean(DfKeys.YOUTUBE_VIDEO_IN_PROGRESS) && !s.getBoolean(DfKeys.YOUTUBE_PAUSED)) {
                     advanceYouTubePlayback(p, s);
-                    s.putBoolean("youtubePaused", true);
-                    s.putLong("youtubePausedAtMs", System.currentTimeMillis());
+                    s.putBoolean(DfKeys.YOUTUBE_PAUSED, true);
+                    s.putLong(DfKeys.YOUTUBE_PAUSED_AT_MS, System.currentTimeMillis());
                 }
             }
             case "youtube_resume" -> {
-                if (s.getBoolean("youtubeActive") && s.getBoolean("youtubeVideoInProgress") && s.getBoolean("youtubePaused")) {
-                    long pausedAt = s.getLong("youtubePausedAtMs");
+                if (s.getBoolean(DfKeys.YOUTUBE_ACTIVE) && s.getBoolean(DfKeys.YOUTUBE_VIDEO_IN_PROGRESS) && s.getBoolean(DfKeys.YOUTUBE_PAUSED)) {
+                    long pausedAt = s.getLong(DfKeys.YOUTUBE_PAUSED_AT_MS);
                     if (pausedAt > 0) {
                         long shift = Math.max(0L, System.currentTimeMillis() - pausedAt);
-                        s.putLong("youtubeVideoStartedAt", s.getLong("youtubeVideoStartedAt") + shift);
+                        s.putLong(DfKeys.YOUTUBE_VIDEO_STARTED_AT, s.getLong(DfKeys.YOUTUBE_VIDEO_STARTED_AT) + shift);
                     }
-                    s.putBoolean("youtubePaused", false);
-                    s.putLong("youtubePausedAtMs", 0L);
+                    s.putBoolean(DfKeys.YOUTUBE_PAUSED, false);
+                    s.putLong(DfKeys.YOUTUBE_PAUSED_AT_MS, 0L);
                 }
             }
             case "youtube_video_abort" -> {
-                boolean wasInProgress = s.getBoolean("youtubeVideoInProgress");
+                boolean wasInProgress = s.getBoolean(DfKeys.YOUTUBE_VIDEO_IN_PROGRESS);
                 if (wasInProgress && hasPhone(p) && !NazarArena.inside(p) && !GreyWorld.inside(p))
                     advanceYouTubePlayback(p, s);
                 clearYouTubeVideo(s);
                 if (wasInProgress) message(p, "Видео YouTube остановлено; неполная секунда не засчитана.");
             }
             case "youtube_video_stop" -> {
-                boolean wasActive = s.getBoolean("youtubeActive");
-                if (s.getBoolean("youtubeVideoInProgress") && hasPhone(p) &&
+                boolean wasActive = s.getBoolean(DfKeys.YOUTUBE_ACTIVE);
+                if (s.getBoolean(DfKeys.YOUTUBE_VIDEO_IN_PROGRESS) && hasPhone(p) &&
                     !NazarArena.inside(p) && !GreyWorld.inside(p)) advanceYouTubePlayback(p, s);
                 stopYouTubePlayback(s);
                 if (wasActive) message(p, "YouTube закрыт.");
@@ -1243,46 +1243,46 @@ public final class DFcraft {
                  "shop_energy", "shop_crate", "shop_detox", "shop_sneakers", "shop_scooter",
                  "stream_start" -> YouthSystems.handlePhoneAction(p, action);
             case "octopus" -> {
-                if (s.getString("octopusChat").isEmpty())
+                if (s.getString(DfKeys.OCTOPUS_CHAT).isEmpty())
                     octopusLine(s, "OCTOPUS: Привет! В магазине есть несколько видов наркоты.");
             }
             case "shop" -> message(p, "Наркота даёт сильный краткий заряд, но замедляет восстановление.");
             case "buy_spark", "buy_wave", "buy_black" -> {
-                if (s.getInt("order") != 0) { message(p, "Предыдущий заказ ещё не доставлен."); break; }
+                if (s.getInt(DfKeys.ORDER) != 0) { message(p, "Предыдущий заказ ещё не доставлен."); break; }
                 int type = action.equals("buy_spark") ? 1 : action.equals("buy_wave") ? 2 : 3;
-                s.putInt("orderConfirm", type);
+                s.putInt(DfKeys.ORDER_CONFIRM, type);
                 message(p, "Подтвердите заказ за " + sugarPrice(type, s) + " DFC");
             }
-            case "order_no" -> s.putInt("orderConfirm", 0);
+            case "order_no" -> s.putInt(DfKeys.ORDER_CONFIRM, 0);
             case "order_yes" -> confirmOrder(p, s);
             case "adult" -> {
-                s.putBoolean("confirm", true);
+                s.putBoolean(DfKeys.CONFIRM, true);
                 message(p, "Продолжить? Контент не показывается.");
             }
-            case "no" -> s.putBoolean("confirm", false);
+            case "no" -> s.putBoolean(DfKeys.CONFIRM, false);
             case "yes" -> {
-                if (!s.getBoolean("confirm")) { message(p, "Сначала откройте подтверждение."); break; }
-                if (s.getCompound("sessions").contains("adult")) { message(p, "Это приложение уже открыто."); break; }
-                s.putBoolean("confirm", false);
+                if (!s.getBoolean(DfKeys.CONFIRM)) { message(p, "Сначала откройте подтверждение."); break; }
+                if (s.getCompound(DfKeys.SESSIONS).contains(DfKeys.ADULT)) { message(p, "Это приложение уже открыто."); break; }
+                s.putBoolean(DfKeys.CONFIRM, false);
                 p.addEffect(new MobEffectInstance(MobEffects.BLINDNESS, 100, 0));
                 startSession(p, "adult", 5);
             }
             case "rest" -> {
-                s.remove("sessions");
-                s.putString("session", "");
-                s.putInt("sessionTimer", 0);
-                s.putInt("spotifyLease", 0);
-                s.putInt("lipstickLease", 0);
-                s.putBoolean("spotifyActive", false);
-                s.putBoolean("spotifyPaused", false);
+                s.remove(DfKeys.SESSIONS);
+                s.putString(DfKeys.SESSION, "");
+                s.putInt(DfKeys.SESSION_TIMER, 0);
+                s.putInt(DfKeys.SPOTIFY_LEASE, 0);
+                s.putInt(DfKeys.LIPSTICK_LEASE, 0);
+                s.putBoolean(DfKeys.SPOTIFY_ACTIVE, false);
+                s.putBoolean(DfKeys.SPOTIFY_PAUSED, false);
                 LipstickDomain.release(p);
                 message(p, "Все приложения закрыты.");
-                if (s.getInt("restCooldown") > 0) { message(p, "Пауза пока недоступна."); break; }
-                int recovery = s.getInt("sugarRecovery") > 0 ? 2 : 4;
-                s.putInt("addiction", Math.max(0, s.getInt("addiction") - recovery));
-                if (!s.getBoolean("freedom") && !s.getBoolean("diBargain"))
+                if (s.getInt(DfKeys.REST_COOLDOWN) > 0) { message(p, "Пауза пока недоступна."); break; }
+                int recovery = s.getInt(DfKeys.SUGAR_RECOVERY) > 0 ? 2 : 4;
+                s.putInt(DfKeys.ADDICTION, Math.max(0, s.getInt(DfKeys.ADDICTION) - recovery));
+                if (!s.getBoolean(DfKeys.FREEDOM) && !s.getBoolean(DfKeys.DI_BARGAIN))
                     addToleratedDopamine(s, "rest", 5);
-                s.putInt("restCooldown", 60);
+                s.putInt(DfKeys.REST_COOLDOWN, 60);
                 message(p, "Вы отложили телефон и отдохнули.");
             }
             default -> message(p, "Неизвестное действие.");
@@ -1291,7 +1291,7 @@ public final class DFcraft {
     }
 
     private static int finishCommand(ServerPlayer p, int result) {
-        String feedback = state(p).getString("phoneStatus");
+        String feedback = state(p).getString(DfKeys.PHONE_STATUS);
         if (!feedback.isBlank()) p.sendSystemMessage(Component.literal(feedback));
         else if (result == 0)
             p.sendSystemMessage(Component.literal("Действие не выполнено. Проверьте условия и используйте /dfcraft help.")
@@ -1301,7 +1301,7 @@ public final class DFcraft {
     }
 
     private static int commandAction(ServerPlayer p, String action) {
-        state(p).putString("phoneStatus", "");
+        state(p).putString(DfKeys.PHONE_STATUS, "");
         if (action.equals("lipstick_start") || action.equals("lipstick_resume") ||
             action.equals("lipstick_heartbeat")) {
             message(p, "Сигнал LIPSTICK доступен только проигрывателю после подтверждения аудио.");
@@ -1311,12 +1311,12 @@ public final class DFcraft {
     }
 
     private static int commandDoubleWhopperChat(ServerPlayer p, String text) {
-        state(p).putString("phoneStatus", "");
+        state(p).putString(DfKeys.PHONE_STATUS, "");
         return finishCommand(p, doubleWhopperChat(p, text));
     }
 
     private static int commandDanilaPod(ServerPlayer p) {
-        state(p).putString("phoneStatus", "");
+        state(p).putString(DfKeys.PHONE_STATUS, "");
         return finishCommand(p, DanilaService.call(p));
     }
 
@@ -1335,8 +1335,8 @@ public final class DFcraft {
                 .then(Commands.literal("status").executes(c -> {
                     ServerPlayer p = c.getSource().getPlayerOrException();
                     CompoundTag s = state(p);
-                    String report = "Дофамин " + s.getInt("dopamine") + "%.";
-                    if (s.getBoolean("addictionBarUnlocked")) report += " Зависимость " + s.getInt("addiction") + "%.";
+                    String report = "Дофамин " + s.getInt(DfKeys.DOPAMINE) + "%.";
+                    if (s.getBoolean(DfKeys.ADDICTION_BAR_UNLOCKED)) report += " Зависимость " + s.getInt(DfKeys.ADDICTION) + "%.";
                     else report += " Шкала зависимости пока скрыта.";
                     p.sendSystemMessage(Component.literal(report));
                     return 1;
@@ -1361,7 +1361,7 @@ public final class DFcraft {
         if (!(event.getEntity() instanceof ServerPlayer p) || GreyWorld.inside(p) ||
             !event.getLevel().getBlockState(event.getPos()).is(OCTOPUS_BANNER.get())) return;
         event.setCanceled(true);
-        boolean won = state(p).getBoolean("storyNazarVictory");
+        boolean won = state(p).getBoolean(DfKeys.STORY_NAZAR_VICTORY);
         String text = won ? "◼ OCTOPUS: офис закрыт, но мы всегда рядом." :
             "◼ OCTOPUS: когда привычная лента перестанет радовать, мы будем рядом.";
         p.displayClientMessage(Component.literal(text), true);
@@ -1371,16 +1371,16 @@ public final class DFcraft {
     private static void updateAddictionBar(ServerPlayer p, CompoundTag s) {
         UUID id = p.getUUID();
         ServerBossEvent dependency = addictionBars.get(id);
-        if (s.getBoolean("freedom")) {
+        if (s.getBoolean(DfKeys.FREEDOM)) {
             if (dependency != null) {
                 dependency.removeAllPlayers();
                 addictionBars.remove(id);
             }
             return;
         }
-        if (GreyWorld.inside(p) || s.getBoolean("greyActive") || s.getBoolean("diBargain"))
-            s.putBoolean("addictionBarUnlocked", true);
-        if (!s.getBoolean("addictionBarUnlocked")) {
+        if (GreyWorld.inside(p) || s.getBoolean(DfKeys.GREY_ACTIVE) || s.getBoolean(DfKeys.DI_BARGAIN))
+            s.putBoolean(DfKeys.ADDICTION_BAR_UNLOCKED, true);
+        if (!s.getBoolean(DfKeys.ADDICTION_BAR_UNLOCKED)) {
             if (dependency != null) {
                 dependency.removeAllPlayers();
                 addictionBars.remove(id);
@@ -1392,7 +1392,7 @@ public final class DFcraft {
             addictionBars.put(id, dependency);
         }
         if (!dependency.getPlayers().contains(p)) dependency.addPlayer(p);
-        dependency.setProgress(Math.clamp(s.getInt("addiction") / 100f, 0f, 1f));
+        dependency.setProgress(Math.clamp(s.getInt(DfKeys.ADDICTION) / 100f, 0f, 1f));
     }
 
     @SubscribeEvent public void startTrackingPlayerWidth(PlayerEvent.StartTracking event) {
@@ -1403,44 +1403,44 @@ public final class DFcraft {
     @SubscribeEvent public void login(PlayerEvent.PlayerLoggedInEvent event) {
         if (!(event.getEntity() instanceof ServerPlayer p)) return;
         CompoundTag s = state(p);
-        s.remove("potassiumWidthSyncedMg");
-        s.remove("proteinSyncedGrams"); // transient attribute modifiers are lost on relog/respawn
+        s.remove(DfKeys.POTASSIUM_WIDTH_SYNCED_MG);
+        s.remove(DfKeys.PROTEIN_SYNCED_GRAMS); // transient attribute modifiers are lost on relog/respawn
         stopTikTokFeed(s);
         stopYouTubePlayback(s);
         expireDanilaPod(p, s, false);
-        if (s.getBoolean("freedom")) {
-            s.putBoolean("receivedPhone", true);
+        if (s.getBoolean(DfKeys.FREEDOM)) {
+            s.putBoolean(DfKeys.RECEIVED_PHONE, true);
             PhoneLock.removePhone(p);
-        } else if (!s.getBoolean("receivedPhone")) {
-            if (p.getInventory().add(new ItemStack(PHONE.get()))) s.putBoolean("receivedPhone", true);
+        } else if (!s.getBoolean(DfKeys.RECEIVED_PHONE)) {
+            if (p.getInventory().add(new ItemStack(PHONE.get()))) s.putBoolean(DfKeys.RECEIVED_PHONE, true);
             else message(p, "Освободите место и войдите снова, чтобы получить телефон.");
         }
-        if (hasPhone(p) && !s.getBoolean("danilaContactGiven")) {
-            s.putBoolean("danilaContactGiven", true);
+        if (hasPhone(p) && !s.getBoolean(DfKeys.DANILA_CONTACT_GIVEN)) {
+            s.putBoolean(DfKeys.DANILA_CONTACT_GIVEN, true);
             p.sendSystemMessage(Component.literal("☎ Новый контакт в чате: ")
                 .append(Component.literal("[Позвонить Данилу]").withStyle(style -> style
                     .withColor(ChatFormatting.GOLD)
                     .withClickEvent(new ClickEvent(ClickEvent.Action.RUN_COMMAND, "/podik")))));
         }
-        if (!s.getBoolean("receivedNazarPod")) {
+        if (!s.getBoolean(DfKeys.RECEIVED_NAZAR_POD)) {
             boolean alreadyOwned = p.getInventory().items.stream().anyMatch(stack -> stack.is(NAZAR_POD.get())) ||
                 p.getOffhandItem().is(NAZAR_POD.get());
             if (alreadyOwned) {
-                s.putBoolean("receivedNazarPod", true);
+                s.putBoolean(DfKeys.RECEIVED_NAZAR_POD, true);
             } else if (p.getInventory().add(new ItemStack(NAZAR_POD.get()))) {
-                s.putBoolean("receivedNazarPod", true);
+                s.putBoolean(DfKeys.RECEIVED_NAZAR_POD, true);
                 p.sendSystemMessage(Component.literal("Стартовый предмет: Подик Назара. Он уже лежит в инвентаре."));
             } else {
                 p.sendSystemMessage(Component.literal("Освободите место в инвентаре и войдите снова, чтобы получить Подик Назара."));
             }
         }
-        if (!s.getBoolean("freedom") && s.getBoolean("receivedPhone") && !s.getBoolean("storyPhoneIntro")) {
-            s.putBoolean("storyPhoneIntro", true);
+        if (!s.getBoolean(DfKeys.FREEDOM) && s.getBoolean(DfKeys.RECEIVED_PHONE) && !s.getBoolean(DfKeys.STORY_PHONE_INTRO)) {
+            s.putBoolean(DfKeys.STORY_PHONE_INTRO, true);
             storyOctopus(p, "Привет! Мы заметили, что тебе нравится чувствовать себя хорошо. Мы можем помочь тебе чувствовать себя ещё лучше.");
             p.sendSystemMessage(Component.literal("Телефон открывается нажатием ПКМ. В нём есть отдельная переписка OCTOPUS."));
         }
         if (hasPhone(p)) grantAdvancement(p, "first_phone");
-        if (!s.getBoolean("freedom")) {
+        if (!s.getBoolean(DfKeys.FREEDOM)) {
             ServerBossEvent bar = new ServerBossEvent(Component.literal("Дофамин"), BossEvent.BossBarColor.PURPLE, BossEvent.BossBarOverlay.PROGRESS);
             bar.addPlayer(p);
             bars.put(p.getUUID(), bar);
@@ -1452,32 +1452,32 @@ public final class DFcraft {
 
     static void grantFreedom(ServerPlayer p) {
         CompoundTag s = state(p);
-        s.putBoolean("freedom", true);
+        s.putBoolean(DfKeys.FREEDOM, true);
         // The ending is a return to ordinary Minecraft, not a new phone mode.
         // Stop every app and clear every timer before removing the item so no stale
         // session can reward the player or restore the phone later.
-        s.putBoolean("receivedPhone", true);
-        s.remove("sessions");
-        s.putString("session", "");
-        s.putInt("sessionTimer", 0);
-        s.putBoolean("spotifyActive", false);
-        s.putBoolean("spotifyPaused", false);
-        s.putInt("spotifyLease", 0);
-        s.putInt("lipstickLease", 0);
-        s.putInt("spotifyTimer", 0);
+        s.putBoolean(DfKeys.RECEIVED_PHONE, true);
+        s.remove(DfKeys.SESSIONS);
+        s.putString(DfKeys.SESSION, "");
+        s.putInt(DfKeys.SESSION_TIMER, 0);
+        s.putBoolean(DfKeys.SPOTIFY_ACTIVE, false);
+        s.putBoolean(DfKeys.SPOTIFY_PAUSED, false);
+        s.putInt(DfKeys.SPOTIFY_LEASE, 0);
+        s.putInt(DfKeys.LIPSTICK_LEASE, 0);
+        s.putInt(DfKeys.SPOTIFY_TIMER, 0);
         LipstickDomain.release(p);
         stopTikTokFeed(s);
         stopYouTubePlayback(s);
-        s.putInt("phoneGrowStage", 0);
-        s.putInt("phoneGrowTimer", 0);
-        s.putInt("phoneGrowDirection", 0);
-        s.putInt("dopamine", 60);
-        s.putInt("dopamineDrainSeconds", 0);
-        s.putInt("sugarVisionSeconds", 0);
-        s.putBoolean("happinessBarConverted", false);
-        s.putBoolean("confirm", false);
-        s.putInt("orderConfirm", 0);
-        s.putInt("sugarConfirmTimer", 0);
+        s.putInt(DfKeys.PHONE_GROW_STAGE, 0);
+        s.putInt(DfKeys.PHONE_GROW_TIMER, 0);
+        s.putInt(DfKeys.PHONE_GROW_DIRECTION, 0);
+        s.putInt(DfKeys.DOPAMINE, 60);
+        s.putInt(DfKeys.DOPAMINE_DRAIN_SECONDS, 0);
+        s.putInt(DfKeys.SUGAR_VISION_SECONDS, 0);
+        s.putBoolean(DfKeys.HAPPINESS_BAR_CONVERTED, false);
+        s.putBoolean(DfKeys.CONFIRM, false);
+        s.putInt(DfKeys.ORDER_CONFIRM, 0);
+        s.putInt(DfKeys.SUGAR_CONFIRM_TIMER, 0);
         PhoneLock.removePhone(p);
 
         ServerBossEvent bar = bars.remove(p.getUUID());
@@ -1494,16 +1494,16 @@ public final class DFcraft {
         UUID id = event.getEntity().getUUID();
         if (event.getEntity() instanceof ServerPlayer player) {
             CompoundTag s = state(player);
-            s.putBoolean("confirm", false);
-            s.putInt("orderConfirm", 0);
-            s.putInt("sugarConfirmTimer", 0);
+            s.putBoolean(DfKeys.CONFIRM, false);
+            s.putInt(DfKeys.ORDER_CONFIRM, 0);
+            s.putInt(DfKeys.SUGAR_CONFIRM_TIMER, 0);
             stopTikTokFeed(s);
             stopYouTubePlayback(s);
-            if (s.getBoolean("spotifyActive")) {
-                boolean primarySpotify = s.getString("session").equals("spotify");
-                s.putBoolean("spotifyActive", false); s.putBoolean("spotifyPaused", false);
-                s.putInt("spotifyLease", 0); s.putInt("lipstickLease", 0);
-                if (primarySpotify) { s.putString("session", ""); s.putInt("sessionTimer", 0); }
+            if (s.getBoolean(DfKeys.SPOTIFY_ACTIVE)) {
+                boolean primarySpotify = s.getString(DfKeys.SESSION).equals("spotify");
+                s.putBoolean(DfKeys.SPOTIFY_ACTIVE, false); s.putBoolean(DfKeys.SPOTIFY_PAUSED, false);
+                s.putInt(DfKeys.SPOTIFY_LEASE, 0); s.putInt(DfKeys.LIPSTICK_LEASE, 0);
+                if (primarySpotify) { s.putString(DfKeys.SESSION, ""); s.putInt(DfKeys.SESSION_TIMER, 0); }
             }
             clearOwnedEffects(dopamineEffects, player);
             clearOwnedEffects(sparkEffects, player);
@@ -1540,13 +1540,13 @@ public final class DFcraft {
         if (dopamine != null) {
             dopamine.removeAllPlayers();
             CompoundTag s = state(p);
-            if (!s.getBoolean("freedom")) dopamine.addPlayer(p);
+            if (!s.getBoolean(DfKeys.FREEDOM)) dopamine.addPlayer(p);
         }
         ServerBossEvent dependency = addictionBars.get(id);
         if (dependency != null) dependency.removeAllPlayers();
         CompoundTag s = state(p);
-        s.remove("potassiumWidthSyncedMg");
-        s.remove("proteinSyncedGrams"); // transient attribute modifiers are lost on relog/respawn
+        s.remove(DfKeys.POTASSIUM_WIDTH_SYNCED_MG);
+        s.remove(DfKeys.PROTEIN_SYNCED_GRAMS); // transient attribute modifiers are lost on relog/respawn
         updateAddictionBar(p, s);
         PhoneNetwork.sync(p);
     }
@@ -1564,7 +1564,7 @@ public final class DFcraft {
             return 0;
         }
         long now = System.currentTimeMillis();
-        if (s.getLong("karinaProteinSignalReadyAtMs") > now) {
+        if (s.getLong(DfKeys.KARINA_PROTEIN_SIGNAL_READY_AT_MS) > now) {
             player.displayClientMessage(Component.literal("Карине нужно немного времени."), true);
             return 0;
         }
@@ -1598,7 +1598,7 @@ public final class DFcraft {
             return 0;
         }
         seated.respondToProteinSignal(player);
-        s.putLong("karinaProteinSignalReadyAtMs", now + 1_000L);
+        s.putLong(DfKeys.KARINA_PROTEIN_SIGNAL_READY_AT_MS, now + 1_000L);
         player.addEffect(new MobEffectInstance(MobEffects.BLINDNESS, 40, 0, false, false, false));
         player.displayClientMessage(Component.literal(seated.companionName() + " встала и следует за вами. Потрачено " +
             KARINA_SIGNAL_PROTEIN_COST_GRAMS + " г белка; осталось " + NutritionSystem.proteinGrams(s) + " г."), true);
@@ -1620,14 +1620,14 @@ public final class DFcraft {
 
     static void grantPhoneDopamine(ServerPlayer player, String source, int amount) {
         CompoundTag s = state(player);
-        if (!s.getBoolean("freedom") && !s.getBoolean("diBargain")) {
+        if (!s.getBoolean(DfKeys.FREEDOM) && !s.getBoolean(DfKeys.DI_BARGAIN)) {
             addToleratedDopamine(s, source, amount);
         }
     }
 
     static void grantPhoneAddiction(ServerPlayer player, int amount) {
         CompoundTag s = state(player);
-        if (!s.getBoolean("freedom")) addAddiction(s, amount);
+        if (!s.getBoolean(DfKeys.FREEDOM)) addAddiction(s, amount);
     }
 
     static void handleProteinTransfer(ServerPlayer player, int targetEntityId, int bx, int by, int bz, int requested) {
@@ -1670,7 +1670,7 @@ public final class DFcraft {
         var slice = new net.minecraft.world.entity.item.ItemEntity(srv, pos.getX() + 0.5, pos.getY() + 1.05, pos.getZ() + 0.5,
             new ItemStack(Items.MELON_SLICE, 1 + player.getRandom().nextInt(2)));
         srv.addFreshEntity(slice);
-        if (!s.getBoolean("freedom") && !s.getBoolean("diBargain")) addToleratedDopamine(s, "watermelon", 4);
+        if (!s.getBoolean(DfKeys.FREEDOM) && !s.getBoolean(DfKeys.DI_BARGAIN)) addToleratedDopamine(s, "watermelon", 4);
         grantAdvancement(player, "watermelon_ritual");
         player.displayClientMessage(Component.literal("🍉 Передано " + amount + " г белка в арбуз! +дофамин."), true);
         PhoneNetwork.sync(player);
@@ -1690,11 +1690,11 @@ public final class DFcraft {
     static void rewardKarinaHit(ServerPlayer player, String companionName) {
         if (player.isCreative() || player.isSpectator()) return;
         CompoundTag s = state(player);
-        if (s.getBoolean("freedom")) return;
+        if (s.getBoolean(DfKeys.FREEDOM)) return;
         long now = System.currentTimeMillis();
-        long readyAt = s.getLong("karinaHitRewardReadyAtMs");
+        long readyAt = s.getLong(DfKeys.KARINA_HIT_REWARD_READY_AT_MS);
         if (readyAt > now) return;
-        s.putLong("karinaHitRewardReadyAtMs", now + 500L);
+        s.putLong(DfKeys.KARINA_HIT_REWARD_READY_AT_MS, now + 500L);
         int gained = addToleratedDopamine(s, "karina_hit", 4);
         if (gained > 0)
             player.displayClientMessage(Component.literal("Удар по " + companionName + ": +" + gained + " дофамина."), true);
@@ -1703,8 +1703,8 @@ public final class DFcraft {
     static void naturalReward(ServerPlayer p, int amount) {
         if (amount <= 0) return;
         CompoundTag s = state(p);
-        long now = s.getLong("naturalClock");
-        long[] stored = s.getLongArray("naturalRewardTimes");
+        long now = s.getLong(DfKeys.NATURAL_CLOCK);
+        long[] stored = s.getLongArray(DfKeys.NATURAL_REWARD_TIMES);
         long[] recent = new long[stored.length];
         int count = 0;
         for (long timestamp : stored) {
@@ -1718,7 +1718,7 @@ public final class DFcraft {
         long[] updated = java.util.Arrays.copyOf(recent, count + credited);
         java.util.Arrays.fill(updated, count, updated.length, now);
         s.putLongArray("naturalRewardTimes", updated);
-        if (!s.getBoolean("freedom") && !s.getBoolean("diBargain")) addToleratedDopamine(s, "natural", credited);
+        if (!s.getBoolean(DfKeys.FREEDOM) && !s.getBoolean(DfKeys.DI_BARGAIN)) addToleratedDopamine(s, "natural", credited);
     }
 
     // The finish event is fired after actual consumption, not when eating starts.
@@ -1730,22 +1730,22 @@ public final class DFcraft {
         NutritionSystem.consume(p, event.getItem());
         if (GreyWorld.inside(p)) return;
         CompoundTag s = state(p);
-        if (s.getInt("foodCooldown") > 0) return;
+        if (s.getInt(DfKeys.FOOD_COOLDOWN) > 0) return;
         NutritionSystem.FoodCategory cat = NutritionSystem.category(event.getItem());
-        if (!s.getBoolean("freedom") && !s.getBoolean("diBargain")) {
+        if (!s.getBoolean(DfKeys.FREEDOM) && !s.getBoolean(DfKeys.DI_BARGAIN)) {
             if (cat == NutritionSystem.FoodCategory.FAST_FOOD) {
                 int gain = addToleratedDopamine(s, "fast_food", 12);
-                s.putInt("fastFoodCrashTicks", 600); // 30s post-effect crash
+                s.putInt(DfKeys.FAST_FOOD_CRASH_TICKS, 600); // 30s post-effect crash
                 p.displayClientMessage(Component.literal("🍔 Фастфуд: +" + gain + " дофамина! (Ожидается спад через 30 с)"), true);
             } else if (cat == NutritionSystem.FoodCategory.HEALTHY) {
                 int gain = addToleratedDopamine(s, "healthy_food", 6);
-                s.putInt("healthyCalmSeconds", 120); // Slower GreyWorld decay
+                s.putInt(DfKeys.HEALTHY_CALM_SECONDS, 120); // Slower GreyWorld decay
                 p.displayClientMessage(Component.literal("🥗 Полезная еда: +" + gain + " дофамина, замедленный распад (2 мин)."), true);
             } else {
                 addToleratedDopamine(s, "food", 4);
             }
         }
-        s.putInt("foodCooldown", 10);
+        s.putInt(DfKeys.FOOD_COOLDOWN, 10);
     }
 
     /** Cake is consumed as a block interaction rather than an item-use event. */
@@ -1821,9 +1821,9 @@ public final class DFcraft {
               item.is(Items.STONE_PICKAXE) || item.is(Items.IRON_PICKAXE) ||
               item.is(Items.SHIELD) || item.is(Items.BOOKSHELF))) return;
         CompoundTag s = state(p);
-        if (s.getInt("craftCooldown") > 0) return;
+        if (s.getInt(DfKeys.CRAFT_COOLDOWN) > 0) return;
         naturalReward(p, 1);
-        s.putInt("craftCooldown", 15);
+        s.putInt(DfKeys.CRAFT_COOLDOWN, 15);
     }
 
     private static void refundCraftIngredient(ServerPlayer player, Item item, int count) {
@@ -1870,15 +1870,15 @@ public final class DFcraft {
     }
 
     private static void equipTemporaryShawarmaShield(ServerPlayer player, CompoundTag state) {
-        boolean alreadyActive = state.getBoolean("shawarmaShieldActive");
+        boolean alreadyActive = state.getBoolean(DfKeys.SHAWARMA_SHIELD_ACTIVE);
         ItemStack shield = takeTemporaryShawarmaShield(player);
         ItemStack currentMainHand = player.getMainHandItem().copy();
 
         if (!alreadyActive) {
             if (!currentMainHand.isEmpty())
                 state.put("shawarmaShieldPrevious", currentMainHand.save(player.registryAccess()));
-            else state.remove("shawarmaShieldPrevious");
-            state.putBoolean("shawarmaShieldActive", true);
+            else state.remove(DfKeys.SHAWARMA_SHIELD_PREVIOUS);
+            state.putBoolean(DfKeys.SHAWARMA_SHIELD_ACTIVE, true);
         }
 
         if (shield.isEmpty()) shield = newTemporaryShawarmaShield();
@@ -1888,32 +1888,32 @@ public final class DFcraft {
             // pre-craft item remains reserved in player data until the effect expires.
             if (!player.getInventory().add(currentMainHand)) player.drop(currentMainHand, false);
         }
-        state.putInt("shawarmaShieldTicks", SHAWARMA_SHIELD_DURATION_TICKS);
+        state.putInt(DfKeys.SHAWARMA_SHIELD_TICKS, SHAWARMA_SHIELD_DURATION_TICKS);
         player.getInventory().setChanged();
         player.inventoryMenu.broadcastChanges();
     }
 
     private static void tickTemporaryShawarmaShield(ServerPlayer player, CompoundTag state) {
-        if (!state.getBoolean("shawarmaShieldActive")) return;
-        int remaining = state.getInt("shawarmaShieldTicks") - 1;
+        if (!state.getBoolean(DfKeys.SHAWARMA_SHIELD_ACTIVE)) return;
+        int remaining = state.getInt(DfKeys.SHAWARMA_SHIELD_TICKS) - 1;
         if (remaining > 0) {
-            state.putInt("shawarmaShieldTicks", remaining);
+            state.putInt(DfKeys.SHAWARMA_SHIELD_TICKS, remaining);
             return;
         }
 
         boolean shieldWasMainHand = isTemporaryShawarmaShield(player.getMainHandItem());
         takeTemporaryShawarmaShield(player);
         ItemStack previous = ItemStack.parseOptional(player.registryAccess(),
-            state.getCompound("shawarmaShieldPrevious"));
+            state.getCompound(DfKeys.SHAWARMA_SHIELD_PREVIOUS));
         if (shieldWasMainHand && player.getMainHandItem().isEmpty()) {
             player.setItemInHand(InteractionHand.MAIN_HAND, previous);
         } else if (!previous.isEmpty() && !player.getInventory().add(previous)) {
             player.drop(previous, false);
         }
 
-        state.remove("shawarmaShieldPrevious");
-        state.remove("shawarmaShieldTicks");
-        state.putBoolean("shawarmaShieldActive", false);
+        state.remove(DfKeys.SHAWARMA_SHIELD_PREVIOUS);
+        state.remove(DfKeys.SHAWARMA_SHIELD_TICKS);
+        state.putBoolean(DfKeys.SHAWARMA_SHIELD_ACTIVE, false);
         player.getInventory().setChanged();
         player.inventoryMenu.broadcastChanges();
     }
@@ -1949,15 +1949,15 @@ public final class DFcraft {
         double distance = Math.sqrt(dx * dx + dz * dz);
         // Ignore teleportation and unusually large one-tick position changes.
         if (distance <= 0 || distance > 0.8) return;
-        double total = Math.min(50.0, s.getDouble("walkDistance") + distance);
-        if (total >= 50.0 && s.getInt("walkCooldown") == 0) {
-            if (!s.getBoolean("freedom") && !s.getBoolean("diBargain")) addToleratedDopamine(s, "walking", 2);
-            int recovery = s.getInt("sugarRecovery") > 0 ? 1 : 2;
-            s.putInt("addiction", Math.max(0, s.getInt("addiction") - recovery));
-            s.putInt("walkCooldown", 10);
+        double total = Math.min(50.0, s.getDouble(DfKeys.WALK_DISTANCE) + distance);
+        if (total >= 50.0 && s.getInt(DfKeys.WALK_COOLDOWN) == 0) {
+            if (!s.getBoolean(DfKeys.FREEDOM) && !s.getBoolean(DfKeys.DI_BARGAIN)) addToleratedDopamine(s, "walking", 2);
+            int recovery = s.getInt(DfKeys.SUGAR_RECOVERY) > 0 ? 1 : 2;
+            s.putInt(DfKeys.ADDICTION, Math.max(0, s.getInt(DfKeys.ADDICTION) - recovery));
+            s.putInt(DfKeys.WALK_COOLDOWN, 10);
             total = 0;
         }
-        s.putDouble("walkDistance", total);
+        s.putDouble(DfKeys.WALK_DISTANCE, total);
     }
 
     /** Cosmetic particles only; no exploding rockets, block damage, or dropped items. */
@@ -2024,26 +2024,26 @@ public final class DFcraft {
     }
 
     private static void applyHappinessEffects(ServerPlayer player, CompoundTag state) {
-        if (state.getInt("sugarVisionSeconds") <= 0) {
-            state.putInt("sparkEffectSeconds", 0);
-            state.putInt("waveEffectSeconds", 0);
-            state.putInt("blackEffectSeconds", 0);
+        if (state.getInt(DfKeys.SUGAR_VISION_SECONDS) <= 0) {
+            state.putInt(DfKeys.SPARK_EFFECT_SECONDS, 0);
+            state.putInt(DfKeys.WAVE_EFFECT_SECONDS, 0);
+            state.putInt(DfKeys.BLACK_EFFECT_SECONDS, 0);
         }
-        applyEffectSet(sparkEffects, player, state.getInt("sparkEffectSeconds"),
+        applyEffectSet(sparkEffects, player, state.getInt(DfKeys.SPARK_EFFECT_SECONDS),
             MobEffects.MOVEMENT_SPEED, MobEffects.JUMP);
-        applyEffectSet(waveEffects, player, state.getInt("waveEffectSeconds"),
+        applyEffectSet(waveEffects, player, state.getInt(DfKeys.WAVE_EFFECT_SECONDS),
             MobEffects.DIG_SPEED, MobEffects.NIGHT_VISION);
-        applyEffectSet(blackEffects, player, state.getInt("blackEffectSeconds"),
+        applyEffectSet(blackEffects, player, state.getInt(DfKeys.BLACK_EFFECT_SECONDS),
             MobEffects.DAMAGE_BOOST, MobEffects.DAMAGE_RESISTANCE);
     }
 
     private static void applyNazarPodEffects(ServerPlayer player, CompoundTag state) {
-        applyEffectSet(nazarPodEffects, player, state.getInt("nazarPodSeconds"),
+        applyEffectSet(nazarPodEffects, player, state.getInt(DfKeys.NAZAR_POD_SECONDS),
             MobEffects.MOVEMENT_SPEED, MobEffects.JUMP);
     }
 
     private static void applyDanilaPodEffects(ServerPlayer player, CompoundTag state) {
-        boolean active = state.getBoolean("danilaPodSmoked") &&
+        boolean active = state.getBoolean(DfKeys.DANILA_POD_SMOKED) &&
             state.getLong(DANILA_POD_EXPIRY_STATE) > player.level().getGameTime();
         applyEffectSet(danilaPodEffects, player, active ? 1 : 0,
             MobEffects.DAMAGE_RESISTANCE, MobEffects.NIGHT_VISION);
@@ -2052,11 +2052,11 @@ public final class DFcraft {
     private static boolean tickProteinOverload(ServerPlayer player, CompoundTag state) {
         if (player.isCreative() || player.isSpectator() ||
             NutritionSystem.proteinGrams(state) < NutritionSystem.MAX_PROTEIN_GRAMS) {
-            state.putInt("proteinExcessTicks", 0);
+            state.putInt(DfKeys.PROTEIN_EXCESS_TICKS, 0);
             return false;
         }
 
-        int elapsed = Math.max(0, state.getInt("proteinExcessTicks"));
+        int elapsed = Math.max(0, state.getInt(DfKeys.PROTEIN_EXCESS_TICKS));
         if (elapsed == 0) {
             player.sendSystemMessage(Component.literal(
                 "Избыток белка: снижайте запас ниже 200 г в течение двух минут, иначе произойдёт мощный взрыв."));
@@ -2066,11 +2066,11 @@ public final class DFcraft {
             player.sendSystemMessage(Component.literal("До взрыва из-за избытка белка осталось 30 секунд."));
         }
         if (elapsed < PROTEIN_OVERLOAD_DURATION_TICKS) {
-            state.putInt("proteinExcessTicks", elapsed);
+            state.putInt(DfKeys.PROTEIN_EXCESS_TICKS, elapsed);
             return false;
         }
 
-        state.putInt("proteinExcessTicks", 0);
+        state.putInt(DfKeys.PROTEIN_EXCESS_TICKS, 0);
         player.sendSystemMessage(Component.literal("Избыток белка достиг критического уровня!"));
         ServerLevel level = (ServerLevel)player.level();
         level.explode(player, player.getX(), player.getY() + player.getBbHeight() * 0.5, player.getZ(),
@@ -2082,25 +2082,25 @@ public final class DFcraft {
     private static void applyPotassiumWidth(ServerPlayer player, CompoundTag state) {
         int potassiumMg = NutritionSystem.potassiumMg(state);
         PotassiumWidth.syncDimensions(player, potassiumMg);
-        if (!state.contains("potassiumWidthSyncedMg") || state.getInt("potassiumWidthSyncedMg") != potassiumMg) {
-            state.putInt("potassiumWidthSyncedMg", potassiumMg);
+        if (!state.contains(DfKeys.POTASSIUM_WIDTH_SYNCED_MG) || state.getInt(DfKeys.POTASSIUM_WIDTH_SYNCED_MG) != potassiumMg) {
+            state.putInt(DfKeys.POTASSIUM_WIDTH_SYNCED_MG, potassiumMg);
             PhoneNetwork.broadcastPotassiumWidth(player, potassiumMg);
         }
     }
 
     private static void applyDopamineEffects(ServerPlayer player, int dopamine) {
         CompoundTag s = state(player);
-        boolean enabled = !s.getBoolean("freedom") && !GreyWorld.inside(player) && !player.isCreative() && !player.isSpectator();
+        boolean enabled = !s.getBoolean(DfKeys.FREEDOM) && !GreyWorld.inside(player) && !player.isCreative() && !player.isSpectator();
         int mask = !enabled ? 0 : (dopamine >= 70 ? 1 : 0) | (dopamine >= 85 ? 2 : 0) |
             (dopamine >= 95 ? 4 : 0) | (dopamine < 9 ? 8 : 0) | (dopamine < 9 ? 16 : 0);
-        int newlyActive = mask & ~s.getInt("dopamineEffectNoticeMask");
+        int newlyActive = mask & ~s.getInt(DfKeys.DOPAMINE_EFFECT_NOTICE_MASK);
         String scaleName = happinessActive(s) ? "счастье" : "дофамин";
         if ((newlyActive & 1) != 0) player.sendSystemMessage(Component.literal("Высокий уровень " + scaleName + ": скорость II и прыгучесть I."));
         if ((newlyActive & 2) != 0) player.sendSystemMessage(Component.literal("Очень высокий уровень " + scaleName + ": спешка I и ночное зрение."));
         if ((newlyActive & 4) != 0) player.sendSystemMessage(Component.literal("Пиковый уровень " + scaleName + ": сила I и сопротивление I."));
         if ((newlyActive & 8) != 0) player.sendSystemMessage(Component.literal("Низкий уровень " + scaleName + ": включена слабость."));
         if ((newlyActive & 16) != 0) player.sendSystemMessage(Component.literal("Низкий уровень " + scaleName + ": включены замедление и утомление."));
-        s.putInt("dopamineEffectNoticeMask", mask);
+        s.putInt(DfKeys.DOPAMINE_EFFECT_NOTICE_MASK, mask);
         if ((mask & 1) != 0) {
             maintainEffect(dopamineEffects, player, MobEffects.MOVEMENT_SPEED, 45, 1);
             maintainEffect(dopamineEffects, player, MobEffects.JUMP, 45, 0);
@@ -2127,8 +2127,8 @@ public final class DFcraft {
         tickTemporaryShawarmaShield(p, s);
         emitShawarmaParticles(p);
         // Fat mode replaced the old uniform low-potassium scale with a separate belly; drop it once from old saves.
-        if (!s.getBoolean("potassiumScaleCleared")) {
-            s.putBoolean("potassiumScaleCleared", true);
+        if (!s.getBoolean(DfKeys.POTASSIUM_SCALE_CLEARED)) {
+            s.putBoolean(DfKeys.POTASSIUM_SCALE_CLEARED, true);
             var legacyScale = p.getAttribute(Attributes.SCALE);
             if (legacyScale != null && legacyScale.getModifier(LOW_POTASSIUM_SCALE_MODIFIER) != null) {
                 legacyScale.removeModifier(LOW_POTASSIUM_SCALE_MODIFIER);
@@ -2137,14 +2137,14 @@ public final class DFcraft {
         applyPotassiumWidth(p, s);
         ProteinSystem.tick(p, s);
         expireDanilaPod(p, s, true);
-        int vodkaTrip = s.getInt("vodkaTripTicks");
-        if (vodkaTrip > 0) s.putInt("vodkaTripTicks", vodkaTrip - 1);
-        int ffCrash = s.getInt("fastFoodCrashTicks");
+        int vodkaTrip = s.getInt(DfKeys.VODKA_TRIP_TICKS);
+        if (vodkaTrip > 0) s.putInt(DfKeys.VODKA_TRIP_TICKS, vodkaTrip - 1);
+        int ffCrash = s.getInt(DfKeys.FAST_FOOD_CRASH_TICKS);
         if (ffCrash > 0) {
             ffCrash--;
-            s.putInt("fastFoodCrashTicks", ffCrash);
-            if (ffCrash == 0 && !s.getBoolean("freedom")) {
-                s.putInt("dopamine", Math.max(0, s.getInt("dopamine") - 6));
+            s.putInt(DfKeys.FAST_FOOD_CRASH_TICKS, ffCrash);
+            if (ffCrash == 0 && !s.getBoolean(DfKeys.FREEDOM)) {
+                s.putInt(DfKeys.DOPAMINE, Math.max(0, s.getInt(DfKeys.DOPAMINE) - 6));
                 p.addEffect(new MobEffectInstance(MobEffects.MOVEMENT_SLOWDOWN, 160, 0, true, false, true));
                 p.addEffect(new MobEffectInstance(MobEffects.HUNGER, 160, 0, true, false, true));
                 p.displayClientMessage(Component.literal("😵 Сахарный откат после фастфуда: −6 дофамина!").withStyle(ChatFormatting.YELLOW), true);
@@ -2155,18 +2155,18 @@ public final class DFcraft {
         applyDanilaPodEffects(p, s);
         if (!GreyWorld.inside(p)) trackWalking(p, s);
         else walking.remove(p.getUUID());
-        int happiness = Math.clamp(s.getInt("sugarVisionSeconds"), 0, HAPPINESS_BAR_MAX_SECONDS);
+        int happiness = Math.clamp(s.getInt(DfKeys.SUGAR_VISION_SECONDS), 0, HAPPINESS_BAR_MAX_SECONDS);
         boolean showHappinessBar = happiness > 0;
         if (showHappinessBar) mirrorHappinessToDopamine(s);
-        else s.putBoolean("happinessBarConverted", false);
+        else s.putBoolean(DfKeys.HAPPINESS_BAR_CONVERTED, false);
         ServerBossEvent bar = bars.get(p.getUUID());
         // Freedom removes all phone scales; temporary sugar bars are disabled after the ending.
-        if (bar == null && !s.getBoolean("freedom")) {
+        if (bar == null && !s.getBoolean(DfKeys.FREEDOM)) {
             bar = new ServerBossEvent(Component.literal("Дофамин"), BossEvent.BossBarColor.PURPLE, BossEvent.BossBarOverlay.PROGRESS);
             bar.addPlayer(p);
             bars.put(p.getUUID(), bar);
         }
-        if (bar != null && s.getBoolean("freedom")) {
+        if (bar != null && s.getBoolean(DfKeys.FREEDOM)) {
             bar.removeAllPlayers();
             bars.remove(p.getUUID());
         } else if (bar != null) {
@@ -2175,19 +2175,19 @@ public final class DFcraft {
             bar.setColor(showHappinessBar ? BossEvent.BossBarColor.YELLOW : BossEvent.BossBarColor.PURPLE);
             bar.setProgress(showHappinessBar
                 ? happiness / (float)HAPPINESS_BAR_MAX_SECONDS
-                : Math.clamp(s.getInt("dopamine") / 100f, 0f, 1f));
+                : Math.clamp(s.getInt(DfKeys.DOPAMINE) / 100f, 0f, 1f));
         }
         updateAddictionBar(p, s);
-        int vapeExhale = s.getInt("vapeExhaleTicks");
+        int vapeExhale = s.getInt(DfKeys.VAPE_EXHALE_TICKS);
         if (vapeExhale > 0) {
-            s.putInt("vapeExhaleTicks", vapeExhale - 1);
+            s.putInt(DfKeys.VAPE_EXHALE_TICKS, vapeExhale - 1);
             if ((vapeExhale & 1) == 0 && p.level() instanceof ServerLevel srv) {
-                emitVaporBillow(srv, p, s.getBoolean("vapeExhaleDanila"));
+                emitVaporBillow(srv, p, s.getBoolean(DfKeys.VAPE_EXHALE_DANILA));
             }
         }
-        int ticks = s.getInt("ticks") + 1;
-        s.putInt("ticks", ticks);
-        if (s.getBoolean("spotifyActive") && !s.getBoolean("spotifyPaused") && s.getInt("lipstickLease") > 0 && !GreyWorld.inside(p) && !NazarArena.inside(p)) {
+        int ticks = s.getInt(DfKeys.TICKS) + 1;
+        s.putInt(DfKeys.TICKS, ticks);
+        if (s.getBoolean(DfKeys.SPOTIFY_ACTIVE) && !s.getBoolean(DfKeys.SPOTIFY_PAUSED) && s.getInt(DfKeys.LIPSTICK_LEASE) > 0 && !GreyWorld.inside(p) && !NazarArena.inside(p)) {
             // Refresh continuously while playing; the short remaining duration expires on pause.
             maintainEffect(lipstickEffects, p, MobEffects.MOVEMENT_SPEED, 6, 1);
             maintainEffect(lipstickEffects, p, MobEffects.DAMAGE_BOOST, 6, 0);
@@ -2199,97 +2199,97 @@ public final class DFcraft {
             }
             if (p.tickCount % 60 == 0) lipstickFireworks(p);
         }
-        if (!s.getBoolean("freedom") && !showHappinessBar && !p.isCreative() && !p.isSpectator()
+        if (!s.getBoolean(DfKeys.FREEDOM) && !showHappinessBar && !p.isCreative() && !p.isSpectator()
             && !hasPhone(p) && !DigitalDetoxSafeBlock.isLocked(s)) {
             // Twenty server ticks per second: lose one point every two ticks (0.1 s)
             // while the phone is absent, unless safely locked in the Digital Detox Safe.
-            if (ticks % Math.max(1, ServerConfig.noPhoneDrainTicks()) == 0) s.putInt("dopamine", Math.max(0, s.getInt("dopamine") - 1));
+            if (ticks % Math.max(1, ServerConfig.noPhoneDrainTicks()) == 0) s.putInt(DfKeys.DOPAMINE, Math.max(0, s.getInt(DfKeys.DOPAMINE) - 1));
         }
         if (ticks % 20 != 0) return;
         PhoneBatteryService.tickSecond(p, s);
         PhoneAppsService.tickSecond(p, s);
         DigitalDetoxSafeBlock.tickSecond(p, s);
-        if (s.getInt("healthyCalmSeconds") > 0) s.putInt("healthyCalmSeconds", s.getInt("healthyCalmSeconds") - 1);
-        applyDopamineEffects(p, s.getInt("dopamine"));
+        if (s.getInt(DfKeys.HEALTHY_CALM_SECONDS) > 0) s.putInt(DfKeys.HEALTHY_CALM_SECONDS, s.getInt(DfKeys.HEALTHY_CALM_SECONDS) - 1);
+        applyDopamineEffects(p, s.getInt(DfKeys.DOPAMINE));
         for (String timer : SECOND_TIMERS)
             if (s.getInt(timer) > 0) s.putInt(timer, s.getInt(timer) - 1);
-        if (!s.getBoolean("freedom") && !s.getBoolean("diBargain") && !GreyWorld.inside(p) &&
-            !NazarArena.inside(p) && hasPhone(p) && s.getInt("addiction") >= 25 && !s.getBoolean("storyAddictionNotice")) {
-            s.putBoolean("storyAddictionNotice", true);
+        if (!s.getBoolean(DfKeys.FREEDOM) && !s.getBoolean(DfKeys.DI_BARGAIN) && !GreyWorld.inside(p) &&
+            !NazarArena.inside(p) && hasPhone(p) && s.getInt(DfKeys.ADDICTION) >= 25 && !s.getBoolean(DfKeys.STORY_ADDICTION_NOTICE)) {
+            s.putBoolean(DfKeys.STORY_ADDICTION_NOTICE, true);
             storyOctopus(p, "Обычные впечатления начинают надоедать? Мы всегда рядом, когда захочется чего-то нового.");
         }
-        if (s.getBoolean("diBargain") && !GreyWorld.inside(p) && !NazarArena.inside(p)) {
-            int timer = s.getInt("octopusMessageTimer");
+        if (s.getBoolean(DfKeys.DI_BARGAIN) && !GreyWorld.inside(p) && !NazarArena.inside(p)) {
+            int timer = s.getInt(DfKeys.OCTOPUS_MESSAGE_TIMER);
             if (timer <= 0 && hasPhone(p)) {
                 String[] messages = {
                     "Мы знаем, что мир поблек. В нашем магазине есть то, что вернёт ему краски.",
                     "Наш особый состав уже ждёт вас. Закажите его в переписке с нами.",
                     "Немного цвета никогда не помешает. Загляните в наш магазин."
                 };
-                String text = messages[Math.floorMod(s.getInt("octopusMessageIndex"), messages.length)];
-                s.putInt("octopusMessageIndex", s.getInt("octopusMessageIndex") + 1);
+                String text = messages[Math.floorMod(s.getInt(DfKeys.OCTOPUS_MESSAGE_INDEX), messages.length)];
+                s.putInt(DfKeys.OCTOPUS_MESSAGE_INDEX, s.getInt(DfKeys.OCTOPUS_MESSAGE_INDEX) + 1);
                 storyOctopus(p, text);
-                s.putInt("octopusMessageTimer", 300);
-            } else if (timer > 0) s.putInt("octopusMessageTimer", timer - 1);
+                s.putInt(DfKeys.OCTOPUS_MESSAGE_TIMER, 300);
+            } else if (timer > 0) s.putInt(DfKeys.OCTOPUS_MESSAGE_TIMER, timer - 1);
         }
-        if (s.getBoolean("freedom") && !s.getBoolean("storyEpilogueDone") && !GreyWorld.inside(p) && !NazarArena.inside(p)) {
-            int elapsed = s.getInt("storyEpilogueSeconds") + 1;
-            s.putInt("storyEpilogueSeconds", elapsed);
+        if (s.getBoolean(DfKeys.FREEDOM) && !s.getBoolean(DfKeys.STORY_EPILOGUE_DONE) && !GreyWorld.inside(p) && !NazarArena.inside(p)) {
+            int elapsed = s.getInt(DfKeys.STORY_EPILOGUE_SECONDS) + 1;
+            s.putInt(DfKeys.STORY_EPILOGUE_SECONDS, elapsed);
             if (elapsed >= 60) {
-                s.putBoolean("storyEpilogueDone", true);
+                s.putBoolean(DfKeys.STORY_EPILOGUE_DONE, true);
                 p.sendSystemMessage(Component.literal("Прошла минута. Ветер, шаги, обычные звуки мира — и больше никакой шкалы, за которой нужно следить."));
                 p.sendSystemMessage(Component.literal("Свобода? Возможно, это только начало."));
                 p.playNotifySound(SoundEvents.PLAYER_LEVELUP, SoundSource.AMBIENT, .3f, 1.2f);
             }
         }
-        if (s.getInt("sugarVisionSeconds") > 0) s.putInt("sugarVisionSeconds", s.getInt("sugarVisionSeconds") - 1);
+        if (s.getInt(DfKeys.SUGAR_VISION_SECONDS) > 0) s.putInt(DfKeys.SUGAR_VISION_SECONDS, s.getInt(DfKeys.SUGAR_VISION_SECONDS) - 1);
         deliverOrder(p, s);
         advanceSession(p, s);
         // Player-local online clock: rewards expire individually after a sliding 60-second window.
-        s.putLong("naturalClock", s.getLong("naturalClock") + 1);
-        int seconds = s.getInt("seconds") + 1;
+        s.putLong(DfKeys.NATURAL_CLOCK, s.getLong(DfKeys.NATURAL_CLOCK) + 1);
+        int seconds = s.getInt(DfKeys.SECONDS) + 1;
         if (seconds >= 30) seconds = 0;
-        s.putInt("seconds", seconds);
+        s.putInt(DfKeys.SECONDS, seconds);
         if (GreyWorld.inside(p)) { PhoneNetwork.sync(p); return; }
-        boolean spotifyPlaying = s.getBoolean("spotifyActive") &&
-            !s.getBoolean("spotifyPaused") && s.getInt("spotifyLease") > 0 && !NazarArena.inside(p);
+        boolean spotifyPlaying = s.getBoolean(DfKeys.SPOTIFY_ACTIVE) &&
+            !s.getBoolean(DfKeys.SPOTIFY_PAUSED) && s.getInt(DfKeys.SPOTIFY_LEASE) > 0 && !NazarArena.inside(p);
         boolean phonePresent = hasPhone(p);
-        if (s.getBoolean("freedom")) {
-            if (!showHappinessBar) s.putInt("dopamine", 60);
+        if (s.getBoolean(DfKeys.FREEDOM)) {
+            if (!showHappinessBar) s.putInt(DfKeys.DOPAMINE, 60);
         } else if (showHappinessBar) {
             // Happiness temporarily replaces dopamine one-for-one, so normal decay is paused.
-            s.putInt("dopamineDrainSeconds", 0);
+            s.putInt(DfKeys.DOPAMINE_DRAIN_SECONDS, 0);
         } else if (!phonePresent) {
             // The rapid tick-based drain above replaces the normal phone-present decay.
-            s.putInt("dopamineDrainSeconds", 0);
+            s.putInt(DfKeys.DOPAMINE_DRAIN_SECONDS, 0);
         } else if (!spotifyPlaying && !DigitalDetoxSafeBlock.isLocked(s)) {
             // With the phone present, decay remains scaled by addiction and ServerConfig, slowed by healthy food.
-            int addiction = Math.clamp(s.getInt("addiction"), 0, 100);
-            int originalInterval = s.getBoolean("diBargain") ? 12 : 12 - 9 * addiction / 100;
+            int addiction = Math.clamp(s.getInt(DfKeys.ADDICTION), 0, 100);
+            int originalInterval = s.getBoolean(DfKeys.DI_BARGAIN) ? 12 : 12 - 9 * addiction / 100;
             double mult = Math.max(0.25, ServerConfig.dopamineDecayMultiplier());
-            if (s.getInt("healthyCalmSeconds") > 0) mult *= 0.5;
+            if (s.getInt(DfKeys.HEALTHY_CALM_SECONDS) > 0) mult *= 0.5;
             mult *= NutritionSystem.fatDopamineDecayMultiplier(NutritionSystem.potassiumMg(s));
             int interval = Math.max(1, (int) Math.round(originalInterval / mult));
-            int elapsed = s.getInt("dopamineDrainSeconds") + 1;
+            int elapsed = s.getInt(DfKeys.DOPAMINE_DRAIN_SECONDS) + 1;
             if (elapsed >= interval) {
-                s.putInt("dopamine", Math.max(0, s.getInt("dopamine") - 1));
+                s.putInt(DfKeys.DOPAMINE, Math.max(0, s.getInt(DfKeys.DOPAMINE) - 1));
                 elapsed = 0;
             }
-            s.putInt("dopamineDrainSeconds", elapsed);
+            s.putInt(DfKeys.DOPAMINE_DRAIN_SECONDS, elapsed);
         }
-        if (!s.getBoolean("freedom") && !showHappinessBar) {
-            int dopamine = s.getInt("dopamine");
+        if (!s.getBoolean(DfKeys.FREEDOM) && !showHappinessBar) {
+            int dopamine = s.getInt(DfKeys.DOPAMINE);
             int band = dopamine < 9 ? 2 : dopamine <= 25 ? 1 : 0;
-            int previousBand = s.getInt("dopamineWarningBand");
+            int previousBand = s.getInt(DfKeys.DOPAMINE_WARNING_BAND);
             if (band > previousBand) p.sendSystemMessage(Component.literal(band == 2
                 ? "Дофамин критически низкий: " + dopamine + "%!"
                 : "Дофамина осталось мало: " + dopamine + "%."));
-            s.putInt("dopamineWarningBand", band);
+            s.putInt(DfKeys.DOPAMINE_WARNING_BAND, band);
         } else if (showHappinessBar) {
-            s.putInt("dopamineWarningBand", 0);
+            s.putInt(DfKeys.DOPAMINE_WARNING_BAND, 0);
         }
         PhoneNetwork.sync(p);
-        if (ticks >= 1200) s.putInt("ticks", 0);
+        if (ticks >= 1200) s.putInt(DfKeys.TICKS, 0);
     }
 
     static int sugarPrice(int type, CompoundTag s) {
@@ -2301,26 +2301,26 @@ public final class DFcraft {
     }
 
     private static void confirmOrder(ServerPlayer p, CompoundTag s) {
-        int type = s.getInt("orderConfirm");
-        s.putInt("orderConfirm", 0);
+        int type = s.getInt(DfKeys.ORDER_CONFIRM);
+        s.putInt(DfKeys.ORDER_CONFIRM, 0);
         int price = sugarPrice(type, s);
-        if (price == 0 || s.getInt("order") != 0) {
+        if (price == 0 || s.getInt(DfKeys.ORDER) != 0) {
             message(p, "Нет доступного заказа для подтверждения.");
             return;
         }
-        int dfc = Math.max(0, s.getInt("dfCoins"));
+        int dfc = Math.max(0, s.getInt(DfKeys.DF_COINS));
         if (dfc < price) {
             message(p, "Октопус принимает только DFC. Нужно " + price + " DFC, у вас " + dfc + ". Намайньте в приложении «Крипта».");
             return;
         }
-        s.putInt("dfCoins", dfc - price);
+        s.putInt(DfKeys.DF_COINS, dfc - price);
         p.getInventory().setChanged();
-        s.putInt("order", type);
-        s.putInt("deliveryTimer", 30);
-        message(p, s.getBoolean("diBargain") ? "Заказ принят. Скоро сообщим координаты." : "Заказ принят. Доставка через 30 секунд игры.");
-        octopusLine(s, s.getBoolean("diBargain") ? "OCTOPUS: Подготовим тайник и пришлём координаты через 30 секунд." : "OCTOPUS: Заказ принят. Доставим через 30 секунд игры.");
-        int purchases = s.getInt("octopusPurchases") + 1;
-        s.putInt("octopusPurchases", purchases);
+        s.putInt(DfKeys.ORDER, type);
+        s.putInt(DfKeys.DELIVERY_TIMER, 30);
+        message(p, s.getBoolean(DfKeys.DI_BARGAIN) ? "Заказ принят. Скоро сообщим координаты." : "Заказ принят. Доставка через 30 секунд игры.");
+        octopusLine(s, s.getBoolean(DfKeys.DI_BARGAIN) ? "OCTOPUS: Подготовим тайник и пришлём координаты через 30 секунд." : "OCTOPUS: Заказ принят. Доставим через 30 секунд игры.");
+        int purchases = s.getInt(DfKeys.OCTOPUS_PURCHASES) + 1;
+        s.putInt(DfKeys.OCTOPUS_PURCHASES, purchases);
         String purchaseKey = type == 1 ? "sparkPurchases" : type == 2 ? "wavePurchases" : "blackPurchases";
         s.putInt(purchaseKey, s.getInt(purchaseKey) + 1);
         String reply = purchases == 1 ? "Спасибо за доверие. Надеемся, тебе станет легче." :
@@ -2331,10 +2331,10 @@ public final class DFcraft {
     }
 
     private static void deliverOrder(ServerPlayer p, CompoundTag s) {
-        int type = s.getInt("order");
+        int type = s.getInt(DfKeys.ORDER);
         if (type == 0) return;
-        int time = s.getInt("deliveryTimer");
-        if (time > 0) { s.putInt("deliveryTimer", time - 1); return; }
+        int time = s.getInt(DfKeys.DELIVERY_TIMER);
+        if (time > 0) { s.putInt(DfKeys.DELIVERY_TIMER, time - 1); return; }
         Item item = switch (type) {
             case 1 -> SPARK.get();
             case 2 -> WAVE.get();
@@ -2342,7 +2342,7 @@ public final class DFcraft {
             default -> null;
         };
         if (item == null) return;
-        if (s.getBoolean("diBargain")) {
+        if (s.getBoolean(DfKeys.DI_BARGAIN)) {
             if (GreyWorld.inside(p) || NazarArena.inside(p)) return;
             var level = (net.minecraft.server.level.ServerLevel)p.level();
             for (int attempt = 0; attempt < 80; attempt++) {
@@ -2362,7 +2362,7 @@ public final class DFcraft {
                     parcel.setUnlimitedLifetime();
                     parcel.setTarget(p.getUUID());
                     if (!level.addFreshEntity(parcel)) continue;
-                    s.putInt("order", 0);
+                    s.putInt(DfKeys.ORDER, 0);
                     String location = x + ", " + pos.getY() + ", " + z;
                     String note = "OCTOPUS: Заказ оставлен неподалёку: " + location + " (" + level.dimension().location() + "). Ищите подсвеченную наркоту.";
                     message(p, "Заказ на координатах: " + location);
@@ -2373,11 +2373,11 @@ public final class DFcraft {
                 }
             }
             // Keep the paid order and retry when the player reaches suitable loaded terrain.
-            s.putInt("deliveryTimer", 10);
+            s.putInt(DfKeys.DELIVERY_TIMER, 10);
             return;
         }
         if (p.getInventory().add(new ItemStack(item))) {
-            s.putInt("order", 0);
+            s.putInt(DfKeys.ORDER, 0);
             message(p, "OCTOPUS доставил ваш заказ.");
             octopusLine(s, "OCTOPUS: Заказ доставлен в инвентарь. Спасибо, что выбрали нас.");
         }
@@ -2439,7 +2439,7 @@ public final class DFcraft {
         removeDanilaPodStacks(player, token);
         s.remove(DANILA_POD_TOKEN_STATE);
         s.remove(DANILA_POD_EXPIRY_STATE);
-        s.putBoolean("danilaPodSmoked", false);
+        s.putBoolean(DfKeys.DANILA_POD_SMOKED, false);
         clearOwnedEffects(danilaPodEffects, player);
         if (notify) message(player, "Срок кремового «Подика Данила» истёк; предмет убран.");
         return true;
@@ -2474,7 +2474,7 @@ public final class DFcraft {
         }
         s.putUUID(DANILA_POD_TOKEN_STATE, token);
         s.putLong(DANILA_POD_EXPIRY_STATE, expiresAt);
-        s.putBoolean("danilaPodSmoked", false);
+        s.putBoolean(DfKeys.DANILA_POD_SMOKED, false);
         message(player, "Вы получили кремовый «Подик Данила». Срок — 3 игровых дня. Одно курение: до +40 дофамина и примерно +13,33 п.п. зависимости, сопротивление I и ночное зрение до конца срока; восстановление замедлится вдвое на 5 минут.");
         return 1;
     }
@@ -2486,8 +2486,8 @@ public final class DFcraft {
     private static void smokePod(ServerPlayer player, boolean danilaFlavor) {
         var level = (ServerLevel) player.level();
         CompoundTag s = state(player);
-        s.putInt("vapeExhaleTicks", 16);
-        s.putBoolean("vapeExhaleDanila", danilaFlavor);
+        s.putInt(DfKeys.VAPE_EXHALE_TICKS, 16);
+        s.putBoolean(DfKeys.VAPE_EXHALE_DANILA, danilaFlavor);
         emitVaporBillow(level, player, danilaFlavor);
         Vec3 look = player.getLookAngle();
         Vec3 mouth = player.getEyePosition().add(look.scale(0.38)).subtract(0, 0.14, 0);
@@ -2531,31 +2531,31 @@ public final class DFcraft {
             if (!(player instanceof ServerPlayer p)) return InteractionResultHolder.sidedSuccess(stack, level.isClientSide());
             CompoundTag s = state(p);
             if (GreyWorld.inside(p)) { message(p, "Наркота здесь не действует."); return InteractionResultHolder.fail(stack); }
-            if (s.getInt("sugarCooldown") > 0) {
+            if (s.getInt(DfKeys.SUGAR_COOLDOWN) > 0) {
                 message(p, "Наркоту пока нельзя использовать снова.");
                 return InteractionResultHolder.fail(stack);
             }
-            if (s.getInt("sugarConfirmTimer") <= 0 || s.getInt("sugarConfirmKind") != kind + 1) {
-                s.putInt("sugarConfirmKind", kind + 1);
-                s.putInt("sugarConfirmTimer", 10);
+            if (s.getInt(DfKeys.SUGAR_CONFIRM_TIMER) <= 0 || s.getInt(DfKeys.SUGAR_CONFIRM_KIND) != kind + 1) {
+                s.putInt(DfKeys.SUGAR_CONFIRM_KIND, kind + 1);
+                s.putInt(DfKeys.SUGAR_CONFIRM_TIMER, 10);
                 message(p, "Наркота затруднит восстановление. Используйте ещё раз в течение 10 секунд для подтверждения.");
                 return InteractionResultHolder.consume(stack);
             }
-            s.putInt("sugarConfirmTimer", 0);
-            s.putInt("sugarConfirmKind", 0);
-            if (!s.getBoolean("freedom")) addToleratedDopamine(s, "sugar", dopamine);
+            s.putInt(DfKeys.SUGAR_CONFIRM_TIMER, 0);
+            s.putInt(DfKeys.SUGAR_CONFIRM_KIND, 0);
+            if (!s.getBoolean(DfKeys.FREEDOM)) addToleratedDopamine(s, "sugar", dopamine);
             addAddiction(s, addiction);
-            s.putInt("sugarCooldown", 90);
-            s.putInt("sugarRecovery", 300);
+            s.putInt(DfKeys.SUGAR_COOLDOWN, 90);
+            s.putInt(DfKeys.SUGAR_RECOVERY, 300);
 
             int boostedSeconds = switch (kind) {
                 case 0 -> 20 * SUGAR_EFFECT_DURATION_MULTIPLIER;
                 case 1 -> 30 * SUGAR_EFFECT_DURATION_MULTIPLIER;
                 default -> 60 * SUGAR_EFFECT_DURATION_MULTIPLIER;
             };
-            int happiness = Math.clamp(s.getInt("sugarVisionSeconds"), 0, HAPPINESS_BAR_MAX_SECONDS);
+            int happiness = Math.clamp(s.getInt(DfKeys.SUGAR_VISION_SECONDS), 0, HAPPINESS_BAR_MAX_SECONDS);
             happiness = Math.min(HAPPINESS_BAR_MAX_SECONDS, happiness + boostedSeconds);
-            s.putInt("sugarVisionSeconds", happiness);
+            s.putInt(DfKeys.SUGAR_VISION_SECONDS, happiness);
             mirrorHappinessToDopamine(s);
             String effectTimer = switch (kind) {
                 case 0 -> "sparkEffectSeconds";
@@ -2564,7 +2564,7 @@ public final class DFcraft {
             };
             s.putInt(effectTimer, Math.min(HAPPINESS_BAR_MAX_SECONDS,
                 Math.max(0, s.getInt(effectTimer)) + boostedSeconds));
-            s.putBoolean("happinessBarConverted", false);
+            s.putBoolean(DfKeys.HAPPINESS_BAR_CONVERTED, false);
             applyHappinessEffects(p, s);
             if (!p.getAbilities().instabuild) stack.shrink(1);
             String effectName = switch (kind) {
@@ -2617,8 +2617,8 @@ public final class DFcraft {
             }
             CompoundTag s = state(p);
             PodikReward reward = applyPodikReward(s, "nazar_pod", NAZAR_POD_DOPAMINE_BASE, NAZAR_POD_ADDICTION_BASE);
-            int seconds = Math.min(180, Math.max(0, s.getInt("nazarPodSeconds")) + 30);
-            s.putInt("nazarPodSeconds", seconds);
+            int seconds = Math.min(180, Math.max(0, s.getInt(DfKeys.NAZAR_POD_SECONDS)) + 30);
+            s.putInt(DfKeys.NAZAR_POD_SECONDS, seconds);
             applyNazarPodEffects(p, s);
             boolean burnedOut = false;
             if (!p.getAbilities().instabuild) {
@@ -2689,12 +2689,12 @@ public final class DFcraft {
                 message(p, "Этот Подик Данила просрочен или выдан другому игроку. Запросите новый у Данила (ПКМ с Водкой «Хаски»).");
                 return InteractionResultHolder.fail(stack);
             }
-            if (s.getBoolean("danilaPodSmoked")) {
+            if (s.getBoolean(DfKeys.DANILA_POD_SMOKED)) {
                 message(p, "Этот Подик Данила уже раскурен; его срок всё равно истечёт через 3 игровых дня после выдачи.");
                 return InteractionResultHolder.fail(stack);
             }
             PodikReward reward = applyPodikReward(s, "danila_pod", DANILA_POD_DOPAMINE_BASE, DANILA_POD_ADDICTION_BASE);
-            s.putBoolean("danilaPodSmoked", true);
+            s.putBoolean(DfKeys.DANILA_POD_SMOKED, true);
             applyDanilaPodEffects(p, s);
             smokePod(p, true);
             long remainingTicks = s.getLong(DANILA_POD_EXPIRY_STATE) - now;

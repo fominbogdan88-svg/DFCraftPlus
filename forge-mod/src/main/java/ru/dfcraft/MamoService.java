@@ -40,10 +40,10 @@ public final class MamoService {
             .then(Commands.literal("task").executes(context -> {
                 ServerPlayer player = context.getSource().getPlayerOrException();
                 CompoundTag state = DFcraft.state(player);
-                if (state.getBoolean("mamoPunished")) {
-                    say(player, "Мамо ждёт ещё " + Math.max(0, state.getInt("mamoApologiesRequiredCurrent") -
-                        state.getInt("mamoApologiesSinceViolation")) + " извинений: /mamo apologize.");
-                } else if (state.getBoolean("mamoTaskActive")) {
+                if (state.getBoolean(DfKeys.MAMO_PUNISHED)) {
+                    say(player, "Мамо ждёт ещё " + Math.max(0, state.getInt(DfKeys.MAMO_APOLOGIES_REQUIRED_CURRENT) -
+                        state.getInt(DfKeys.MAMO_APOLOGIES_SINCE_VIOLATION)) + " извинений: /mamo apologize.");
+                } else if (state.getBoolean(DfKeys.MAMO_TASK_ACTIVE)) {
                     showTask(player, state);
                 } else {
                     assignTask(player, state);
@@ -59,7 +59,7 @@ public final class MamoService {
     public void login(PlayerEvent.PlayerLoggedInEvent event) {
         if (!(event.getEntity() instanceof ServerPlayer player)) return;
         CompoundTag state = DFcraft.state(player);
-        if (!state.contains("mamoNextVisitSeconds")) state.putInt("mamoNextVisitSeconds", FIRST_VISIT_SECONDS);
+        if (!state.contains(DfKeys.MAMO_NEXT_VISIT_SECONDS)) state.putInt(DfKeys.MAMO_NEXT_VISIT_SECONDS, FIRST_VISIT_SECONDS);
     }
 
     @SubscribeEvent
@@ -67,38 +67,38 @@ public final class MamoService {
         if (!(event.player instanceof ServerPlayer player) || player.tickCount % 20 != 0) return;
         CompoundTag state = DFcraft.state(player);
 
-        if (state.getBoolean("mamoPunished")) enforceConfiscation(player, state);
-        if (state.getBoolean("mamoTaskActive") && !GreyWorld.inside(player) && !NazarArena.inside(player)) {
-            int remaining = state.getInt("mamoTaskSeconds") - 1;
-            state.putInt("mamoTaskSeconds", Math.max(0, remaining));
+        if (state.getBoolean(DfKeys.MAMO_PUNISHED)) enforceConfiscation(player, state);
+        if (state.getBoolean(DfKeys.MAMO_TASK_ACTIVE) && !GreyWorld.inside(player) && !NazarArena.inside(player)) {
+            int remaining = state.getInt(DfKeys.MAMO_TASK_SECONDS) - 1;
+            state.putInt(DfKeys.MAMO_TASK_SECONDS, Math.max(0, remaining));
             if (remaining <= 0) {
                 violate(player, state, "Время задания истекло.");
                 return;
             }
         }
 
-        int bossRetry = state.getInt("mamoBossRetrySeconds");
-        if (bossRetry > 0) state.putInt("mamoBossRetrySeconds", bossRetry - 1);
+        int bossRetry = state.getInt(DfKeys.MAMO_BOSS_RETRY_SECONDS);
+        if (bossRetry > 0) state.putInt(DfKeys.MAMO_BOSS_RETRY_SECONDS, bossRetry - 1);
         else maybeStartBoss(player, state);
-        if (state.getBoolean("mamoArcComplete") || state.getBoolean("mamoBossTriggered") ||
-            state.getBoolean("nazarActive") || player.isCreative() || player.isSpectator() ||
+        if (state.getBoolean(DfKeys.MAMO_ARC_COMPLETE) || state.getBoolean(DfKeys.MAMO_BOSS_TRIGGERED) ||
+            state.getBoolean(DfKeys.NAZAR_ACTIVE) || player.isCreative() || player.isSpectator() ||
             !player.isAlive() || GreyWorld.inside(player) || NazarArena.inside(player)) return;
 
-        int visitSeconds = state.contains("mamoNextVisitSeconds")
-            ? state.getInt("mamoNextVisitSeconds") : FIRST_VISIT_SECONDS;
+        int visitSeconds = state.contains(DfKeys.MAMO_NEXT_VISIT_SECONDS)
+            ? state.getInt(DfKeys.MAMO_NEXT_VISIT_SECONDS) : FIRST_VISIT_SECONDS;
         if (visitSeconds > 0) {
-            state.putInt("mamoNextVisitSeconds", visitSeconds - 1);
+            state.putInt(DfKeys.MAMO_NEXT_VISIT_SECONDS, visitSeconds - 1);
             return;
         }
         if (hasNearbyMamo(player)) {
-            state.putInt("mamoNextVisitSeconds", 30);
+            state.putInt(DfKeys.MAMO_NEXT_VISIT_SECONDS, 30);
             return;
         }
         if (spawnMamo(player)) {
-            state.putInt("mamoNextVisitSeconds", REPEAT_VISIT_SECONDS);
+            state.putInt(DfKeys.MAMO_NEXT_VISIT_SECONDS, REPEAT_VISIT_SECONDS);
             say(player, "Мамо пришла. Подойдите и нажмите ПКМ, чтобы получить задание.");
         } else {
-            state.putInt("mamoNextVisitSeconds", 10);
+            state.putInt(DfKeys.MAMO_NEXT_VISIT_SECONDS, 10);
         }
     }
 
@@ -108,12 +108,12 @@ public final class MamoService {
             say(player, "Мамо сейчас не может поговорить с вами.");
             return;
         }
-        if (state.getBoolean("mamoPunished")) {
-            say(player, "Мамо: извинись " + Math.max(1, state.getInt("mamoApologiesRequiredCurrent") -
-                state.getInt("mamoApologiesSinceViolation")) + " раз(а) — ПКМ или /mamo apologize.");
+        if (state.getBoolean(DfKeys.MAMO_PUNISHED)) {
+            say(player, "Мамо: извинись " + Math.max(1, state.getInt(DfKeys.MAMO_APOLOGIES_REQUIRED_CURRENT) -
+                state.getInt(DfKeys.MAMO_APOLOGIES_SINCE_VIOLATION)) + " раз(а) — ПКМ или /mamo apologize.");
             return;
         }
-        if (!state.getBoolean("mamoTaskActive")) {
+        if (!state.getBoolean(DfKeys.MAMO_TASK_ACTIVE)) {
             assignTask(player, state);
             return;
         }
@@ -143,40 +143,40 @@ public final class MamoService {
     }
 
     private static void assignTask(ServerPlayer player, CompoundTag state) {
-        if (state.getBoolean("mamoPunished")) {
-            say(player, "Нужно ещё " + Math.max(0, state.getInt("mamoApologiesRequiredCurrent") -
-                state.getInt("mamoApologiesSinceViolation")) + " извинений: /mamo apologize.");
+        if (state.getBoolean(DfKeys.MAMO_PUNISHED)) {
+            say(player, "Нужно ещё " + Math.max(0, state.getInt(DfKeys.MAMO_APOLOGIES_REQUIRED_CURRENT) -
+                state.getInt(DfKeys.MAMO_APOLOGIES_SINCE_VIOLATION)) + " извинений: /mamo apologize.");
             return;
         }
-        if (state.getBoolean("mamoArcComplete")) {
+        if (state.getBoolean(DfKeys.MAMO_ARC_COMPLETE)) {
             say(player, "Мамо больше не выдаёт вам заданий.");
             return;
         }
         int index = player.getRandom().nextInt(TASKS.size());
-        state.putInt("mamoTaskIndex", index);
-        state.putInt("mamoTaskSeconds", TASK_DURATION_SECONDS);
-        state.putBoolean("mamoTaskActive", true);
+        state.putInt(DfKeys.MAMO_TASK_INDEX, index);
+        state.putInt(DfKeys.MAMO_TASK_SECONDS, TASK_DURATION_SECONDS);
+        state.putBoolean(DfKeys.MAMO_TASK_ACTIVE, true);
         say(player, "Мамо: принеси " + TASKS.get(index).description() +
             " за 5 минут. Вернись ко мне и нажми ПКМ. Отказ: /mamo refuse.");
     }
 
     private static void showTask(ServerPlayer player, CompoundTag state) {
-        int index = Math.clamp(state.getInt("mamoTaskIndex"), 0, TASKS.size() - 1);
+        int index = Math.clamp(state.getInt(DfKeys.MAMO_TASK_INDEX), 0, TASKS.size() - 1);
         say(player, "Задание Мамо: принести " + TASKS.get(index).description() +
-            ". Осталось " + state.getInt("mamoTaskSeconds") + " с. Вернитесь к Мамо и нажмите ПКМ.");
+            ". Осталось " + state.getInt(DfKeys.MAMO_TASK_SECONDS) + " с. Вернитесь к Мамо и нажмите ПКМ.");
     }
 
     private static void turnInTask(ServerPlayer player, CompoundTag state) {
-        int index = Math.clamp(state.getInt("mamoTaskIndex"), 0, TASKS.size() - 1);
+        int index = Math.clamp(state.getInt(DfKeys.MAMO_TASK_INDEX), 0, TASKS.size() - 1);
         Task task = TASKS.get(index);
         if (count(player, task.item()) < task.amount()) {
-            say(player, "Мамо ждёт " + task.description() + ". Осталось " + state.getInt("mamoTaskSeconds") + " с.");
+            say(player, "Мамо ждёт " + task.description() + ". Осталось " + state.getInt(DfKeys.MAMO_TASK_SECONDS) + " с.");
             return;
         }
         remove(player, task.item(), task.amount());
-        state.putBoolean("mamoTaskActive", false);
-        state.putInt("mamoTaskSeconds", 0);
-        state.putInt("mamoCompletedTasks", state.getInt("mamoCompletedTasks") + 1);
+        state.putBoolean(DfKeys.MAMO_TASK_ACTIVE, false);
+        state.putInt(DfKeys.MAMO_TASK_SECONDS, 0);
+        state.putInt(DfKeys.MAMO_COMPLETED_TASKS, state.getInt(DfKeys.MAMO_COMPLETED_TASKS) + 1);
         player.getInventory().setChanged();
         player.inventoryMenu.broadcastChanges();
         say(player, "Мамо: задание выполнено. Спасибо. Новое задание можно получить при следующем визите или командой /mamo task.");
@@ -204,26 +204,26 @@ public final class MamoService {
 
     static int apologize(ServerPlayer player) {
         CompoundTag state = DFcraft.state(player);
-        if (!state.getBoolean("mamoPunished")) {
+        if (!state.getBoolean(DfKeys.MAMO_PUNISHED)) {
             say(player, "Сейчас извиняться не за что.");
             return 0;
         }
         long nowTick = player.level().getGameTime();
-        long nextApology = state.getLong("mamoApologyNextTick");
+        long nextApology = state.getLong(DfKeys.MAMO_APOLOGY_NEXT_TICK);
         if (nowTick < nextApology) {
             say(player, "Мамо: извиняйся искренне, а не залпом. Подожди ещё "
                 + ((nextApology - nowTick + 19) / 20) + " с.");
             return 0;
         }
-        state.putLong("mamoApologyNextTick", nowTick + 20L * 20L); // 20 s between apologies
-        int localApologies = state.getInt("mamoApologiesSinceViolation") + 1;
-        state.putInt("mamoApologiesSinceViolation", localApologies);
-        state.putInt("mamoApologies", state.getInt("mamoApologies") + 1);
-        int requiredApologies = Math.max(1, state.getInt("mamoApologiesRequiredCurrent"));
+        state.putLong(DfKeys.MAMO_APOLOGY_NEXT_TICK, nowTick + 20L * 20L); // 20 s between apologies
+        int localApologies = state.getInt(DfKeys.MAMO_APOLOGIES_SINCE_VIOLATION) + 1;
+        state.putInt(DfKeys.MAMO_APOLOGIES_SINCE_VIOLATION, localApologies);
+        state.putInt(DfKeys.MAMO_APOLOGIES, state.getInt(DfKeys.MAMO_APOLOGIES) + 1);
+        int requiredApologies = Math.max(1, state.getInt(DfKeys.MAMO_APOLOGIES_REQUIRED_CURRENT));
         say(player, "Мамо: извинение принято (" + localApologies + "/" + requiredApologies + ").");
         if (localApologies >= requiredApologies) {
-            state.putBoolean("mamoPunished", false);
-            state.putInt("mamoApologiesSinceViolation", 0);
+            state.putBoolean(DfKeys.MAMO_PUNISHED, false);
+            state.putInt(DfKeys.MAMO_APOLOGIES_SINCE_VIOLATION, 0);
             restoreConfiscatedItems(player, state);
             say(player, "Мамо вернула сохранённые вещи.");
             maybeStartBoss(player, state);
@@ -233,7 +233,7 @@ public final class MamoService {
 
     private static int refuse(ServerPlayer player) {
         CompoundTag state = DFcraft.state(player);
-        if (!state.getBoolean("mamoTaskActive")) {
+        if (!state.getBoolean(DfKeys.MAMO_TASK_ACTIVE)) {
             say(player, "У вас нет активного задания Мамо.");
             return 0;
         }
@@ -243,37 +243,37 @@ public final class MamoService {
 
     private static int status(ServerPlayer player) {
         CompoundTag state = DFcraft.state(player);
-        if (state.getBoolean("mamoPunished")) {
-            say(player, "Нарушений: " + state.getInt("mamoViolations") + "/" + requiredViolations() +
-                "; извинений всего: " + state.getInt("mamoApologies") + "; нужно ещё " +
-                Math.max(0, state.getInt("mamoApologiesRequiredCurrent") - state.getInt("mamoApologiesSinceViolation")) +
+        if (state.getBoolean(DfKeys.MAMO_PUNISHED)) {
+            say(player, "Нарушений: " + state.getInt(DfKeys.MAMO_VIOLATIONS) + "/" + requiredViolations() +
+                "; извинений всего: " + state.getInt(DfKeys.MAMO_APOLOGIES) + "; нужно ещё " +
+                Math.max(0, state.getInt(DfKeys.MAMO_APOLOGIES_REQUIRED_CURRENT) - state.getInt(DfKeys.MAMO_APOLOGIES_SINCE_VIOLATION)) +
                 " извинений для возврата вещей.");
-        } else if (state.getBoolean("mamoTaskActive")) showTask(player, state);
-        else say(player, "Нарушений: " + state.getInt("mamoViolations") + "/" + requiredViolations() +
-            "; извинений: " + state.getInt("mamoApologies") + ". Следующий визит Мамо — примерно через " +
-            state.getInt("mamoNextVisitSeconds") + " с. Команда /mamo task выдаёт задание.");
+        } else if (state.getBoolean(DfKeys.MAMO_TASK_ACTIVE)) showTask(player, state);
+        else say(player, "Нарушений: " + state.getInt(DfKeys.MAMO_VIOLATIONS) + "/" + requiredViolations() +
+            "; извинений: " + state.getInt(DfKeys.MAMO_APOLOGIES) + ". Следующий визит Мамо — примерно через " +
+            state.getInt(DfKeys.MAMO_NEXT_VISIT_SECONDS) + " с. Команда /mamo task выдаёт задание.");
         return 1;
     }
 
     private static void violate(ServerPlayer player, CompoundTag state, String reason) {
-        if (state.getBoolean("mamoPunished")) return;
-        state.putBoolean("mamoTaskActive", false);
-        state.putInt("mamoTaskSeconds", 0);
-        state.putInt("mamoViolations", state.getInt("mamoViolations") + 1);
-        state.putBoolean("mamoPunished", true);
-        state.putInt("mamoApologiesSinceViolation", 0);
-        int apologiesAlreadyMade = Math.max(0, state.getInt("mamoApologies"));
-        state.putInt("mamoApologiesRequiredCurrent",
+        if (state.getBoolean(DfKeys.MAMO_PUNISHED)) return;
+        state.putBoolean(DfKeys.MAMO_TASK_ACTIVE, false);
+        state.putInt(DfKeys.MAMO_TASK_SECONDS, 0);
+        state.putInt(DfKeys.MAMO_VIOLATIONS, state.getInt(DfKeys.MAMO_VIOLATIONS) + 1);
+        state.putBoolean(DfKeys.MAMO_PUNISHED, true);
+        state.putInt(DfKeys.MAMO_APOLOGIES_SINCE_VIOLATION, 0);
+        int apologiesAlreadyMade = Math.max(0, state.getInt(DfKeys.MAMO_APOLOGIES));
+        state.putInt(DfKeys.MAMO_APOLOGIES_REQUIRED_CURRENT,
             Math.max(1, REQUIRED_APOLOGIES - Math.min(REQUIRED_APOLOGIES, apologiesAlreadyMade)));
-        state.putInt("mamoNextVisitSeconds", 30);
+        state.putInt(DfKeys.MAMO_NEXT_VISIT_SECONDS, 30);
         player.closeContainer();
         confiscateInventory(player, state);
-        say(player, "Мамо: " + reason + " Нарушение " + state.getInt("mamoViolations") +
+        say(player, "Мамо: " + reason + " Нарушение " + state.getInt(DfKeys.MAMO_VIOLATIONS) +
             "/" + requiredViolations() + ". Я забираю вещи. Чтобы вернуть их, извинись " +
-            state.getInt("mamoApologiesRequiredCurrent") + " раз(а): /mamo apologize.");
-        if (state.getInt("mamoViolations") >= requiredViolations()) {
-            state.putBoolean("mamoPunished", false);
-            state.putInt("mamoApologiesSinceViolation", 0);
+            state.getInt(DfKeys.MAMO_APOLOGIES_REQUIRED_CURRENT) + " раз(а): /mamo apologize.");
+        if (state.getInt(DfKeys.MAMO_VIOLATIONS) >= requiredViolations()) {
+            state.putBoolean(DfKeys.MAMO_PUNISHED, false);
+            state.putInt(DfKeys.MAMO_APOLOGIES_SINCE_VIOLATION, 0);
             restoreConfiscatedItems(player, state);
             maybeStartBoss(player, state);
         }
@@ -287,7 +287,7 @@ public final class MamoService {
             if (stack.isEmpty()) continue;
             if (stack.is(DFcraft.PHONE.get())) continue; // the phone is part of the main story, Mamo takes the rest
             CompoundTag entry = new CompoundTag();
-            entry.putInt("slot", slot);
+            entry.putInt(DfKeys.SLOT, slot);
             entry.put("stack", stack.save(player.registryAccess()));
             saved.add(entry);
             inventory.setItem(slot, ItemStack.EMPTY);
@@ -307,27 +307,27 @@ public final class MamoService {
         var inventory = player.getInventory();
         for (int i = 0; i < saved.size(); i++) {
             CompoundTag entry = saved.getCompound(i);
-            ItemStack stack = ItemStack.parseOptional(player.registryAccess(), entry.getCompound("stack"));
+            ItemStack stack = ItemStack.parseOptional(player.registryAccess(), entry.getCompound(DfKeys.STACK));
             if (stack.isEmpty()) continue;
-            int slot = entry.getInt("slot");
+            int slot = entry.getInt(DfKeys.SLOT);
             if (slot >= 0 && slot < inventory.getContainerSize() && inventory.getItem(slot).isEmpty())
                 inventory.setItem(slot, stack);
             else if (!inventory.add(stack)) player.drop(stack, false);
         }
-        state.remove("mamoConfiscatedItems");
+        state.remove(DfKeys.MAMO_CONFISCATED_ITEMS);
         inventory.setChanged();
         player.inventoryMenu.broadcastChanges();
     }
 
     private static void maybeStartBoss(ServerPlayer player, CompoundTag state) {
-        if (state.getBoolean("mamoArcComplete") || state.getBoolean("mamoBossTriggered") ||
-            state.getBoolean("mamoPunished") || state.getBoolean("nazarActive") ||
-            state.getInt("mamoViolations") < requiredViolations() ||
-            state.getInt("mamoBossRetrySeconds") > 0 || !player.isAlive() || player.isCreative() || player.isSpectator() ||
+        if (state.getBoolean(DfKeys.MAMO_ARC_COMPLETE) || state.getBoolean(DfKeys.MAMO_BOSS_TRIGGERED) ||
+            state.getBoolean(DfKeys.MAMO_PUNISHED) || state.getBoolean(DfKeys.NAZAR_ACTIVE) ||
+            state.getInt(DfKeys.MAMO_VIOLATIONS) < requiredViolations() ||
+            state.getInt(DfKeys.MAMO_BOSS_RETRY_SECONDS) > 0 || !player.isAlive() || player.isCreative() || player.isSpectator() ||
             GreyWorld.inside(player) || NazarArena.inside(player)) return;
         if (NazarArena.startFromMamo(player) == 1) {
-            state.putBoolean("mamoBossTriggered", true);
-            state.putBoolean("mamoTaskActive", false);
+            state.putBoolean(DfKeys.MAMO_BOSS_TRIGGERED, true);
+            state.putBoolean(DfKeys.MAMO_TASK_ACTIVE, false);
             say(player, "Три провала задания Момо/Мамо позади! Батёк вызывает вас на Дачу Назара!");
         }
     }

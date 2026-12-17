@@ -13,7 +13,7 @@ public final class NazarResults extends SavedData {
     private final Set<UUID> won = new HashSet<>();
     private static NazarResults load(CompoundTag tag, HolderLookup.Provider registries) {
         NazarResults result = new NazarResults();
-        CompoundTag victories = tag.getCompound("victories");
+        CompoundTag victories = tag.getCompound(DfKeys.VICTORIES);
         for (String id : victories.getAllKeys()) {
             try { if (victories.getBoolean(id)) result.won.add(UUID.fromString(id)); }
             catch (IllegalArgumentException ignored) { }

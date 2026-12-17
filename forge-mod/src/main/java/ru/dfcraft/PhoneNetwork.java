@@ -376,61 +376,61 @@ public final class PhoneNetwork {
 
     public static void sync(ServerPlayer p) {
         var s = DFcraft.state(p);
-        String visibleSession = s.getString("session");
-        int visibleTimer = s.getInt("sessionTimer");
-        var sessions = s.getCompound("sessions");
-        if (sessions.contains("dota")) {
+        String visibleSession = s.getString(DfKeys.SESSION);
+        int visibleTimer = s.getInt(DfKeys.SESSION_TIMER);
+        var sessions = s.getCompound(DfKeys.SESSIONS);
+        if (sessions.contains(DfKeys.DOTA)) {
             visibleSession = "dota";
-            visibleTimer = sessions.getInt("dota");
-        } else if (sessions.contains("adult")) {
+            visibleTimer = sessions.getInt(DfKeys.DOTA);
+        } else if (sessions.contains(DfKeys.ADULT)) {
             visibleSession = "adult";
-            visibleTimer = sessions.getInt("adult");
-        } else if (s.getBoolean("spotifyActive")) {
+            visibleTimer = sessions.getInt(DfKeys.ADULT);
+        } else if (s.getBoolean(DfKeys.SPOTIFY_ACTIVE)) {
             visibleSession = "spotify";
-            visibleTimer = s.getInt("spotifyTimer");
+            visibleTimer = s.getInt(DfKeys.SPOTIFY_TIMER);
         }
-        boolean adultActive = sessions.contains("adult") || s.getString("session").equals("adult");
-        int adultTimer = sessions.contains("adult") ? sessions.getInt("adult") :
-            s.getString("session").equals("adult") ? s.getInt("sessionTimer") : 0;
+        boolean adultActive = sessions.contains(DfKeys.ADULT) || s.getString(DfKeys.SESSION).equals("adult");
+        int adultTimer = sessions.contains(DfKeys.ADULT) ? sessions.getInt(DfKeys.ADULT) :
+            s.getString(DfKeys.SESSION).equals("adult") ? s.getInt(DfKeys.SESSION_TIMER) : 0;
         MomoTaxiService.TaxiView taxi = MomoTaxiService.view(p);
-        int mmr = s.contains("dotaMmr") ? s.getInt("dotaMmr") : 1000;
-        int gpu = Math.clamp(s.getInt("gpuLevel"), 1, 5);
+        int mmr = s.contains(DfKeys.DOTA_MMR) ? s.getInt(DfKeys.DOTA_MMR) : 1000;
+        int gpu = Math.clamp(s.getInt(DfKeys.GPU_LEVEL), 1, 5);
         State state = new State(
-            s.getBoolean("freedom") ? -1 : s.getInt("dopamine"), s.getString("phoneStatus"), visibleSession,
-            visibleTimer, s.getInt("cooldown"), s.getInt("views"), s.getInt("dotaChoice"),
-            s.getInt("dotaStep"), s.getBoolean("dotaCompleted"), s.getString("octopusChat"),
-            s.getString("doubleWhopperChat"), s.getBoolean("spotifyActive"), s.getBoolean("spotifyPaused"),
-            s.getBoolean("diBargain"), s.getInt("sugarVisionSeconds") > 0,
+            s.getBoolean(DfKeys.FREEDOM) ? -1 : s.getInt(DfKeys.DOPAMINE), s.getString(DfKeys.PHONE_STATUS), visibleSession,
+            visibleTimer, s.getInt(DfKeys.COOLDOWN), s.getInt(DfKeys.VIEWS), s.getInt(DfKeys.DOTA_CHOICE),
+            s.getInt(DfKeys.DOTA_STEP), s.getBoolean(DfKeys.DOTA_COMPLETED), s.getString(DfKeys.OCTOPUS_CHAT),
+            s.getString(DfKeys.DOUBLE_WHOPPER_CHAT), s.getBoolean(DfKeys.SPOTIFY_ACTIVE), s.getBoolean(DfKeys.SPOTIFY_PAUSED),
+            s.getBoolean(DfKeys.DI_BARGAIN), s.getInt(DfKeys.SUGAR_VISION_SECONDS) > 0,
             DFcraft.sugarPrice(1, s), DFcraft.sugarPrice(2, s), DFcraft.sugarPrice(3, s),
             adultActive, adultTimer, taxi.active(), taxi.x(), taxi.z(),
             NutritionSystem.proteinGrams(s), NutritionSystem.potassiumMg(s),
-            mmr, s.getInt("dotaStage"), s.getString("dotaHero"), s.getInt("dotaGold"), s.getString("dotaLog"),
-            s.getInt("tiktokLikes"), Math.max(0, s.getInt("hypeCoins")), Math.max(0, s.getInt("dfCoins")),
+            mmr, s.getInt(DfKeys.DOTA_STAGE), s.getString(DfKeys.DOTA_HERO), s.getInt(DfKeys.DOTA_GOLD), s.getString(DfKeys.DOTA_LOG),
+            s.getInt(DfKeys.TIKTOK_LIKES), Math.max(0, s.getInt(DfKeys.HYPE_COINS)), Math.max(0, s.getInt(DfKeys.DF_COINS)),
             YouthSystems.marketPrice(), YouthSystems.marketTrend(), gpu,
             0, 0,
-            s.getBoolean("streamActive"), s.getInt("streamViewers"), s.getInt("streamTimer"),
-            s.getInt("streamSubs"), s.getString("streamChat"));
+            s.getBoolean(DfKeys.STREAM_ACTIVE), s.getInt(DfKeys.STREAM_VIEWERS), s.getInt(DfKeys.STREAM_TIMER),
+            s.getInt(DfKeys.STREAM_SUBS), s.getString(DfKeys.STREAM_CHAT));
 
-        boolean mathActive = s.getBoolean("mathCallActive");
-        int tutorIdx = s.getInt("mathTutorIndex");
-        int qIdx = s.getInt("mathQuestionIndex");
+        boolean mathActive = s.getBoolean(DfKeys.MATH_CALL_ACTIVE);
+        int tutorIdx = s.getInt(DfKeys.MATH_TUTOR_INDEX);
+        int qIdx = s.getInt(DfKeys.MATH_QUESTION_INDEX);
         MathTutorCatalog.Task task = MathTutorCatalog.task(qIdx);
         ExtraState extra = new ExtraState(
             PhoneBatteryService.battery(s), PhoneBatteryService.isCharging(s),
-            s.getInt("phoneSkin"), s.getInt("phoneRingtone"),
-            s.getInt("unlockedSkinsMask") | 1, s.getInt("unlockedRingtonesMask") | 1,
-            DigitalDetoxSafeBlock.lockSeconds(s), s.getInt("streamDailyTicksUsed"),
-            s.getInt("vodkaTripTicks"), Math.clamp(s.getInt("addiction"), 0, 100),
-            s.getInt("pushNotifId"), s.getString("pushSender"), s.getString("pushText"),
+            s.getInt(DfKeys.PHONE_SKIN), s.getInt(DfKeys.PHONE_RINGTONE),
+            s.getInt(DfKeys.UNLOCKED_SKINS_MASK) | 1, s.getInt(DfKeys.UNLOCKED_RINGTONES_MASK) | 1,
+            DigitalDetoxSafeBlock.lockSeconds(s), s.getInt(DfKeys.STREAM_DAILY_TICKS_USED),
+            s.getInt(DfKeys.VODKA_TRIP_TICKS), Math.clamp(s.getInt(DfKeys.ADDICTION), 0, 100),
+            s.getInt(DfKeys.PUSH_NOTIF_ID), s.getString(DfKeys.PUSH_SENDER), s.getString(DfKeys.PUSH_TEXT),
             mathActive, tutorIdx, MathTutorCatalog.tutorName(tutorIdx),
             mathActive ? task.question() : "",
             mathActive ? task.options()[0] : "", mathActive ? task.options()[1] : "",
             mathActive ? task.options()[2] : "", mathActive ? task.options()[3] : "",
-            s.getInt("mathCallTimeLeft"), s.getInt("appDeliverySec"),
-            s.getString("appDeliveryLabel"), s.getInt("mamoViolations"),
+            s.getInt(DfKeys.MATH_CALL_TIME_LEFT), s.getInt(DfKeys.APP_DELIVERY_SEC),
+            s.getString(DfKeys.APP_DELIVERY_LABEL), s.getInt(DfKeys.MAMO_VIOLATIONS),
             (NutritionSystem.fatSeverity(NutritionSystem.potassiumMg(s)) > 0.02 ? 1 : 0)
                     | (DigitalDetoxSafeBlock.lockSeconds(s) > 0 ? 2 : 0)
-                    | (s.getBoolean("streamActive") ? 4 : 0),
+                    | (s.getBoolean(DfKeys.STREAM_ACTIVE) ? 4 : 0),
             PhoneVault.stored(s));
 
         // Dirty sync: an unchanged snapshot is not resent, and at most one pair per 2 ticks.

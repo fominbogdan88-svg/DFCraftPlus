@@ -11,14 +11,14 @@ import net.minecraftforge.eventbus.api.SubscribeEvent;
 /** Unlocks one persistent Momo companion after the first successful Batyok victory. */
 public final class MomoService {
     static void unlockAfterVictory(ServerPlayer player) {
-        DFcraft.state(player).putBoolean("momoUnlocked", true);
+        DFcraft.state(player).putBoolean(DfKeys.MOMO_UNLOCKED, true);
         spawnIfReady(player);
     }
 
     @SubscribeEvent
     public void tick(TickEvent.PlayerTickEvent.Post event) {
         if (!(event.player instanceof ServerPlayer player) || player.tickCount % 20 != 0 ||
-            !DFcraft.state(player).getBoolean("momoUnlocked")) return;
+            !DFcraft.state(player).getBoolean(DfKeys.MOMO_UNLOCKED)) return;
         spawnIfReady(player);
     }
 

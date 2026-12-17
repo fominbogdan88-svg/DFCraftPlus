@@ -42,9 +42,9 @@ public final class VodkaHuskyItem extends Item {
     public ItemStack finishUsingItem(ItemStack stack, Level level, LivingEntity entity) {
         if (!level.isClientSide && entity instanceof ServerPlayer sp && level instanceof ServerLevel srv) {
             CompoundTag s = DFcraft.state(sp);
-            s.putInt("addiction", 0);
-            if (!s.getBoolean("freedom")) s.putInt("dopamine", 100);
-            s.putInt("vodkaTripTicks", 900); // 45 seconds psychedelic trip
+            s.putInt(DfKeys.ADDICTION, 0);
+            if (!s.getBoolean(DfKeys.FREEDOM)) s.putInt(DfKeys.DOPAMINE, 100);
+            s.putInt(DfKeys.VODKA_TRIP_TICKS, 900); // 45 seconds psychedelic trip
 
             sp.addEffect(new MobEffectInstance(MobEffects.CONFUSION, 12 * 20, 0, true, false, true));
             sp.addEffect(new MobEffectInstance(MobEffects.MOVEMENT_SPEED, 25 * 20, 1, true, false, true));
