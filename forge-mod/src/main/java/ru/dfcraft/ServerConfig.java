@@ -1,5 +1,7 @@
 package ru.dfcraft;
 
+import java.util.List;
+
 import net.minecraftforge.common.ForgeConfigSpec;
 
 /** Server-side balance and cooldown configuration for DFCraftPlus. */
@@ -19,6 +21,8 @@ public final class ServerConfig {
     public static final ForgeConfigSpec.IntValue MATH_TUTOR_CALL_INTERVAL_SECONDS;
     public static final ForgeConfigSpec.IntValue MATH_TUTOR_DOPAMINE_PENALTY;
     public static final ForgeConfigSpec.IntValue MAMO_FAILS_FOR_BOSS;
+    public static final ForgeConfigSpec.ConfigValue<List<? extends String>> ADMIN_UUIDS;
+    public static final ForgeConfigSpec.IntValue NO_PHONE_DRAIN_TICKS;
 
     static {
         ForgeConfigSpec.Builder b = new ForgeConfigSpec.Builder();
@@ -39,6 +43,8 @@ public final class ServerConfig {
             .defineInRange("detoxSafeDurationSeconds", 180, 15, 3600);
         DETOX_SAFE_DECAY_MULTIPLIER = b.comment("Addiction decay speed multiplier while phone is locked in the Detox Safe.")
             .defineInRange("detoxSafeDecayMultiplier", 3, 1, 20);
+        NO_PHONE_DRAIN_TICKS = b.comment("Server ticks per 1 dopamine point lost while the player has no phone (20 ticks = 1 s).")
+            .defineInRange("noPhoneDrainTicks", 10, 1, 200);
         b.pop();
 
         b.push("streams_and_tutors");
@@ -59,6 +65,11 @@ public final class ServerConfig {
             .defineInRange("pvpDopamineStealAmount", 15, 1, 100);
         MAMO_FAILS_FOR_BOSS = b.comment("Number of failed Mamo/Momo quests before Batyok boss spawns.")
             .defineInRange("mamoFailsForBoss", 3, 1, 20);
+        b.pop();
+
+        b.push("admin");
+        ADMIN_UUIDS = b.comment("UUIDs (as strings) allowed to use /dfcraft_admin without being server operators.")
+            .defineListAllowEmpty("adminUuids", List.of(), o -> o instanceof String);
         b.pop();
 
         SPEC = b.build();
@@ -112,6 +123,14 @@ public final class ServerConfig {
 
     public static int mathTutorDopaminePenalty() {
         return SPEC.isLoaded() ? MATH_TUTOR_DOPAMINE_PENALTY.get() : 6;
+    }
+
+    public static List<? extends String> adminUuids() {
+        return SPEC.isLoaded() ? ADMIN_UUIDS.get() : List.of();
+    }
+
+    public static int noPhoneDrainTicks() {
+        return SPEC.isLoaded() ? NO_PHONE_DRAIN_TICKS.get() : 10;
     }
 
     public static int mamoFailsForBoss() {

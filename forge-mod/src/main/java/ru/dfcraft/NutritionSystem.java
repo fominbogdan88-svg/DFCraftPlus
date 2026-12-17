@@ -18,7 +18,8 @@ public final class NutritionSystem {
     public static final int MAX_POTASSIUM_MG = 5_000;
     public static final int HIGH_PROTEIN_GRAMS = 150;
     public static final int INITIAL_PROTEIN_GRAMS = 0;
-    public static final int INITIAL_POTASSIUM_MG = 0;
+    /** Start at the neutral reserve: a new player is neither fat nor skinny. */
+    public static final int INITIAL_POTASSIUM_MG = 2_500;
     /** Level at which the character is "neutral": no fat belly, no horizontal shrinkage. */
     public static final int NEUTRAL_POTASSIUM_MG = 2_500;
     /** Below this level the player is fat: the belly bulges out and normal chest/leg armor stops fitting. */
@@ -66,7 +67,7 @@ public final class NutritionSystem {
         Map.entry("cooked_porkchop", new Profile(27, 410, 0)),
         Map.entry("chicken", new Profile(20, 240, 0)),
         Map.entry("cooked_chicken", new Profile(26, 270, 0)),
-        Map.entry("banana", new Profile(MAX_PROTEIN_GRAMS, MAX_POTASSIUM_MG, 0)),
+        Map.entry("banana", new Profile(4, 1_200, 0)),
         Map.entry("mutton", new Profile(21, 310, 0)),
         Map.entry("cooked_mutton", new Profile(25, 330, 0)),
         Map.entry("rabbit", new Profile(29, 380, 0)),
@@ -196,11 +197,9 @@ public final class NutritionSystem {
         return 1.0 + 1.5 * fatSeverity(potassiumMg);
     }
 
-    /** Fat mode reduces incoming potassium: only positive gains are scaled, drains stay untouched. */
+    /** Gain penalty is applied at consume() time (only while fat), so profiles keep their listed values. */
     private static Profile scaleGain(Profile profile) {
-        if (profile == null || profile.potassiumMg() <= 0) return profile;
-        return new Profile(profile.proteinGrams(),
-            (int) Math.round(profile.potassiumMg() * FOOD_POTASSIUM_GAIN), profile.potassiumDrainMg());
+        return profile;
     }
 
     /** Visual bulk width multiplier from Protein (1.0 at 0g up to 1.16 at 200g). */
@@ -273,8 +272,11 @@ public final class NutritionSystem {
             0, MAX_PROTEIN_GRAMS);
         state.putInt(PROTEIN_KEY, protein);
         if (protein < MAX_PROTEIN_GRAMS) state.putInt("proteinExcessTicks", 0);
-        state.putInt(POTASSIUM_KEY, Math.clamp(state.getInt(POTASSIUM_KEY) + profile.potassiumChangeMg(),
-            0, MAX_POTASSIUM_MG));
+        int currentK = state.getInt(POTASSIUM_KEY);
+        int change = profile.potassiumChangeMg();
+        // Fat mode slows recovery; a healthy player gets the full listed value.
+        if (change > 0 && isFat(currentK)) change = (int) Math.round(change * FOOD_POTASSIUM_GAIN);
+        state.putInt(POTASSIUM_KEY, Math.clamp(currentK + change, 0, MAX_POTASSIUM_MG));
     }
 
     private static boolean hasAny(String text, String... parts) {

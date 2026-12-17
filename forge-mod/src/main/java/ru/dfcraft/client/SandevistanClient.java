@@ -49,25 +49,6 @@ public final class SandevistanClient {
         SandevistanBackLayer.addToSkins(event);
     }
 
-    @SubscribeEvent
-    public static void onClientTick(TickEvent.ClientTickEvent.Post event) {
-        Minecraft mc = Minecraft.getInstance();
-        if (mc.player == null || mc.level == null) {
-            return;
-        }
-        while (KEY.consumeClick()) {
-            mc.player.connection.sendCommand("sandevistan");
-        }
-        boolean active = SandevistanService.hasSand(mc.player);
-        if (active) {
-            wasActive = true;
-            cooldownUntilMs = 0L;
-        } else if (wasActive) {
-            // Effect just ended: start the local 45 s cooldown bar.
-            wasActive = false;
-            cooldownUntilMs = System.currentTimeMillis() + 45_000L;
-        }
-    }
 
     @SubscribeEvent
     public static void onOverlay(AddGuiOverlayLayersEvent event) {
@@ -99,6 +80,33 @@ public final class SandevistanClient {
             if (frac > 0.0F) {
                 graphics.fill(barX - 1, barY - 1, barX + 181, barY + 7, 0xC0000000);
                 graphics.fill(barX, barY, barX + (int) (180 * frac), barY + 6, 0x99FF5533);
+            }
+        }
+    }
+
+    /** Tick and input run on the game bus; the MOD bus above only accepts IModBusEvent types. */
+    @Mod.EventBusSubscriber(modid = DFcraft.ID, value = Dist.CLIENT)
+    public static final class Tick {
+        private Tick() {
+        }
+
+        @SubscribeEvent
+        public static void onClientTick(TickEvent.ClientTickEvent.Post event) {
+            Minecraft mc = Minecraft.getInstance();
+            if (mc.player == null || mc.level == null) {
+                return;
+            }
+            while (KEY.consumeClick()) {
+                mc.player.connection.sendCommand("sandevistan");
+            }
+            boolean active = SandevistanService.hasSand(mc.player);
+            if (active) {
+                wasActive = true;
+                cooldownUntilMs = 0L;
+            } else if (wasActive) {
+                // Effect just ended: start the local 45 s cooldown bar.
+                wasActive = false;
+                cooldownUntilMs = System.currentTimeMillis() + 45_000L;
             }
         }
     }

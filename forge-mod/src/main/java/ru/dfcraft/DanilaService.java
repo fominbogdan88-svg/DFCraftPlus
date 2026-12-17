@@ -41,8 +41,6 @@ public final class DanilaService {
     private static long lastCallAt;
     private static ServerPlayer pendingCaller;
     private static long pendingCallAt;
-    private static int podsBrewedToday;
-    private static int lastDay = -1;
 
     public DanilaService() {
     }
@@ -81,74 +79,78 @@ public final class DanilaService {
         s.putBoolean(OWNER_TAG, false);
         s.putLong(EXPIRY_STATE, 0);
         s.putBoolean("danilaPodSmoked", false);
-        refreshDay(player, s, now);
         DFcraft.message(player, "«Подик Данила» испарился — как и обещал Данил.");
-        DFcraft.message(player, "Сегодня сварено: " + podsBrewedToday + "/" + MAX_PODS_PER_DAY + ".");
+        DFcraft.message(player, "Сегодня сварено: " + brewedToday(s, now) + "/" + MAX_PODS_PER_DAY + ".");
     }
 
-    private static void refreshDay(ServerPlayer player, CompoundTag s, long now) {
+    /** Per-player daily counter; resets itself when the in-game day changes. */
+    private static int brewedToday(CompoundTag s, long now) {
         int day = (int) (now / 24000L);
-        if (day != lastDay) {
-            podsBrewedToday = s.getInt(BREWED_COUNT_STATE);
-            if (s.getInt(BREWED_DAY_STATE) != day) {
-                podsBrewedToday = 0;
-                s.putInt(BREWED_DAY_STATE, day);
-                s.putInt(BREWED_COUNT_STATE, 0);
-            }
-            lastDay = day;
+        if (s.getInt(BREWED_DAY_STATE) != day) {
+            s.putInt(BREWED_DAY_STATE, day);
+            s.putInt(BREWED_COUNT_STATE, 0);
         }
+        return s.getInt(BREWED_COUNT_STATE);
+    }
+
+    /** Give the brew slot back when the pod could not be handed over. */
+    static void refundBrew(ServerPlayer player) {
+        CompoundTag s = DFcraft.state(player);
+        s.putInt(BREWED_COUNT_STATE, Math.max(0, s.getInt(BREWED_COUNT_STATE) - 1));
     }
 
     /** Right-click trade: Vodka "Husky" -> 3 in-game-day Podik. */
     public static boolean talk(ServerLevel lvl, Player player, DanilaEntity danila, Vec3 doorPos) {
-        if (!(player instanceof ServerPlayer sp)) {
-            return false;
-        }
+        if (!(player instanceof ServerPlayer sp)) return false;
         CompoundTag s = DFcraft.state(sp);
         long now = player.level().getGameTime();
-        String remaining = hasActiveDanilaPod(sp) ? danilaRemainingText(sp) : null;
-        if (remaining != null) {
-            DFcraft.message(player, "Ваш подик ещё держится (осталось " + remaining + ") — не тратьте лишнюю чекушку!");
+
+        if (hasActiveDanilaPod(sp)) {
+            DFcraft.message(sp, "Ваш подик ещё держится (осталось " + danilaRemainingText(sp)
+                + ") — не тратьте лишнюю чекушку!");
             return true;
         }
-        refreshDay(sp, s, now);
-        if (podsBrewedToday >= MAX_PODS_PER_DAY) {
-            DFcraft.message(player, "Данил: «Сегодня столько же сварил — приходи завтра, а то вода кончится.»");
+        if (brewedToday(s, now) >= MAX_PODS_PER_DAY) {
+            DFcraft.message(sp, "Данил: «Сегодня столько же сварил — приходи завтра, а то вода кончится.»");
             return true;
         }
         ItemStack vodka = sp.getInventory().getSelected();
-        if (vodka == null || !vodka.is(DFcraft.VODKA_HUSKY.get())) {
-            DFcraft.message(player, "Данил: «Давай чекушку — Водка «Хаски» в руках. Без неё не сварю.»");
+        if (vodka.isEmpty() || !vodka.is(DFcraft.VODKA_HUSKY.get())) {
+            DFcraft.message(sp, "Данил: «Давай чекушку — Водка «Хаски» в руках. Без неё не сварю.»");
             return true;
         }
+        if (sp.getInventory().getFreeSlot() < 0) {
+            DFcraft.message(sp, "Данил: «Руки заняты — освободи слот, мне подик некуда положить.»");
+            return true;
+        }
+        // Take the vodka only if the pod was really issued.
+        if (DFcraft.requestDanilaPod(sp) != 1) return true;
         vodka.shrink(1);
         if (vodka.isEmpty()) {
             sp.getInventory().setItem(sp.getInventory().selected, ItemStack.EMPTY);
         }
-        DFcraft.message(player, "Данил: «Держи кремовый подик — сам варил. Только чур не жалуйся!»");
-        lvl.playSound(null, player.blockPosition(), SoundEvents.VILLAGER_YES, 1.0F, 0.9F);
+
+        DFcraft.message(sp, "Данил: «Держи кремовый подик — сам варил. Только чур не жалуйся!»");
+        lvl.playSound(null, player.blockPosition(), SoundEvents.VILLAGER_YES, SoundSource.NEUTRAL, 1.0F, 0.9F);
         lvl.sendParticles(ParticleTypes.HEART, danila.getX(), danila.getY() + 2.0, danila.getZ(), 4, 0.3, 0.2, 0.3, 0.0);
-        return DFcraft.requestDanilaPod(sp) == 1;
+        return true;
     }
 
     /** Daily brew limit bookkeeping shared with {@link DFcraft#requestDanilaPod}. */
     static boolean tryRegisterBrew(ServerPlayer player) {
         CompoundTag s = DFcraft.state(player);
-        long now = player.level().getGameTime();
-        refreshDay(player, s, now);
-        if (podsBrewedToday >= MAX_PODS_PER_DAY) {
+        int brewed = brewedToday(s, player.level().getGameTime());
+        if (brewed >= MAX_PODS_PER_DAY) {
             DFcraft.message(player, "Сегодня сварено уже " + MAX_PODS_PER_DAY + " подика — приходите завтра.");
             return false;
         }
-        podsBrewedToday++;
-        s.putInt(BREWED_COUNT_STATE, podsBrewedToday);
-        s.putInt(BREWED_DAY_STATE, (int) (now / 24000L));
+        s.putInt(BREWED_COUNT_STATE, brewed + 1);
         return true;
     }
 
     public static void startBrewing(ServerLevel lvl, DanilaEntity danila) {
         danila.setBrewing(true);
-        lvl.playSound(null, danila.blockPosition(), SoundEvents.BREWING_STAND_BREW, 1.0F, 0.7F);
+        lvl.playSound(null, danila.blockPosition(), SoundEvents.BREWING_STAND_BREW, SoundSource.NEUTRAL, 1.0F, 0.7F);
         for (int i = 0; i < 10; i++) {
             lvl.sendParticles(ParticleTypes.SMOKE, danila.getX(), danila.getY() + 1.2, danila.getZ(), 1, 0.2, 0.1, 0.2, 0.01);
         }
@@ -222,8 +224,8 @@ public final class DanilaService {
         danila.setInvulnerable(true);
         danila.setPersistenceRequired();
         danila.setPos(safe.getX() + 0.5, safe.getY(), safe.getZ() + 0.5);
-        lvl.playSound(null, safe, SoundEvents.ZOMBIE_VILLAGER_CONVERTED, 1.0F, 0.9F);
-        lvl.playSound(null, safe, SoundEvents.VILLAGER_YES, 1.0F, 1.1F);
+        lvl.playSound(null, safe, SoundEvents.ZOMBIE_VILLAGER_CONVERTED, SoundSource.NEUTRAL, 1.0F, 0.9F);
+        lvl.playSound(null, safe, SoundEvents.VILLAGER_YES, SoundSource.NEUTRAL, 1.0F, 1.1F);
         danila.addEffect(new net.minecraft.world.effect.MobEffectInstance(net.minecraft.world.effect.MobEffects.MOVEMENT_SPEED, 200, 1, false, false));
         startBrewing(lvl, danila);
         DFcraft.message(player, "Данил: «Я уже подъехал, брат!»");
@@ -235,7 +237,7 @@ public final class DanilaService {
             return;
         }
         danila.teleportTo(target.getX() + 0.5, target.getY(), target.getZ() + 0.5);
-        lvl.playSound(null, target, SoundEvents.ZOMBIE_VILLAGER_CONVERTED, 0.8F, 1.0F);
+        lvl.playSound(null, target, SoundEvents.ZOMBIE_VILLAGER_CONVERTED, SoundSource.NEUTRAL, 0.8F, 1.0F);
     }
 
     @SubscribeEvent

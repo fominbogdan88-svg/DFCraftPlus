@@ -381,13 +381,14 @@ public final class TestCommands {
             return 1;
         }));
         test.then(Commands.literal("mathstatus").executes(c -> {
-            c.getSource().sendSuccess(() -> Component.literal(
-                MathTutorService.diagnostics(c.getSource().getPlayerOrException())), false);
+            ServerPlayer sp = c.getSource().getPlayerOrException();
+            String report = MathTutorService.diagnostics(sp);
+            c.getSource().sendSuccess(() -> Component.literal(report), false);
             return 1;
         }));
         test.then(Commands.literal("danila").executes(c -> {
-            c.getSource().sendSuccess(() -> Component.literal(
-                "call=" + DanilaService.call(c.getSource().getPlayerOrException())), false);
+            int started = DanilaService.call(c.getSource().getPlayerOrException());
+            c.getSource().sendSuccess(() -> Component.literal("call=" + started), false);
             return 1;
         }));
         test.then(Commands.literal("sandevistan").executes(c -> {

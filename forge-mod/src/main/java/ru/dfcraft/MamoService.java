@@ -208,6 +208,14 @@ public final class MamoService {
             say(player, "Сейчас извиняться не за что.");
             return 0;
         }
+        long nowTick = player.level().getGameTime();
+        long nextApology = state.getLong("mamoApologyNextTick");
+        if (nowTick < nextApology) {
+            say(player, "Мамо: извиняйся искренне, а не залпом. Подожди ещё "
+                + ((nextApology - nowTick + 19) / 20) + " с.");
+            return 0;
+        }
+        state.putLong("mamoApologyNextTick", nowTick + 20L * 20L); // 20 s between apologies
         int localApologies = state.getInt("mamoApologiesSinceViolation") + 1;
         state.putInt("mamoApologiesSinceViolation", localApologies);
         state.putInt("mamoApologies", state.getInt("mamoApologies") + 1);
@@ -277,6 +285,7 @@ public final class MamoService {
         for (int slot = 0; slot < inventory.getContainerSize(); slot++) {
             ItemStack stack = inventory.getItem(slot);
             if (stack.isEmpty()) continue;
+            if (stack.is(DFcraft.PHONE.get())) continue; // the phone is part of the main story, Mamo takes the rest
             CompoundTag entry = new CompoundTag();
             entry.putInt("slot", slot);
             entry.put("stack", stack.save(player.registryAccess()));
