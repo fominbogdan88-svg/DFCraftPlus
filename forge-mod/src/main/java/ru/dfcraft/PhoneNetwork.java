@@ -52,12 +52,26 @@ public final class PhoneNetwork {
         public boolean streamLive() { return (flags & 4) != 0; }
     }
 
+    /**
+     * FriendlyByteBuf.writeUtf throws EncoderException when the value is longer than the limit,
+     * which kicks the player out of the world until their state is repaired. Always clip first.
+     */
+    static String clip(String value, int max) {
+        if (value == null) {
+            return "";
+        }
+        if (value.length() <= max) {
+            return value;
+        }
+        return value.substring(0, Math.max(0, max - 1)) + "\u2026";
+    }
+
     private static final SimpleChannel CHANNEL = ChannelBuilder.named("dfcraft:phone")
         .networkProtocolVersion(21).simpleChannel();
 
     static {
         CHANNEL.messageBuilder(Action.class, NetworkDirection.PLAY_TO_SERVER)
-            .encoder((msg, buf) -> { buf.writeUtf(msg.action(), 64); buf.writeUtf(msg.text(), 160); })
+            .encoder((msg, buf) -> { buf.writeUtf(clip(msg.action(), 64), 64); buf.writeUtf(clip(msg.text(), 160), 160); })
             .decoder(buf -> new Action(buf.readUtf(64), buf.readUtf(160)))
             .consumerMainThread((msg, ctx) -> {
                 ServerPlayer p = ctx.getSender();
@@ -85,10 +99,10 @@ public final class PhoneNetwork {
 
         CHANNEL.messageBuilder(State.class, NetworkDirection.PLAY_TO_CLIENT)
             .encoder((msg, buf) -> {
-                buf.writeVarInt(msg.dopamine()); buf.writeUtf(msg.status(), 512); buf.writeUtf(msg.session(), 32);
+                buf.writeVarInt(msg.dopamine()); buf.writeUtf(clip(msg.status(), 512), 512); buf.writeUtf(clip(msg.session(), 32), 32);
                 buf.writeVarInt(msg.timer()); buf.writeVarInt(msg.cooldown()); buf.writeVarInt(msg.views());
                 buf.writeVarInt(msg.dotaChoice()); buf.writeVarInt(msg.dotaStep()); buf.writeBoolean(msg.dotaCompleted());
-                buf.writeUtf(msg.octopusChat(), 2048); buf.writeUtf(msg.doubleWhopperChat(), 2048);
+                buf.writeUtf(clip(msg.octopusChat(), 2048), 2048); buf.writeUtf(clip(msg.doubleWhopperChat(), 2048), 2048);
                 buf.writeBoolean(msg.spotifyActive()); buf.writeBoolean(msg.spotifyPaused());
                 buf.writeBoolean(msg.diBargain()); buf.writeBoolean(msg.sugarVision());
                 buf.writeVarInt(msg.sparkPrice()); buf.writeVarInt(msg.wavePrice()); buf.writeVarInt(msg.blackPrice());
@@ -96,12 +110,12 @@ public final class PhoneNetwork {
                 buf.writeBoolean(msg.taxiActive()); buf.writeVarInt(msg.taxiX()); buf.writeVarInt(msg.taxiZ());
                 buf.writeVarInt(msg.proteinGrams()); buf.writeVarInt(msg.potassiumMg());
                 buf.writeVarInt(msg.dotaMmr()); buf.writeVarInt(msg.dotaStage());
-                buf.writeUtf(msg.dotaHero(), 32); buf.writeVarInt(msg.dotaGold()); buf.writeUtf(msg.dotaLog(), 256);
+                buf.writeUtf(clip(msg.dotaHero(), 32), 32); buf.writeVarInt(msg.dotaGold()); buf.writeUtf(clip(msg.dotaLog(), 256), 256);
                 buf.writeVarInt(msg.tiktokLikes()); buf.writeVarInt(msg.hypeCoins()); buf.writeVarInt(msg.dfCoins());
                 buf.writeVarInt(msg.dfCoinPrice()); buf.writeVarInt(msg.dfCoinTrend()); buf.writeVarInt(msg.gpuLevel());
                 buf.writeVarInt(msg.watchSteps()); buf.writeVarInt(msg.watchStreak());
                 buf.writeBoolean(msg.streamActive()); buf.writeVarInt(msg.streamViewers());
-                buf.writeVarInt(msg.streamTimer()); buf.writeVarInt(msg.streamSubs()); buf.writeUtf(msg.streamChat(), 256);
+                buf.writeVarInt(msg.streamTimer()); buf.writeVarInt(msg.streamSubs()); buf.writeUtf(clip(msg.streamChat(), 256), 256);
             })
             .decoder(buf -> new State(
                 buf.readVarInt(), buf.readUtf(512), buf.readUtf(32), buf.readVarInt(),
@@ -123,13 +137,13 @@ public final class PhoneNetwork {
                 buf.writeVarInt(msg.unlockedSkinsMask()); buf.writeVarInt(msg.unlockedRingtonesMask());
                 buf.writeVarInt(msg.detoxLockSeconds()); buf.writeVarInt(msg.streamDailyTicksUsed());
                 buf.writeVarInt(msg.vodkaTripTicks()); buf.writeVarInt(msg.addiction());
-                buf.writeVarInt(msg.notifId()); buf.writeUtf(msg.notifSender(), 64); buf.writeUtf(msg.notifText(), 256);
+                buf.writeVarInt(msg.notifId()); buf.writeUtf(clip(msg.notifSender(), 64), 64); buf.writeUtf(clip(msg.notifText(), 256), 256);
                 buf.writeBoolean(msg.mathCallActive()); buf.writeVarInt(msg.mathTutorIndex());
-                buf.writeUtf(msg.mathTutorName(), 64); buf.writeUtf(msg.mathQuestion(), 256);
-                buf.writeUtf(msg.mathOpt0(), 96); buf.writeUtf(msg.mathOpt1(), 96);
-                buf.writeUtf(msg.mathOpt2(), 96); buf.writeUtf(msg.mathOpt3(), 96);
+                buf.writeUtf(clip(msg.mathTutorName(), 64), 64); buf.writeUtf(clip(msg.mathQuestion(), 256), 256);
+                buf.writeUtf(clip(msg.mathOpt0(), 96), 96); buf.writeUtf(clip(msg.mathOpt1(), 96), 96);
+                buf.writeUtf(clip(msg.mathOpt2(), 96), 96); buf.writeUtf(clip(msg.mathOpt3(), 96), 96);
                 buf.writeVarInt(msg.mathTimeLeft()); buf.writeVarInt(msg.deliverySeconds());
-                buf.writeUtf(msg.deliveryLabel(), 96); buf.writeVarInt(msg.mamoFails());
+                buf.writeUtf(clip(msg.deliveryLabel(), 96), 96); buf.writeVarInt(msg.mamoFails());
                 buf.writeVarInt(msg.flags()); buf.writeVarInt(msg.vault());
             })
             .decoder(buf -> new ExtraState(
@@ -145,8 +159,8 @@ public final class PhoneNetwork {
 
         CHANNEL.messageBuilder(Trial.class, NetworkDirection.PLAY_TO_CLIENT)
             .encoder((msg, buf) -> {
-                buf.writeBoolean(msg.close()); buf.writeUtf(msg.feedback(), 128);
-                for (String option : msg.options()) buf.writeUtf(option, 128);
+                buf.writeBoolean(msg.close()); buf.writeUtf(clip(msg.feedback(), 128), 128);
+                for (String option : msg.options()) buf.writeUtf(clip(option, 128), 128);
             })
             .decoder(buf -> {
                 boolean close = buf.readBoolean(); String feedback = buf.readUtf(128);
