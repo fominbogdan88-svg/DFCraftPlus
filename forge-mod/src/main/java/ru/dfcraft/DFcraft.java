@@ -75,6 +75,7 @@ import net.minecraftforge.fml.config.ModConfig;
 import net.minecraftforge.registries.DeferredRegister;
 import net.minecraftforge.registries.ForgeRegistries;
 import net.minecraftforge.registries.RegistryObject;
+import static ru.dfcraft.ChatService.*;
 import static ru.dfcraft.PodikService.*;
 
 import java.util.HashMap;
@@ -107,9 +108,9 @@ public final class DFcraft {
     private static final int PROTEIN_OVERLOAD_DURATION_TICKS = 120 * 20;
     private static final int PROTEIN_OVERLOAD_WARNING_TICKS = 30 * 20;
     private static final float PROTEIN_OVERLOAD_EXPLOSION_POWER = 5.0f;
-    private static final int DOUBLE_WHOPPER_SPAM_LIMIT = 8;
-    private static final long DOUBLE_WHOPPER_SPAM_WINDOW_MS = 30_000L;
-    private static final long DOUBLE_WHOPPER_MUTE_MS = 600_000L;
+    static final int DOUBLE_WHOPPER_SPAM_LIMIT = 8;
+    static final long DOUBLE_WHOPPER_SPAM_WINDOW_MS = 30_000L;
+    static final long DOUBLE_WHOPPER_MUTE_MS = 600_000L;
     private static final int TIKTOK_MAX_VIEWS = 40;
     private static final long TIKTOK_MIN_VIDEO_MS = 250L;
     private static final long TIKTOK_MAX_VIDEO_MS = 86_400_000L;
@@ -907,117 +908,6 @@ public final class DFcraft {
                 message(p, "Трон упал: −15 MMR, −5 дофамина.");
             }
         }
-    }
-
-    static void doubleWhopperLine(CompoundTag state, String line) {
-        String history = state.getString(DfKeys.DOUBLE_WHOPPER_CHAT) + line + "\n";
-        while (history.length() > 1800 && history.indexOf('\n') >= 0)
-            history = history.substring(history.indexOf('\n') + 1);
-        state.putString(DfKeys.DOUBLE_WHOPPER_CHAT, history);
-    }
-
-    static void taxiReply(ServerPlayer player, String text) {
-        CompoundTag s = state(player);
-        doubleWhopperLine(s, "Момо такси: " + text);
-        message(player, text);
-        player.sendSystemMessage(Component.translatable("dfcraft.auto.momo_taksi_s", text).withStyle(ChatFormatting.LIGHT_PURPLE));
-        PhoneNetwork.sync(player);
-    }
-
-    /** The group replaces submitted text; repeated attempts during cooldown trigger a temporary group mute. */
-    static int doubleWhopperChat(ServerPlayer sender, String text) {
-        if (GreyWorld.inside(sender) || NazarArena.inside(sender)) {
-            message(sender, "Telegram здесь недоступен."); return 0;
-        }
-        if (!hasPhone(sender)) { message(sender, "Для чата нужен телефон."); return 0; }
-        String submitted = text == null ? "" : text.strip().replace('\n', ' ').replace('\r', ' ');
-        if (submitted.isEmpty() || submitted.length() > 160) {
-            message(sender, "Сообщение должно содержать от 1 до 160 символов."); return 0;
-        }
-        CompoundTag state = state(sender);
-        long now = System.currentTimeMillis();
-        long muteUntil = state.getLong(DfKeys.DOUBLE_WHOPPER_MUTE_UNTIL_MS);
-        if (muteUntil > now) {
-            long remainingMinutes = Math.max(1L, (muteUntil - now + 59_999L) / 60_000L);
-            message(sender, "Мьют: ещё " + remainingMinutes + " мин.");
-            return 0;
-        }
-        if (muteUntil != 0) state.remove(DfKeys.DOUBLE_WHOPPER_MUTE_UNTIL_MS);
-        if (state.getInt(DfKeys.DOUBLE_WHOPPER_COOLDOWN) > 0) {
-            long[] storedAttempts = state.getLongArray(DfKeys.DOUBLE_WHOPPER_SPAM_TIMES_MS);
-            java.util.List<Long> recent = new java.util.ArrayList<>(DOUBLE_WHOPPER_SPAM_LIMIT);
-            int first = Math.max(0, storedAttempts.length - DOUBLE_WHOPPER_SPAM_LIMIT);
-            for (int i = first; i < storedAttempts.length; i++) {
-                long timestamp = storedAttempts[i];
-                if (timestamp <= now && now - timestamp < DOUBLE_WHOPPER_SPAM_WINDOW_MS) recent.add(timestamp);
-            }
-            recent.add(now);
-            if (recent.size() >= DOUBLE_WHOPPER_SPAM_LIMIT) {
-                state.putLongArray("doubleWhopperSpamTimesMs", new long[0]);
-                state.putLong(DfKeys.DOUBLE_WHOPPER_MUTE_UNTIL_MS, now + DOUBLE_WHOPPER_MUTE_MS);
-                String notice = "Мьют: 10 мин. · спам 8/8";
-                message(sender, notice);
-                sender.sendSystemMessage(Component.translatable("dfcraft.chat.muted")
-                    .withStyle(ChatFormatting.RED));
-            } else {
-                long[] attempts = new long[recent.size()];
-                for (int i = 0; i < recent.size(); i++) attempts[i] = recent.get(i);
-                state.putLongArray("doubleWhopperSpamTimesMs", attempts);
-                message(sender, "Подождите. Спам: " + recent.size() + "/" + DOUBLE_WHOPPER_SPAM_LIMIT);
-            }
-            return 0;
-        }
-        if (MomoTaxiService.handleTelegram(sender, submitted)) return 1;
-        state.putInt(DfKeys.DOUBLE_WHOPPER_COOLDOWN, 3);
-        String[] replacements = {"ебать карину", "дрочить писюн"};
-        String replacement = replacements[sender.getRandom().nextInt(replacements.length)];
-        String line = sender.getGameProfile().getName() + ": " + replacement;
-        for (ServerPlayer recipient : sender.getServer().getPlayerList().getPlayers()) {
-            if (!hasPhone(recipient)) continue;
-            doubleWhopperLine(state(recipient), line);
-            PhoneNetwork.sync(recipient);
-        }
-        int gained = state.getBoolean(DfKeys.FREEDOM) ? 0 : addToleratedDopamine(state, "double_whopper", 5);
-        message(sender, "Сообщение заменено на «" + replacement + "». Дофамин +" + gained + ".");
-        return 1;
-    }
-
-    private static void octopusLine(CompoundTag s, String line) {
-        String history = s.getString(DfKeys.OCTOPUS_CHAT) + line + "\n";
-        while (history.length() > 1800 && history.indexOf('\n') >= 0)
-            history = history.substring(history.indexOf('\n') + 1);
-        s.putString(DfKeys.OCTOPUS_CHAT, history);
-    }
-
-    /** Deliver story messages privately and retain them in the phone conversation. */
-    static void storyOctopus(ServerPlayer p, String text) {
-        octopusLine(state(p), "OCTOPUS: " + text);
-        p.sendSystemMessage(Component.literal("OCTOPUS: ").withStyle(ChatFormatting.AQUA, ChatFormatting.BOLD)
-            .append(Component.literal(text).withStyle(ChatFormatting.RESET)));
-        p.playNotifySound(SoundEvents.EXPERIENCE_ORB_PICKUP, SoundSource.PLAYERS, .25f, 1.4f);
-    }
-
-    /** A private scripted conversation; not a player-to-player broadcast or a command. */
-    static int octopusChat(ServerPlayer p, String text) {
-        if (GreyWorld.inside(p) || NazarArena.inside(p) || !hasPhone(p)) {
-            message(p, "Телефон сейчас недоступен."); return 0;
-        }
-        text = text.strip().replace('\n', ' ').replace('\r', ' ');
-        if (text.isEmpty() || text.length() > 160) return 0;
-        CompoundTag s = state(p);
-        if (s.getInt(DfKeys.OCTOPUS_CHAT_COOLDOWN) > 0) {
-            message(p, "Подождите перед следующим сообщением."); return 0;
-        }
-        s.putInt(DfKeys.OCTOPUS_CHAT_COOLDOWN, 3);
-        octopusLine(s, "Вы: " + text);
-        String lower = text.toLowerCase(java.util.Locale.ROOT);
-        String reply = lower.contains("наркот") || lower.contains("куп") || lower.contains("цен")
-            ? "OCTOPUS: Загляните в магазин: оплата только криптой (DFC). Осторожно, восстановление замедлится."
-            : lower.contains("заряд") || lower.contains("дофамин")
-                ? "OCTOPUS: В телефоне доступен только магазин наркоты."
-                : "OCTOPUS: Мы вас слышим. В магазине есть несколько видов наркоты.";
-        octopusLine(s, reply);
-        return 1;
     }
 
     static int action(ServerPlayer p, String action) {

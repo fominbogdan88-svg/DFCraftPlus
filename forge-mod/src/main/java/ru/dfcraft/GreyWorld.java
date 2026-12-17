@@ -223,7 +223,7 @@ public final class GreyWorld {
         DFcraft.grantFreedom(p);
         p.playNotifySound(SoundEvents.PLAYER_LEVELUP, SoundSource.AMBIENT, .4f, 1.0f);
         say(p, "Вы вернулись. Ди больше не удерживает вас.");
-        DFcraft.storyOctopus(p, "Мы заметили, что ты больше не нуждаешься в наших услугах. Будем скучать.");
+        ChatService.storyOctopus(p, "Мы заметили, что ты больше не нуждаешься в наших услугах. Будем скучать.");
     }
 
     static boolean strikeDi(ServerPlayer p) {
@@ -246,7 +246,7 @@ public final class GreyWorld {
         PhoneNetwork.sync(p);
         PhoneNetwork.startDiAftermath(p, 200);
         say(p, "Вы ударили Ди и вернулись. Мир навсегда серый и без музыки; дофамин дают товары и заряд OCTOPUS, а также сообщения в группе «дабл воперр».");
-        DFcraft.storyOctopus(p, "Мы видели, что произошло. Теперь вокруг всё кажется пустым? Не переживай. У нас есть то, что тебе нужно.");
+        ChatService.storyOctopus(p, "Мы видели, что произошло. Теперь вокруг всё кажется пустым? Не переживай. У нас есть то, что тебе нужно.");
         return true;
     }
 

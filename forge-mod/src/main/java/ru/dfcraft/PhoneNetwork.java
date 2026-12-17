@@ -173,8 +173,8 @@ public final class PhoneNetwork {
                 }
                 if (act.equals("taxi_request")) MomoTaxiService.request(p, msg.text());
                 else if (act.equals("taxi_cancel")) MomoTaxiService.cancel(p);
-                else if (act.equals("group_message")) DFcraft.doubleWhopperChat(p, msg.text());
-                else if (act.equals("octo_message")) DFcraft.octopusChat(p, msg.text());
+                else if (act.equals("group_message")) ChatService.doubleWhopperChat(p, msg.text());
+                else if (act.equals("octo_message")) ChatService.octopusChat(p, msg.text());
                 else if (act.startsWith("delivery_") || act.equals("clicker_tap") || act.startsWith("skin_")
                     || act.startsWith("ringtone_") || act.equals("summon_scooter") || act.startsWith("notif_")) {
                     PhoneAppsService.handleAction(p, act, msg.text());

@@ -210,7 +210,7 @@ public final class NazarArena {
             say(p,"Батёк побеждён. Значок OCTOPUS — ваш.");
             if (!s.getBoolean(DfKeys.STORY_NAZAR_VICTORY)) {
                 s.putBoolean(DfKeys.STORY_NAZAR_VICTORY, true);
-                DFcraft.storyOctopus(p, "Батёк ошибался. Мы не хотим тебя удерживать. Мы просто знаем, что тебе ещё понадобится помощь.");
+                ChatService.storyOctopus(p, "Батёк ошибался. Мы не хотим тебя удерживать. Мы просто знаем, что тебе ещё понадобится помощь.");
             }
         } else if (!victory) say(p,"Встреча закончена. Вы вернулись обратно.");
         if (victory) MomoService.unlockAfterVictory(p);

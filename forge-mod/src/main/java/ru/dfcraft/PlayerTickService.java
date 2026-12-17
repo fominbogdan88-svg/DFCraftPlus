@@ -81,6 +81,7 @@ import java.util.Map;
 import java.util.UUID;
 
 import static ru.dfcraft.DFcraft.*;
+import static ru.dfcraft.ChatService.*;
 import static ru.dfcraft.PodikService.*;
 
 /// Тик игрока, вынесенный из DFcraft (F23, шаг 2). Всё состояние и помощники остаются
