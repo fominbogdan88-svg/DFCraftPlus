@@ -26,6 +26,7 @@ import net.minecraftforge.fml.DistExecutor;
 import ru.dfcraft.client.PhoneScreen;
 
 import static ru.dfcraft.DFcraft.*;
+import static ru.dfcraft.PodikService.*;
 
 /**
  * Предметы мода с собственным поведением (вынесено из DFcraft.java, F23).

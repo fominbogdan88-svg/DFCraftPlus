@@ -125,7 +125,7 @@ public final class DanilaService {
             return true;
         }
         // Take the vodka only if the pod was really issued.
-        if (DFcraft.requestDanilaPod(sp) != 1) return true;
+        if (PodikService.requestDanilaPod(sp) != 1) return true;
         vodka.shrink(1);
         if (vodka.isEmpty()) {
             sp.getInventory().setItem(sp.getInventory().selected, ItemStack.EMPTY);
@@ -137,7 +137,7 @@ public final class DanilaService {
         return true;
     }
 
-    /** Daily brew limit bookkeeping shared with {@link DFcraft#requestDanilaPod}. */
+    /** Daily brew limit bookkeeping shared with {@link PodikService#requestDanilaPod}. */
     static boolean tryRegisterBrew(ServerPlayer player) {
         CompoundTag s = DFcraft.state(player);
         int brewed = brewedToday(s, player.level().getGameTime());
