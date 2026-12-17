@@ -43,6 +43,7 @@ public final class ClientEvents {
         event.register(CarClientController.HORN_KEY);
         event.register(CarClientController.LIGHTS_KEY);
         event.register(CarClientController.RADIO_KEY);
+        event.register(CarClientController.PHONE_KEY);
     }
 
     @SubscribeEvent public static void guiLayers(AddGuiOverlayLayersEvent event) {

@@ -41,6 +41,10 @@ public final class YouthSystems {
     private static int marketTrend = 1;
     private static long lastMarketTick;
 
+    static final int AIR_JUMP_POTASSIUM_MG = 60;
+    /** 500 ms = 120 BPM. */
+    static final long RHYTHM_BEAT_MS = 500L;
+
     public YouthSystems() { }
 
     public static void addHypeCoins(ServerPlayer player, int delta) {
@@ -175,6 +179,12 @@ public final class YouthSystems {
             player.getAbilities().flying || player.isInWater()) return;
         CompoundTag s = DFcraft.state(player);
         if (s.getBoolean("airJumpUsed")) return;
+        // Calcium-free potassium sink: a mid-air jump burns K+ from the muscles.
+        if (!player.isCreative() && !NutritionSystem.spendPotassium(player, AIR_JUMP_POTASSIUM_MG)) {
+            player.displayClientMessage(Component.literal("Судорога! Не хватает калия для прыжка в воздухе (нужно "
+                + AIR_JUMP_POTASSIUM_MG + " мг K⁺)."), true);
+            return;
+        }
         s.putBoolean("airJumpUsed", true);
 
         Vec3 look = player.getLookAngle();
@@ -216,16 +226,29 @@ public final class YouthSystems {
 
         switch (action) {
             case "crypto_tap" -> {
+                // Rhythm mode: a hidden 120 BPM metronome plays in the phone. Taps close to the beat build a combo,
+                // off-beat taps break it. The pulse is audible through the tap sound pitch.
                 long now = System.currentTimeMillis();
                 if (s.getLong("cryptoTapCooldownMs") > now) {
                     DFcraft.message(player, "Не кликайте слишком быстро!");
                     return 0;
                 }
-                s.putLong("cryptoTapCooldownMs", now + 220L);
-                int gain = gpu * 3;
+                s.putLong("cryptoTapCooldownMs", now + 180L);
+                long phase = now % RHYTHM_BEAT_MS;
+                long offBeat = Math.min(phase, RHYTHM_BEAT_MS - phase);
+                boolean perfect = offBeat <= 70, good = offBeat <= 140;
+                int combo = s.getInt("rhythmCombo");
+                int base = gpu * 2;
+                int gain;
+                String verdict;
+                if (perfect) { combo = Math.min(30, combo + 1); gain = base * (2 + combo / 6); verdict = "🎵 PERFECT"; }
+                else if (good) { combo = Math.min(30, combo + 1); gain = base + combo / 3; verdict = "🎶 В ритм"; }
+                else { combo = 0; gain = Math.max(1, base / 3); verdict = "💤 Мимо ритма"; }
+                s.putInt("rhythmCombo", combo);
                 s.putInt("hypeCoins", hc + gain);
-                player.playNotifySound(SoundEvents.EXPERIENCE_ORB_PICKUP, SoundSource.PLAYERS, 0.25f, 1.5f + gpu * 0.1f);
-                DFcraft.message(player, "⚡ Намайнено +" + gain + " HC (Риг Ур." + gpu + ")");
+                player.playNotifySound(perfect ? SoundEvents.NOTE_BLOCK_PLING.value() : SoundEvents.NOTE_BLOCK_BASEDRUM.value(),
+                    SoundSource.PLAYERS, 0.4f, perfect ? 1.6f : 0.8f);
+                DFcraft.message(player, verdict + " x" + combo + ": +" + gain + " HC (Риг Ур." + gpu + ")");
                 return 1;
             }
             case "crypto_upgrade" -> {
@@ -408,8 +431,23 @@ public final class YouthSystems {
     @SubscribeEvent
     public void onFall(LivingFallEvent event) {
         if (event.getEntity() instanceof ServerPlayer player && wearingSneakers(player)) {
-            event.setDamageMultiplier(0.40F);
+            // Springy soles absorb the first 8 blocks of the fall completely and 75% of the rest.
+            event.setDistance(Math.max(0.0F, event.getDistance() - 8.0F));
+            event.setDamageMultiplier(0.25F);
         }
+    }
+
+    /** Every jump in Cyber Sneakers ends with a loud, deeply regrettable sound. */
+    @SubscribeEvent
+    public void onSneakerJump(net.minecraftforge.event.entity.living.LivingEvent.LivingJumpEvent event) {
+        if (!(event.getEntity() instanceof ServerPlayer player) || !wearingSneakers(player)) return;
+        if (!(player.level() instanceof ServerLevel server)) return;
+        float pitch = 0.55F + player.getRandom().nextFloat() * 0.35F;
+        server.playSound(null, player.blockPosition(), SoundEvents.PUFFER_FISH_BLOW_OUT, SoundSource.PLAYERS, 1.0F, pitch);
+        server.playSound(null, player.blockPosition(), SoundEvents.GOAT_SCREAMING_AMBIENT, SoundSource.PLAYERS, 0.25F, 0.5F);
+        server.sendParticles(ParticleTypes.SNEEZE, player.getX(), player.getY() + 0.3, player.getZ(), 6, 0.15, 0.05, 0.15, 0.02);
+        server.sendParticles(ParticleTypes.SMOKE, player.getX(), player.getY() + 0.4, player.getZ(), 4, 0.1, 0.05, 0.1, 0.01);
+        player.displayClientMessage(Component.literal("💨 пппрррр"), true);
     }
 
     @SubscribeEvent

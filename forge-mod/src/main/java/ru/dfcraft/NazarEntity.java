@@ -47,7 +47,7 @@ public final class NazarEntity extends Monster {
     private static final DustParticleOptions WARNING_RING = new DustParticleOptions(new Vector3f(0.95f, 0.12f, 0.72f), 1.6f);
     private static final DustParticleOptions SHIELD_TETHER = new DustParticleOptions(new Vector3f(0.55f, 0.15f, 1.0f), 1.2f);
 
-    private final ServerBossEvent bar = new ServerBossEvent(Component.literal("Батёк"),
+    private final ServerBossEvent bar = new ServerBossEvent(Component.literal("Батёк · Стадия I"),
         BossEvent.BossBarColor.PURPLE, BossEvent.BossBarOverlay.PROGRESS);
 
     private int overclockBurstTicks;
@@ -160,6 +160,77 @@ public final class NazarEntity extends Monster {
         }
     }
 
+    private int shieldTicks;
+    private static final int SHIELD_FAILSAFE_TICKS = 20 * 75;
+
+    private void onStageChange(byte stage) {
+        switch (stage) {
+            case 1 -> {
+                bar.setName(Component.literal("Батёк · Стадия II: Реле"));
+                bar.setColor(BossEvent.BossBarColor.YELLOW);
+            }
+            case 3 -> {
+                bar.setName(Component.literal("Батёк · Стадия IV: Ядро"));
+                announce("☠ Стадия IV! Батёк теряет контроль — миномёт бьёт по шести кругам!");
+            }
+            default -> { }
+        }
+    }
+
+    /** The shield relays used to be the only way to damage the boss; if nobody finds them the shield now burns out by itself. */
+    private void tickShieldFailsafe(ServerLevel server, boolean second, boolean third) {
+        boolean relayShield = second && screenMask() != 7;
+        boolean coreShield = !relayShield && third && !finalScreen();
+        if (!relayShield && !coreShield) { shieldTicks = 0; return; }
+        if (shieldTicks == 0) {
+            announce(relayShield
+                ? "Щит! ЛКМ или ПКМ по трём светящимся реле (особняк, баня, сарай) — иначе они перегорят сами через ~75 с."
+                : "Щит ядра! ЛКМ или ПКМ по ядру в центре беседки — иначе оно перегорит само через ~75 с.");
+        }
+        if (++shieldTicks < SHIELD_FAILSAFE_TICKS) return;
+        shieldTicks = 0;
+        if (!getPersistentData().contains("nazarOriginX")) return;
+        int ox = getPersistentData().getInt("nazarOriginX");
+        int oz = getPersistentData().getInt("nazarOriginZ");
+        if (relayShield) {
+            setScreenMask(7);
+            for (int[] r : NazarDachaBuilder.RELAYS)
+                server.setBlockAndUpdate(new BlockPos(ox + r[0], r[1], oz + r[2]),
+                    net.minecraft.world.level.block.Blocks.GRAY_CONCRETE.defaultBlockState());
+            announce("Реле дачи перегорели от перегрузки — щит Батёка снят!");
+        } else {
+            setFinalScreen();
+            server.setBlockAndUpdate(new BlockPos(ox + NazarDachaBuilder.FINAL_CORE[0], NazarDachaBuilder.FINAL_CORE[1],
+                    oz + NazarDachaBuilder.FINAL_CORE[2]),
+                net.minecraft.world.level.block.Blocks.GRAY_CONCRETE.defaultBlockState());
+            announce("Ядро перегорело — последний щит Батёка снят!");
+        }
+        server.playSound(null, blockPosition(), SoundEvents.BEACON_DEACTIVATE, SoundSource.HOSTILE, 1.0f, 0.8f);
+    }
+
+    /** Batyok sucks potassium out of every participant for the whole fight: the lower K+, the slower and weaker you are. */
+    private void tickPotassiumDrain(ServerLevel server) {
+        if (tickCount % 20 != 0) return;
+        int stage = entityData.get(PHASE);
+        int drain = 8 + stage * 4;
+        for (ServerPlayer p : server.players()) {
+            if (!participant(p)) continue;
+            NutritionSystem.drainPotassium(p, drain);
+            int mg = NutritionSystem.potassiumMg(DFcraft.state(p));
+            double severity = NutritionSystem.lowPotassiumSeverity(mg);
+            if (severity > 0.05) {
+                int amp = severity > 0.66 ? 2 : severity > 0.33 ? 1 : 0;
+                p.addEffect(new net.minecraft.world.effect.MobEffectInstance(
+                    net.minecraft.world.effect.MobEffects.MOVEMENT_SLOWDOWN, 60, amp, true, false, true));
+                p.addEffect(new net.minecraft.world.effect.MobEffectInstance(
+                    net.minecraft.world.effect.MobEffects.WEAKNESS, 60, severity > 0.5 ? 1 : 0, true, false, true));
+                if (severity > 0.5 && p.tickCount % 100 == 0)
+                    p.displayClientMessage(Component.literal("Батёк высасывает калий: вы отёкли и еле двигаетесь! Ешьте бананы и арбузы."), true);
+            }
+            if (tickCount % 100 == 0) PhoneNetwork.sync(p);
+        }
+    }
+
     private boolean participant(ServerPlayer p) {
         var state = DFcraft.state(p);
         return p.isAlive() && !p.isCreative() && !p.isSpectator() && state.getBoolean("nazarActive") &&
@@ -184,7 +255,7 @@ public final class NazarEntity extends Monster {
     private void fireVolley(ServerLevel server, Player target, boolean overclock) {
         Vec3 start = new Vec3(getX(), getEyeY() - 0.35, getZ());
         Vec3 aim = target.getEyePosition().subtract(start).normalize();
-        int count = overclock ? 5 : 3;
+        int count = entityData.get(PHASE) >= 3 ? 7 : overclock ? 5 : 3;
         double spread = overclock ? 0.14 : 0.12;
         for (int i = 0; i < count; i++) {
             double angle = (i - (count - 1) / 2.0) * spread;
@@ -270,7 +341,12 @@ public final class NazarEntity extends Monster {
         boolean overclock = hp <= max * 0.5f;
         boolean third = hp <= max / 3f;
         byte phaseByte = (byte) (third ? 3 : overclock ? 2 : second ? 1 : 0);
-        if (entityData.get(PHASE) != phaseByte) entityData.set(PHASE, phaseByte);
+        if (entityData.get(PHASE) != phaseByte) {
+            entityData.set(PHASE, phaseByte);
+            onStageChange(phaseByte);
+        }
+        tickShieldFailsafe(server, second, third);
+        tickPotassiumDrain(server);
 
         if (second && !getPersistentData().getBoolean("nazarWarnedSecond")) {
             getPersistentData().putBoolean("nazarWarnedSecond", true);
@@ -284,7 +360,7 @@ public final class NazarEntity extends Monster {
             if (spd != null) spd.setBaseValue(0.35);
             bar.setColor(BossEvent.BossBarColor.RED);
             bar.setOverlay(BossEvent.BossBarOverlay.NOTCHED_10);
-            bar.setName(Component.literal("Батёк · ПЕРЕГРУЗКА"));
+            bar.setName(Component.literal("Батёк · Стадия III: ПЕРЕГРУЗКА"));
             server.sendParticles(ParticleTypes.DRAGON_BREATH, getX(), getY() + 1.5, getZ(), 48, 2.2, 1.2, 2.2, 0.08);
             server.sendParticles(ParticleTypes.ELECTRIC_SPARK, getX(), getY() + 1.5, getZ(), 36, 1.8, 1.0, 1.8, 0.25);
             server.playSound(null, blockPosition(), SoundEvents.WITHER_SPAWN, SoundSource.HOSTILE, 0.75f, 1.15f);
@@ -399,8 +475,8 @@ public final class NazarEntity extends Monster {
                     case 3 -> {
                         activeMode = 4;
                         chargeTicks = 28;
-                        mortarTargets = new Vec3[3];
-                        for (int m = 0; m < 3; m++) {
+                        mortarTargets = new Vec3[boss.entityData.get(PHASE) >= 3 ? 6 : 3];
+                        for (int m = 0; m < mortarTargets.length; m++) {
                             double ang = boss.getRandom().nextDouble() * Math.PI * 2.0;
                             double r = m == 0 ? 0.0 : 3.0 + boss.getRandom().nextDouble() * 3.0;
                             mortarTargets[m] = new Vec3(target.getX() + Math.cos(ang) * r,

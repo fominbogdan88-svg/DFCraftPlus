@@ -305,7 +305,7 @@ public final class DFcraft {
         // the legacy hoe has no phone option, so raw stacks are excluded as well.
         return List.of(OCTOPUS_BANNER_ITEM.get(), NAZAR_BADGE.get(), PHONE.get(),
             POWERBANK.get(), CHARGING_DOCK_ITEM.get(), DETOX_SAFE_ITEM.get(), HOLED_MELON_ITEM.get(),
-            VODKA_HUSKY.get(), SPORTS_CAR_ITEM.get(),
+            VODKA_HUSKY.get(),
             SPARK.get(), WAVE.get(), BLACK.get(), NAZAR_POD.get(), DANILA_POD.get(),
             SHAWARMA.get(), BANANA.get(), ENERGY_DRINK.get(),
             CYBER_SCOOTER_ITEM.get(), HYPE_CRATE.get(),
@@ -1020,7 +1020,7 @@ public final class DFcraft {
         octopusLine(s, "Вы: " + text);
         String lower = text.toLowerCase(java.util.Locale.ROOT);
         String reply = lower.contains("наркот") || lower.contains("куп") || lower.contains("цен")
-            ? "OCTOPUS: Загляните в магазин: доставка за алмазы. Осторожно, восстановление замедлится."
+            ? "OCTOPUS: Загляните в магазин: оплата только криптой (DFC). Осторожно, восстановление замедлится."
             : lower.contains("заряд") || lower.contains("дофамин")
                 ? "OCTOPUS: В телефоне доступен только магазин наркоты."
                 : "OCTOPUS: Мы вас слышим. В магазине есть несколько видов наркоты.";
@@ -1230,7 +1230,7 @@ public final class DFcraft {
                 if (s.getInt("order") != 0) { message(p, "Предыдущий заказ ещё не доставлен."); break; }
                 int type = action.equals("buy_spark") ? 1 : action.equals("buy_wave") ? 2 : 3;
                 s.putInt("orderConfirm", type);
-                message(p, "Подтвердите заказ за " + sugarPrice(type, s) + " алм.");
+                message(p, "Подтвердите заказ за " + sugarPrice(type, s) + " DFC");
             }
             case "order_no" -> s.putInt("orderConfirm", 0);
             case "order_yes" -> confirmOrder(p, s);
@@ -1328,7 +1328,7 @@ public final class DFcraft {
                         StringArgumentType.getString(c, "message")))));
         event.getDispatcher().register(Commands.literal("podik")
             .executes(c -> {
-                c.getSource().sendSuccess(() -> Component.literal("Используйте /podik danila, чтобы получить кремовый подик на 60 секунд."), false);
+                c.getSource().sendSuccess(() -> Component.literal("Используйте /podik danila, чтобы написать Данилу: подик на 3 игровых дня за одну чекушку (Водка «Хаски»)."), false);
                 return 1;
             })
             .then(Commands.literal("danila").executes(c -> commandDanilaPod(c.getSource().getPlayerOrException()))));
@@ -2256,11 +2256,11 @@ public final class DFcraft {
     }
 
     static int sugarPrice(int type, CompoundTag s) {
-        int base = type == 1 ? 1 : type == 2 ? 2 : type == 3 ? 4 : 0;
+        int base = type == 1 ? 3 : type == 2 ? 6 : type == 3 ? 12 : 0;
         if (base == 0) return 0;
         String key = type == 1 ? "sparkPurchases" : type == 2 ? "wavePurchases" : "blackPurchases";
         int purchases = s.getInt(key);
-        return Math.min(32, base + purchases);
+        return Math.min(60, base + purchases * 2);
     }
 
     private static void confirmOrder(ServerPlayer p, CompoundTag s) {
@@ -2271,18 +2271,12 @@ public final class DFcraft {
             message(p, "Нет доступного заказа для подтверждения.");
             return;
         }
-        int total = 0;
-        for (ItemStack stack : p.getInventory().items)
-            if (stack.is(Items.DIAMOND)) total += stack.getCount();
-        if (total < price) { message(p, "Недостаточно алмазов."); return; }
-        int remaining = price;
-        for (ItemStack stack : p.getInventory().items) {
-            if (!stack.is(Items.DIAMOND)) continue;
-            int take = Math.min(remaining, stack.getCount());
-            stack.shrink(take);
-            remaining -= take;
-            if (remaining == 0) break;
+        int dfc = Math.max(0, s.getInt("dfCoins"));
+        if (dfc < price) {
+            message(p, "Октопус принимает только DFC. Нужно " + price + " DFC, у вас " + dfc + ". Намайньте в приложении «Крипта».");
+            return;
         }
+        s.putInt("dfCoins", dfc - price);
         p.getInventory().setChanged();
         s.putInt("order", type);
         s.putInt("deliveryTimer", 30);
@@ -2352,6 +2346,23 @@ public final class DFcraft {
         }
     }
 
+    /** Three Minecraft days (3 x 24000 ticks x 50 ms). */
+    private static final long DANILA_POD_DURATION_MS = 3L * 24_000L * 50L;
+
+    private static ItemStack findVodka(ServerPlayer player) {
+        for (ItemStack stack : player.getInventory().items) if (stack.is(VODKA_HUSKY.get())) return stack;
+        return player.getOffhandItem().is(VODKA_HUSKY.get()) ? player.getOffhandItem() : null;
+    }
+
+    /** Nazar's pod ran out: Karina-style chat nudge with a button that "messages" Danil. */
+    private static void podBurnedNotice(ServerPlayer player) {
+        player.sendSystemMessage(Component.literal("🔥 Испарик сгорел! Пора бы позвать Данила. ")
+            .append(Component.literal("[Написать Данилу · чекушка]").withStyle(style -> style
+                .withColor(net.minecraft.ChatFormatting.LIGHT_PURPLE)
+                .withClickEvent(new net.minecraft.network.chat.ClickEvent(
+                    net.minecraft.network.chat.ClickEvent.Action.RUN_COMMAND, "/podik danila")))));
+    }
+
     private static final String DANILA_POD_TOKEN_TAG = "dfcraftDanilaToken";
     private static final String DANILA_POD_OWNER_TAG = "dfcraftDanilaOwner";
     private static final String DANILA_POD_EXPIRY_TAG = "dfcraftDanilaExpiry";
@@ -2418,7 +2429,11 @@ public final class DFcraft {
         // A stale or duplicated stack cannot become valid when another one is issued.
         removeDanilaPodStacks(player, null);
         UUID token = UUID.randomUUID();
-        long expiresAt = now + 60_000L;
+        if (!player.getAbilities().instabuild && findVodka(player) == null) {
+            message(player, "Данил: без чекушки не понесу. Принеси Водку «Хаски» — и подик твой на 3 игровых дня.");
+            return 0;
+        }
+        long expiresAt = now + DANILA_POD_DURATION_MS;
         ItemStack pod = new ItemStack(DANILA_POD.get());
         CustomData.update(DataComponents.CUSTOM_DATA, pod, data -> {
             data.putUUID(DANILA_POD_OWNER_TAG, player.getUUID());
@@ -2429,10 +2444,14 @@ public final class DFcraft {
             message(player, "Освободите место в инвентаре, чтобы получить Подик Данила.");
             return 0;
         }
+        if (!player.getAbilities().instabuild) {
+            ItemStack vodka = findVodka(player);
+            if (vodka != null) vodka.shrink(1);
+        }
         s.putUUID(DANILA_POD_TOKEN_STATE, token);
         s.putLong(DANILA_POD_EXPIRY_STATE, expiresAt);
         s.putBoolean("danilaPodSmoked", false);
-        message(player, "Вы получили кремовый «Подик Данила». Срок — 60 секунд с выдачи. Одно курение: до +40 дофамина и примерно +13,33 п.п. зависимости, сопротивление I и ночное зрение до конца срока; восстановление замедлится вдвое на 5 минут.");
+        message(player, "Данил: чекушку принял, держи кремовый «Подик Данила». Срок — 3 игровых дня (≈60 минут) с выдачи. Одно курение: до +40 дофамина и примерно +13,33 п.п. зависимости, сопротивление I и ночное зрение до конца срока; восстановление замедлится вдвое на 5 минут.");
         return 1;
     }
 
@@ -2577,9 +2596,13 @@ public final class DFcraft {
             int seconds = Math.min(180, Math.max(0, s.getInt("nazarPodSeconds")) + 30);
             s.putInt("nazarPodSeconds", seconds);
             applyNazarPodEffects(p, s);
-            if (!p.getAbilities().instabuild)
+            boolean burnedOut = false;
+            if (!p.getAbilities().instabuild) {
                 stack.hurtAndBreak(1, p, hand == InteractionHand.MAIN_HAND ? EquipmentSlot.MAINHAND : EquipmentSlot.OFFHAND);
+                burnedOut = stack.isEmpty();
+            }
             smokePod(p);
+            if (burnedOut) podBurnedNotice(p);
             String notice = "Затяжка Подика Назара: скорость I и прыгучесть I ещё " + seconds + " с. " + podikRewardText(reward);
             podikNotice(p, notice);
             PhoneNetwork.sync(p);

@@ -20,6 +20,7 @@ import net.minecraft.world.entity.PathfinderMob;
 import net.minecraft.world.entity.ai.attributes.AttributeSupplier;
 import net.minecraft.world.entity.ai.attributes.Attributes;
 import net.minecraft.world.level.Level;
+import net.minecraft.world.level.levelgen.Heightmap;
 import net.minecraft.world.phys.Vec3;
 
 import java.util.UUID;
@@ -43,6 +44,10 @@ public final class MomoTaxiEntity extends AbstractCarEntity {
     private double navigationSpeed = 1.45;
     private double lastX, lastZ;
     private int stuckTicks;
+    /** Smoothed cruise altitude. Taxi follows the terrain at a fixed clearance and never climbs without bound. */
+    private double cruiseY = Double.NaN;
+    private static final double CRUISE_CLEARANCE = 7.0;
+    private static final double MAX_CLIMB_PER_TICK = 0.45;
 
     public MomoTaxiEntity(EntityType<? extends PathfinderMob> type, Level level) {
         super(type, level);
@@ -72,7 +77,10 @@ public final class MomoTaxiEntity extends AbstractCarEntity {
         destination = target.immutable();
         updateRideSpeed(passenger);
         honkHorn();
-        if (level() instanceof ServerLevel server) selectNextWaypoint(server);
+        waypoint = destination;
+        cruiseY = Double.NaN;
+        setNoGravity(true);
+        if (radioTrack() < 0) entityData.set(RADIO_TRACK, 0);
     }
 
     private void updateRideSpeed(ServerPlayer passenger) {
@@ -150,43 +158,63 @@ public final class MomoTaxiEntity extends AbstractCarEntity {
             dismiss("Поездка прервана: пассажир покинул такси.");
             return;
         }
-        if (atWaypoint()) {
-            stuckTicks = 0;
-            if (waypoint.equals(destination)) {
-                arrive(passenger);
-                return;
-            }
-            pathRetries = 0;
-            if (!selectNextWaypoint(server)) {
-                failTrip(passenger, "Не удалось продолжить маршрут. Момо ищет ближайшую высадку без лавы.");
-                return;
-            }
+        double dx = destination.getX() + 0.5 - getX();
+        double dz = destination.getZ() + 0.5 - getZ();
+        double horizontal = Math.hypot(dx, dz);
+        if (horizontal <= 2.5) {
+            arrive(passenger);
+            return;
         }
 
-        // Smooth glide assist when crossing water or if pathfinder stalls briefly
-        if (isInWater() || carSpeed() < 0.04F) {
-            stuckTicks++;
-            Vec3 toWp = new Vec3(waypoint.getX() + 0.5 - getX(), 0.0, waypoint.getZ() + 0.5 - getZ());
-            double len = toWp.length();
-            if (len > 0.1 && (isInWater() || stuckTicks > 15)) {
-                Vec3 dir = toWp.scale(1.0 / len);
-                float desiredYaw = (float) (Math.atan2(-dir.x, dir.z) * Mth.RAD_TO_DEG);
-                setYRot(desiredYaw);
-                yBodyRot = desiredYaw;
-                double yBoost = isInWater() ? 0.12 : (stuckTicks > 25 ? 0.35 : 0.0);
-                setDeltaMovement(dir.x * 0.55, yBoost, dir.z * 0.55);
-                if (stuckTicks > 35) stuckTicks = 0;
-            }
+        setNoGravity(true);
+        fallDistance = 0.0F;
+        Vec3 dir = new Vec3(dx / horizontal, 0.0, dz / horizontal);
+        float desiredYaw = (float) (Math.atan2(-dir.x, dir.z) * Mth.RAD_TO_DEG);
+        setYRot(desiredYaw);
+        yRotO = desiredYaw;
+        yBodyRot = desiredYaw;
+        yHeadRot = desiredYaw;
+
+        // Horizontal speed: straight line through the air, scaled by dopamine/potassium, hard-capped.
+        double speed = Math.clamp(getAttributeValue(Attributes.MOVEMENT_SPEED) * 1.1, 0.25, 1.6);
+        speed = Math.min(speed, Math.max(0.35, horizontal * 0.25));
+
+        // Vertical: terrain-following cruise. Looks ahead so the taxi clears hills, then descends near the target.
+        double ahead = Math.min(horizontal, 16.0 + speed * 10.0);
+        double groundHere = surfaceY(server, getX(), getZ());
+        double groundAhead = surfaceY(server, getX() + dir.x * ahead, getZ() + dir.z * ahead);
+        double groundMax = Math.max(groundHere, groundAhead);
+        double target;
+        if (horizontal < 28.0) {
+            double destGround = surfaceY(server, destination.getX() + 0.5, destination.getZ() + 0.5);
+            double approach = Math.max(groundHere, destGround);
+            target = approach + 2.5 + (CRUISE_CLEARANCE - 2.5) * (horizontal / 28.0);
         } else {
-            stuckTicks = 0;
+            target = groundMax + CRUISE_CLEARANCE;
         }
+        // Never leave the dimension's real build range: no flying into space or into the Nether roof.
+        double ceiling = server.dimensionType().hasCeiling()
+            ? server.getMinBuildHeight() + server.dimensionType().logicalHeight() - 6.0
+            : server.getMaxBuildHeight() - 12.0;
+        target = Math.clamp(target, server.getMinBuildHeight() + 4.0, ceiling);
+        if (Double.isNaN(cruiseY)) cruiseY = getY();
+        double diff = target - cruiseY;
+        cruiseY += Math.clamp(diff, -0.35, MAX_CLIMB_PER_TICK);
+        double vy = Math.clamp(cruiseY - getY(), -0.5, MAX_CLIMB_PER_TICK);
 
-        if (getNavigation().isDone() && tickCount % 20 == 0) {
-            if (++pathRetries > MAX_PATH_RETRIES || !navigateToWaypoint()) {
-                if (pathRetries >= MAX_PATH_RETRIES)
-                    failTrip(passenger, "На этом участке пути нет маршрута. Момо высадит вас рядом с такси, но не в лаву.");
-            }
-        }
+        Vec3 motion = new Vec3(dir.x * speed, vy, dir.z * speed);
+        setDeltaMovement(motion);
+        if (horizontalCollision) cruiseY = Math.min(cruiseY + 1.0, ceiling);
+        hurtMarked = true;
+    }
+
+    private static double surfaceY(ServerLevel server, double x, double z) {
+        int bx = Mth.floor(x);
+        int bz = Mth.floor(z);
+        server.getChunk(bx >> 4, bz >> 4);
+        double y = server.getHeight(Heightmap.Types.MOTION_BLOCKING, bx, bz);
+        // Water/lava surfaces count as ground level, so the taxi flies above lakes instead of diving into them.
+        return Math.max(y, server.getSeaLevel() > 0 && !server.dimensionType().hasCeiling() ? server.getSeaLevel() - 1.0 : y);
     }
 
     private boolean selectNextWaypoint(ServerLevel server) {
@@ -244,6 +272,7 @@ public final class MomoTaxiEntity extends AbstractCarEntity {
         DFcraft.taxiReply(passenger, "Доставили бесплатно к X=" + landing.getX() + ", Z=" + landing.getZ() + ".");
         MomoTaxiService.forget(this);
         entityData.set(PHASE, PARKED);
+        setNoGravity(false);
         parkedTicks = 0;
     }
 

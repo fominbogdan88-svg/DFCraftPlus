@@ -52,6 +52,13 @@ public final class NazarDachaBuilder {
         fill(lvl, host, 0, 63, 0, 48, 63, 48, Blocks.STONE_BRICKS);
         fill(lvl, host, 0, 64, 0, 48, 64, 48, Blocks.GRASS_BLOCK);
         fill(lvl, host, 0, 65, 0, 48, 82, 48, Blocks.AIR);
+        // Invisible perimeter so nobody can fall or jump off the map (north/south/west/east walls, roof).
+        fill(lvl, host, -1, 62, -1, 49, 62, 49, Blocks.BARRIER);
+        fill(lvl, host, -1, 63, -1, -1, 90, 49, Blocks.BARRIER);
+        fill(lvl, host, 49, 63, -1, 49, 90, 49, Blocks.BARRIER);
+        fill(lvl, host, 0, 63, -1, 48, 90, -1, Blocks.BARRIER);
+        fill(lvl, host, 0, 63, 49, 48, 90, 49, Blocks.BARRIER);
+        fill(lvl, host, -1, 91, -1, 49, 91, 49, Blocks.BARRIER);
 
         // Gravel & cobblestone walkways connecting Gate -> Gazebo -> Mansion, Bathhouse, Shed & Outhouse
         fill(lvl, host, 22, 64, 17, 26, 64, 47, Blocks.COBBLESTONE);
@@ -118,7 +125,7 @@ public final class NazarDachaBuilder {
         fill(lvl, host, 29, 73, 6, 30, 78, 7, Blocks.BRICKS);
         set(lvl, host, 29, 79, 6, Blocks.CAMPFIRE);
         // Mansion Interior Details (fireplace, red carpet, bookshelves)
-        fill(lvl, host, 22, 66, 6, 26, 66, 14, Blocks.RED_CARPET);
+        fill(lvl, host, 22, 65, 6, 26, 65, 14, Blocks.RED_CARPET);
         fill(lvl, host, 17, 66, 5, 19, 68, 5, Blocks.BOOKSHELF);
         set(lvl, host, 29, 66, 6, Blocks.CAMPFIRE);
         set(lvl, host, 24, 68, 10, Blocks.LANTERN);

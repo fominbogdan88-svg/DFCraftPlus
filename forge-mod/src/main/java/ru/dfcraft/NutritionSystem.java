@@ -120,6 +120,28 @@ public final class NutritionSystem {
         return FoodCategory.NEUTRAL;
     }
 
+    /** Spend potassium (muscle work, air jumps, boss drain). Fails without changing anything if not enough is stored. */
+    public static boolean spendPotassium(ServerPlayer player, int mg) {
+        if (mg <= 0) return false;
+        CompoundTag state = DFcraft.state(player);
+        initialize(state);
+        int current = state.getInt(POTASSIUM_KEY);
+        if (current < mg) return false;
+        state.putInt(POTASSIUM_KEY, current - mg);
+        return true;
+    }
+
+    /** Forced loss (boss drain, honey): drains up to {@code mg}, never below zero. Returns what was actually removed. */
+    public static int drainPotassium(ServerPlayer player, int mg) {
+        if (mg <= 0) return 0;
+        CompoundTag state = DFcraft.state(player);
+        initialize(state);
+        int current = state.getInt(POTASSIUM_KEY);
+        int removed = Math.min(current, mg);
+        state.putInt(POTASSIUM_KEY, current - removed);
+        return removed;
+    }
+
     /** Spend stored protein without allowing the balance to go negative. */
     public static boolean spendProtein(ServerPlayer player, int grams) {
         if (grams <= 0) return false;
@@ -198,8 +220,13 @@ public final class NutritionSystem {
         int hunger = richPlant ? 4 : plant || softNatural ? 2 : 1;
         int protein = hasAny(path, "wool", "honey") ? 4 : richPlant ? 2 + hunger * 2 : plant ? 2 : 0;
         int potassium = plant ? 120 + hunger * 100 : mineral ? 15 : 25 + hunger * 25;
+        // Sweet/salty/absorbent blocks flush potassium out of the body instead of adding it.
+        if (path.equals("honey_block")) potassium = -2450;      // almost zeroes the K+ bar
+        else if (path.equals("slime_block")) potassium = -1200;
+        else if (path.equals("sponge") || path.equals("wet_sponge")) potassium = -800;
+        else if (hasAny(path, "sugar", "cake")) potassium = -300;
         float saturation = richPlant ? 0.35f : plant ? 0.20f : softNatural ? 0.10f : 0.05f;
-        return new BlockMeal(hunger, saturation, new Profile(protein, potassium, 0));
+        return new BlockMeal(hunger, saturation, new Profile(protein, Math.max(0, potassium), Math.max(0, -potassium)));
     }
 
     static void consume(ServerPlayer player, ItemStack stack) {

@@ -115,17 +115,24 @@ public final class PhoneAppsService {
             case "clicker_tap" -> {
                 long now = System.currentTimeMillis();
                 if (s.getLong("clickerReadyAtMs") > now) return 0;
-                s.putLong("clickerReadyAtMs", now + 140L);
-                int streak = Math.min(20, s.getInt("clickerStreak") + 1);
+                s.putLong("clickerReadyAtMs", now + 350L);
+                // Balance pass: the streak now resets after 1.5 s of silence, rewards are small,
+                // dopamine is granted only for every 5th tap and there is a hard hourly-style fatigue cap.
+                int streak = now - s.getLong("clickerLastMs") > 1500L ? 1 : Math.min(12, s.getInt("clickerStreak") + 1);
+                s.putLong("clickerLastMs", now);
                 s.putInt("clickerStreak", streak);
-                int coins = 6 + streak / 2;
+                int taps = s.getInt("clickerTaps") + 1;
+                s.putInt("clickerTaps", taps);
+                int coins = 1 + streak / 4;
                 YouthSystems.addHypeCoins(player, coins);
-                if (!s.getBoolean("freedom") && !s.getBoolean("diBargain")) {
-                    DFcraft.grantPhoneDopamine(player, "clicker", 2);
+                String bonus = "";
+                if (taps % 5 == 0 && !s.getBoolean("freedom") && !s.getBoolean("diBargain")) {
+                    DFcraft.grantPhoneDopamine(player, "clicker", 1);
+                    DFcraft.grantPhoneAddiction(player, 1);
+                    bonus = ", +дофамин";
                 }
-                DFcraft.grantPhoneAddiction(player, 1);
                 player.playNotifySound(SoundEvents.EXPERIENCE_ORB_PICKUP, SoundSource.PLAYERS, 0.3f, 1.3f + streak * 0.03f);
-                DFcraft.message(player, "👆 Кликер x" + streak + ": +" + coins + " HC, +дофамин!");
+                DFcraft.message(player, "👆 Кликер x" + streak + ": +" + coins + " HC" + bonus);
                 return 1;
             }
             case "delivery_shawarma" -> { return startDelivery(player, s, "shawarma", "Шаурма (доставка)", 35, 22); }

@@ -127,12 +127,12 @@
       "scale": [0.68, 0.68, 0.68]
     },
     "firstperson_righthand": {
-      "rotation": [-6, -18, 4],
+      "rotation": [-6, 162, 4],
       "translation": [1.8, 2.6, -1.2],
       "scale": [0.78, 0.78, 0.78]
     },
     "firstperson_lefthand": {
-      "rotation": [-6, 162, -4],
+      "rotation": [-6, -18, -4],
       "translation": [1.8, 2.6, -1.2],
       "scale": [0.78, 0.78, 0.78]
     },
