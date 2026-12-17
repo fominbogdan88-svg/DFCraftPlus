@@ -118,7 +118,7 @@ public final class NazarDachaBuilder {
         shell(lvl, host, 16, 2, 32, 14, 65, 4, Blocks.YELLOW_CONCRETE);
         fill(lvl, host, 17, 65, 3, 31, 68, 13, Blocks.AIR);
         fill(lvl, host, 17, 65, 3, 31, 65, 13, Blocks.OAK_PLANKS);
-        gableRoof(lvl, host, 15, 1, 33, 15, 70, Blocks.YELLOW_CONCRETE_STAIRS, Blocks.YELLOW_CONCRETE);
+        gableRoof(lvl, host, 15, 1, 33, 15, 70, Blocks.BAMBOO_MOSAIC_STAIRS, Blocks.YELLOW_CONCRETE);
         // windows
         for (int x = 19; x <= 29; x += 5) {
             fill(lvl, host, x, 66, 2, x + 2, 67, 2, Blocks.GLASS_PANE);
@@ -143,7 +143,7 @@ public final class NazarDachaBuilder {
         shell(lvl, host, 3, 18, 11, 28, 65, 3, Blocks.LIGHT_BLUE_CONCRETE);
         fill(lvl, host, 4, 65, 19, 10, 67, 27, Blocks.AIR);
         fill(lvl, host, 4, 65, 19, 10, 65, 27, Blocks.PRISMARINE_BRICKS);
-        gableRoof(lvl, host, 2, 17, 12, 29, 69, Blocks.LIGHT_BLUE_CONCRETE_STAIRS, Blocks.LIGHT_BLUE_CONCRETE);
+        gableRoof(lvl, host, 2, 17, 12, 29, 69, Blocks.PRISMARINE_STAIRS, Blocks.LIGHT_BLUE_CONCRETE);
         fill(lvl, host, 3, 66, 22, 3, 67, 24, Blocks.GLASS_PANE);
         fill(lvl, host, 11, 66, 22, 11, 67, 24, Blocks.GLASS_PANE);
         setState(lvl, host, 7, 65, 18, Blocks.OAK_DOOR.defaultBlockState()
@@ -158,7 +158,7 @@ public final class NazarDachaBuilder {
         shell(lvl, host, 37, 18, 45, 28, 65, 3, Blocks.ORANGE_CONCRETE);
         fill(lvl, host, 38, 65, 19, 44, 67, 27, Blocks.AIR);
         fill(lvl, host, 38, 65, 19, 44, 65, 27, Blocks.OAK_PLANKS);
-        gableRoof(lvl, host, 36, 17, 46, 29, 69, Blocks.ORANGE_CONCRETE_STAIRS, Blocks.ORANGE_CONCRETE);
+        gableRoof(lvl, host, 36, 17, 46, 29, 69, Blocks.ACACIA_STAIRS, Blocks.ORANGE_CONCRETE);
         fill(lvl, host, 41, 66, 18, 43, 67, 18, Blocks.GLASS_PANE);
         setState(lvl, host, 39, 65, 18, Blocks.OAK_DOOR.defaultBlockState()
             .setValue(DoorBlock.FACING, Direction.SOUTH).setValue(DoorBlock.HALF, DoubleBlockHalf.LOWER));

@@ -8,6 +8,7 @@ import net.minecraft.network.syncher.SynchedEntityData;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.sounds.SoundEvents;
+import net.minecraft.sounds.SoundSource;
 import net.minecraft.world.InteractionHand;
 import net.minecraft.world.InteractionResult;
 import net.minecraft.world.damagesource.DamageSource;
@@ -61,7 +62,7 @@ public class DanilaEntity extends PathfinderMob {
         }
         int life = getLife();
         setLife(life + 1);
-        if (life > LIFETIME_TICKS || !hasVehicle()) {
+        if (life > LIFETIME_TICKS || !isPassenger()) {
             discard();
             return;
         }
@@ -128,11 +129,11 @@ public class DanilaEntity extends PathfinderMob {
     }
 
     @Override
-    protected void readAdditionalSaveData(CompoundTag tag) {
+    public void readAdditionalSaveData(CompoundTag tag) {
     }
 
     @Override
-    protected void addAdditionalSaveData(CompoundTag tag) {
+    public void addAdditionalSaveData(CompoundTag tag) {
     }
 
     @Override
@@ -169,7 +170,7 @@ public class DanilaEntity extends PathfinderMob {
         }
         if (vehicle.getDeltaMovement().horizontalDistanceSqr() < 1.0e-4) {
             if (soundTime-- <= 0) {
-                level().playSound(null, blockPosition(), SoundEvents.ZOMBIE_VILLAGER_CONVERTED, 0.8F, 1.4F);
+                level().playSound(null, blockPosition(), SoundEvents.ZOMBIE_VILLAGER_CONVERTED, SoundSource.NEUTRAL, 0.8F, 1.4F);
                 soundTime = 25;
             }
         }
