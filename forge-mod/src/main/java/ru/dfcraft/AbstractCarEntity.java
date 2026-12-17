@@ -1,6 +1,7 @@
 package ru.dfcraft;
 
 import net.minecraft.nbt.CompoundTag;
+import net.minecraft.network.chat.Component;
 import net.minecraft.network.protocol.Packet;
 import net.minecraft.network.protocol.game.ClientGamePacketListener;
 import net.minecraft.network.syncher.EntityDataAccessor;
@@ -178,9 +179,10 @@ public abstract class AbstractCarEntity extends PathfinderMob {
         if (false && msg.toggleRadio()) {
             int next = (car.radioTrack() + 2) % 5 - 1; // cycles -1 (off), 0, 1, 2, 3
             car.entityData.set(RADIO_TRACK, next);
-            player.displayClientMessage(net.minecraft.network.chat.next < 0
+            Component radio = next < 0
                 ? Component.translatable("dfcraft.auto.radio_off")
-                : Component.translatable("dfcraft.auto.radio_station", next + 1), true);
+                : Component.translatable("dfcraft.auto.radio_station", next + 1);
+            player.displayClientMessage(radio, true);
         }
         if (driver && msg.turnSignal() >= -1 && msg.turnSignal() <= 2) {
             car.entityData.set(TURN_SIGNAL, msg.turnSignal());
