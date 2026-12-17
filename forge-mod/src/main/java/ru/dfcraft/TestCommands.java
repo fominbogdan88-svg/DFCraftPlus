@@ -334,7 +334,7 @@ public final class TestCommands {
             return 0;
         }
         DFcraft.state(player).putBoolean("nazarFromMamo", false);
-        source.sendSuccess(() -> Component.literal("Тестовая арена запущена; требования зависимости и первого приглашения пропущены. Выход без награды: /dfcraft_admin escape wendis."), false);
+        source.sendSuccess(() -> Component.literal("Тестовая арена запущена; требования зависимости и первого приглашения пропущены. Выход без награды: /dfcraft_admin escape <ник>."), false);
         return 1;
     }
 
@@ -361,6 +361,12 @@ public final class TestCommands {
     @SubscribeEvent public void register(RegisterCommandsEvent event) {
         var root = Commands.literal("dfcraft_admin").requires(OwnerAccess::allowed);
         root.then(Commands.literal("help").executes(c -> help(c.getSource())));
+        if (!ServerConfig.debugCommands()) {
+            // Test commands hand out items and spawn entities: they stay invisible unless the server
+            // owner turns them on in the config (debugCommands=true).
+            event.getDispatcher().register(root);
+            return;
+        }
         var test = Commands.literal("test").executes(c -> testHelp(c.getSource()));
         test.then(Commands.literal("help").executes(c -> testHelp(c.getSource())));
         test.then(Commands.literal("all").executes(c -> testAll(c.getSource(), c.getSource().getPlayerOrException())));

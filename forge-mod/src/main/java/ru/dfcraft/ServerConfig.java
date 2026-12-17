@@ -25,6 +25,7 @@ public final class ServerConfig {
     public static final ForgeConfigSpec.IntValue NO_PHONE_DRAIN_TICKS;
     public static final ForgeConfigSpec.IntValue CLICKER_COOLDOWN_MS;
     public static final ForgeConfigSpec.IntValue CLICKER_HOURLY_HC_CAP;
+    public static final ForgeConfigSpec.BooleanValue DEBUG_COMMANDS;
 
     static {
         ForgeConfigSpec.Builder b = new ForgeConfigSpec.Builder();
@@ -77,6 +78,9 @@ public final class ServerConfig {
         b.pop();
 
         b.push("admin");
+        DEBUG_COMMANDS = b.comment("Expose the /dfcraft_admin test subtree (kit, all, spawn, arena, ...). "
+                + "Off by default: it hands out items and spawns entities.")
+            .define("debugCommands", false);
         ADMIN_UUIDS = b.comment("UUIDs (as strings) allowed to use /dfcraft_admin without being server operators.")
             .defineListAllowEmpty("adminUuids", List.of(), o -> o instanceof String);
         b.pop();
@@ -136,6 +140,10 @@ public final class ServerConfig {
 
     public static List<? extends String> adminUuids() {
         return SPEC.isLoaded() ? ADMIN_UUIDS.get() : List.of();
+    }
+
+    public static boolean debugCommands() {
+        return SPEC.isLoaded() && DEBUG_COMMANDS.get();
     }
 
     public static int clickerCooldownMs() {
