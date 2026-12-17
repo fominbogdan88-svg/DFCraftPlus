@@ -214,7 +214,7 @@ public final class YouthSystems {
         }
         if (s.getBoolean("streamActive")) {
             s.putInt("streamViewers", s.getInt("streamViewers") + 12);
-            s.putString("streamChat", "чат: КАКОЙ ПРЫЖОК НА AIR DRIP!! 👟⚡");
+            s.putString("streamChat", "чат: КАКОЙ ПРЫЖОК НА ТРАКАХ НАЗАРА!! 👟⚡");
         }
     }
 
@@ -296,7 +296,7 @@ public final class YouthSystems {
                 DFcraft.message(player, "Детокс применён: зависимость −15%, дофамин +10.");
                 return 1;
             }
-            case "shop_sneakers" -> { return buyShopItem(player, s, 250, new ItemStack(DFcraft.CYBER_SNEAKERS.get()), "Кроссовки AIR DRIP"); }
+            case "shop_sneakers" -> { return buyShopItem(player, s, 250, new ItemStack(DFcraft.CYBER_SNEAKERS.get()), "Траки Назара"); }
             case "shop_scooter" -> { return buyShopItem(player, s, 400, new ItemStack(DFcraft.CYBER_SCOOTER_ITEM.get()), "CYBER SCOOTER"); }
             case "stream_start" -> { startStream(player); return 1; }
             default -> { return 0; }
