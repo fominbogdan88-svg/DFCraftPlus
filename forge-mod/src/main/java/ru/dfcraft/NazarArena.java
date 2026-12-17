@@ -126,7 +126,7 @@ public final class NazarArena {
         PhoneNetwork.sync(p);
         for (ServerPlayer other : p.getServer().getPlayerList().getPlayers()) {
             if (other == p) continue;
-            other.sendSystemMessage(Component.literal(p.getGameProfile().getName()+" участвует в бою с Батёком. Присоединиться: /batyok join " + p.getGameProfile().getName()));
+            other.sendSystemMessage(Component.translatable("dfcraft.auto.s_uchastvuet_v_boyu_s_batekom_pr", p.getGameProfile().getName(), p.getGameProfile().getName()));
             PhoneNetwork.sync(other);
         }
         return 1;

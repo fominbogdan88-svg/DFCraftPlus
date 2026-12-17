@@ -96,8 +96,7 @@ public final class PhoneBatteryService {
         int nextAddiction = Math.max(0, add - 35);
         s.putInt(DfKeys.ADDICTION, nextAddiction);
         player.playNotifySound(SoundEvents.BEACON_DEACTIVATE, SoundSource.PLAYERS, 0.8f, 0.65f);
-        player.sendSystemMessage(Component.literal(
-            "🪫 Батарея 0%! Резкий провал дофамина (−50), НО цифровая зависимость снизилась (−35 п.п., осталось " + nextAddiction + "%).")
+        player.sendSystemMessage(Component.translatable("dfcraft.auto.batareya_0_rezkiy_proval_dofamin", nextAddiction)
             .withStyle(ChatFormatting.GOLD));
         DFcraft.grantAdvancement(player, "battery_zero");
     }

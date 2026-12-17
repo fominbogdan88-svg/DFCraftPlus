@@ -48,7 +48,7 @@ public final class MultiplayerVibeService {
             s.putInt(DfKeys.DOPAMINE, Math.max(0, s.getInt(DfKeys.DOPAMINE) - 2));
             PhoneNetwork.sendHallucination(other, 3, 100);
             other.playNotifySound(SoundEvents.WARDEN_HEARTBEAT, SoundSource.PLAYERS, 0.5f, 1.15f);
-            other.displayClientMessage(Component.literal("⚡ Ломка! Рядом " + cause + " провоцирует тягу (−2 дофамина).")
+            other.displayClientMessage(Component.translatable("dfcraft.auto.lomka_ryadom_s_provociruet_tyagu", cause)
                 .withStyle(ChatFormatting.LIGHT_PURPLE), true);
             PhoneNetwork.sync(other);
         }
@@ -68,7 +68,7 @@ public final class MultiplayerVibeService {
         if (stolen > 0) {
             vic.putInt(DfKeys.DOPAMINE, vic.getInt(DfKeys.DOPAMINE) - stolen);
             if (!atk.getBoolean(DfKeys.FREEDOM)) atk.putInt(DfKeys.DOPAMINE, Math.min(100, atk.getInt(DfKeys.DOPAMINE) + stolen));
-            attacker.displayClientMessage(Component.literal("💉 Украдено +" + stolen + " дофамина у " + victim.getGameProfile().getName() + "!").withStyle(ChatFormatting.LIGHT_PURPLE), true);
+            attacker.displayClientMessage(Component.translatable("dfcraft.auto.ukradeno_s_dofamina_u_s", stolen, victim.getGameProfile().getName()).withStyle(ChatFormatting.LIGHT_PURPLE), true);
             PhoneNetwork.sync(attacker);
             PhoneNetwork.sync(victim);
         }
@@ -87,8 +87,7 @@ public final class MultiplayerVibeService {
         if (killer.level() instanceof ServerLevel srv) {
             srv.sendParticles(ParticleTypes.WITCH, victim.getX(), victim.getY() + 1.0, victim.getZ(), 24, 0.4, 0.5, 0.4, 0.08);
         }
-        killer.sendSystemMessage(Component.literal("⚡ КРАЖА ДОФАМИНА! Вы забрали +" + stealAmt +
-            " дофамина и +50 HC у " + victim.getGameProfile().getName() + "!")
+        killer.sendSystemMessage(Component.translatable("dfcraft.auto.krazha_dofamina_vy_zabrali_s_dof", stealAmt, victim.getGameProfile().getName())
             .withStyle(ChatFormatting.LIGHT_PURPLE, ChatFormatting.BOLD));
         PhoneNetwork.sync(killer);
         PhoneNetwork.sync(victim);

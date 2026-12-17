@@ -132,7 +132,7 @@ public final class SandevistanAbilities {
         }
         int dur = Math.min(cur.getDuration() + KILL_EXTEND_TICKS, MAX_REMAINING_TICKS);
         killer.addEffect(new MobEffectInstance(SandevistanService.sand(), dur, 0, false, false, true));
-        killer.displayClientMessage(Component.literal("⚡ +" + (KILL_EXTEND_TICKS / 20) + " с"), true);
+        killer.displayClientMessage(Component.translatable("dfcraft.auto.s_s", (KILL_EXTEND_TICKS / 20)), true);
     }
 
     // ---------- 6. Перегрузка (жар) ----------

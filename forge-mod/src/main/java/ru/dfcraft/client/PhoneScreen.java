@@ -729,7 +729,7 @@ public final class PhoneScreen extends Screen {
         if (page.equals("clicker")) {
             drawClickerRhythm(g, x, y);
         } else if (page.equals("vault")) {
-            g.drawCenteredString(font, Component.literal("Сейф: " + ex.vault() + " / " + PhoneVault.VAULT_CAP)
+            g.drawCenteredString(font, Component.translatable("dfcraft.auto.seyf_s_s", ex.vault(), PhoneVault.VAULT_CAP)
                     .withStyle(ChatFormatting.BOLD), x + PHONE_W / 2, y + 42, 0xfff5c542);
             g.drawString(font, "1 дофамин = " + PhoneVault.VALUE_PER_DOPAMINE + " ценности",
                     x + 14, y + 56, 0xffa9c7dd, false);

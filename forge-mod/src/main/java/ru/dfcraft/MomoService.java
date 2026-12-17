@@ -43,8 +43,7 @@ public final class MomoService {
             return;
         }
         data.markSpawned();
-        player.sendSystemMessage(Component.literal(
-            "После победы над Батёком к вам присоединилась Момо. Её можно кормить, усаживать палкой и звать клавишей G при высоком белке."));
+        player.sendSystemMessage(Component.translatable("dfcraft.auto.posle_pobedy_nad_batekom_k_vam_p"));
     }
 
     @SubscribeEvent

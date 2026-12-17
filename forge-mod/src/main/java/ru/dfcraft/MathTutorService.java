@@ -82,8 +82,7 @@ public final class MathTutorService {
         // Receiving an annoying tutor call immediately drains a small amount of dopamine
         s.putInt(DfKeys.DOPAMINE, Math.max(0, s.getInt(DfKeys.DOPAMINE) - 3));
         PhoneAppsService.playRingtone(player, s, 1.25f);
-        player.sendSystemMessage(Component.literal("📞 Звонит репик " + MathTutorCatalog.tutorName(safeTutor) +
-            ": «" + MathTutorCatalog.catchphrase(safeTutor) + "» (−3 дофамина. Откройте телефон!)")
+        player.sendSystemMessage(Component.translatable("dfcraft.auto.zvonit_repik_s_s_3_dofamina_otkr", MathTutorCatalog.tutorName(safeTutor), MathTutorCatalog.catchphrase(safeTutor))
             .withStyle(ChatFormatting.YELLOW));
 
         callsStarted++;
@@ -199,15 +198,14 @@ public final class MathTutorService {
             if (solved >= 3) DFcraft.grantAdvancement(player, "math_survivor");
             player.playNotifySound(SoundEvents.PLAYER_LEVELUP, SoundSource.PLAYERS, 0.5f, 1.4f);
             DFcraft.message(player, "✓ Верно! " + tutorName + " доволен (+20 HC, +2 дофамина).");
-            player.sendSystemMessage(Component.literal("✓ Профмат решён! " + tutorName + ": «Молодец, +20 HC!»")
+            player.sendSystemMessage(Component.translatable("dfcraft.auto.profmat_reshen_s_molodec_20_hc", tutorName)
                 .withStyle(ChatFormatting.GREEN));
         } else {
             int penalty = ServerConfig.mathTutorDopaminePenalty();
             s.putInt(DfKeys.DOPAMINE, Math.max(0, s.getInt(DfKeys.DOPAMINE) - penalty));
             player.playNotifySound(SoundEvents.VILLAGER_NO, SoundSource.PLAYERS, 0.7f, 0.9f);
             DFcraft.message(player, "✗ Ошибка! " + tutorName + " разочарован (−" + penalty + " дофамина).");
-            player.sendSystemMessage(Component.literal("✗ " + tutorName + ": «Опять мимо! С таким подходом 100 баллов не будет! (−" +
-                penalty + " дофамина)»").withStyle(ChatFormatting.RED));
+            player.sendSystemMessage(Component.translatable("dfcraft.auto.s_opyat_mimo_s_takim_podhodom_10", tutorName, penalty).withStyle(ChatFormatting.RED));
         }
         return 1;
     }
@@ -219,7 +217,7 @@ public final class MathTutorService {
         int penalty = ServerConfig.mathTutorDopaminePenalty();
         s.putInt(DfKeys.DOPAMINE, Math.max(0, s.getInt(DfKeys.DOPAMINE) - penalty));
         player.playNotifySound(SoundEvents.VILLAGER_NO, SoundSource.PLAYERS, 0.6f, 0.8f);
-        player.sendSystemMessage(Component.literal(reason + " " + tutorName + " жалуется родителям (−" + penalty + " дофамина).")
+        player.sendSystemMessage(Component.translatable("dfcraft.auto.s_s_zhaluetsya_roditelyam_s_dofa", reason, tutorName, penalty)
             .withStyle(ChatFormatting.RED));
         PhoneNetwork.sync(player);
     }

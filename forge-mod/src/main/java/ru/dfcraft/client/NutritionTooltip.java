@@ -26,7 +26,7 @@ public final class NutritionTooltip {
             tooltip.add(Component.translatable("tooltip.dfcraft.nutrition.potassium", "+" + profile.potassiumMg())
                 .withStyle(ChatFormatting.AQUA));
         } else if (profile.potassiumDrainMg() > 0) {
-            tooltip.add(Component.literal("Расход калия (K⁺): −" + profile.potassiumDrainMg() + " мг за порцию")
+            tooltip.add(Component.translatable("dfcraft.auto.rashod_kaliya_k_s_mg_za_porciyu", profile.potassiumDrainMg())
                 .withStyle(ChatFormatting.RED));
         }
     }

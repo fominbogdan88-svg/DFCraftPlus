@@ -58,8 +58,7 @@ public final class FatSystem {
         if (!NutritionSystem.isFat(NutritionSystem.potassiumMg(DFcraft.state(player)))) return;
         event.setCanceled(true);
         event.setCancellationResult(InteractionResult.FAIL);
-        player.displayClientMessage(Component.literal(
-            "Пузо не даёт надеть броню — её нужно перековать на наковальне.")
+        player.displayClientMessage(Component.translatable("dfcraft.auto.puzo_ne_daet_nadet_bronyu_ee_nuz")
             .withStyle(ChatFormatting.RED), true);
     }
 
@@ -159,8 +158,7 @@ public final class FatSystem {
         state.putInt(DfKeys.FAT_CHOKE_TICKS, CHOKE_TICKS);
         state.putInt(DfKeys.FAT_CHOKE_DAMAGE_TICKS, 0);
         addDopamine(player, -5);
-        player.displayClientMessage(Component.literal(
-            "Пузо распирает грудную броню изнутри — она вот-вот треснет!")
+        player.displayClientMessage(Component.translatable("dfcraft.auto.puzo_raspiraet_grudnuyu_bronyu_i")
             .withStyle(ChatFormatting.RED), false);
     }
 
@@ -201,8 +199,9 @@ public final class FatSystem {
         player.playNotifySound(SoundEvents.ARMOR_EQUIP_GENERIC.value(), SoundSource.PLAYERS, 0.6f, 0.7f);
         player.containerMenu.broadcastChanges();
         addDopamine(player, -dopaminePenalty);
-        player.displayClientMessage(Component.literal(
-            slot == EquipmentSlot.LEGS ? "Штаны больше не налезают на пузо." : "Броня соскользнула с пуза.")
+        player.displayClientMessage(slot == EquipmentSlot.LEGS
+            ? Component.translatable("dfcraft.auto.armor_pants_belly")
+            : Component.translatable("dfcraft.auto.armor_slipped_belly")
             .withStyle(ChatFormatting.YELLOW), true);
     }
 

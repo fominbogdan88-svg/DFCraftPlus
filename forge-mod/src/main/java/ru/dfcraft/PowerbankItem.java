@@ -45,7 +45,7 @@ public final class PowerbankItem extends Item {
                 srv.sendParticles(ParticleTypes.ELECTRIC_SPARK, sp.getX(), sp.getY() + 1.1, sp.getZ(), 16, 0.3, 0.4, 0.3, 0.08);
             }
             level.playSound(null, sp.blockPosition(), SoundEvents.AMETHYST_BLOCK_CHIME, SoundSource.PLAYERS, 0.7f, 1.5f);
-            sp.displayClientMessage(Component.literal("🔋 Пауэрбанк: заряд телефона " + next + "%!").withStyle(ChatFormatting.AQUA), true);
+            sp.displayClientMessage(Component.translatable("dfcraft.auto.pauerbank_zaryad_telefona_s", next).withStyle(ChatFormatting.AQUA), true);
             PhoneNetwork.sync(sp);
             return InteractionResultHolder.consume(stack);
         }

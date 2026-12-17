@@ -89,7 +89,7 @@ public final class PhoneAppsService {
         s.putString(DfKeys.PUSH_TEXT, PUSH_TEXTS[who]);
         s.putInt(DfKeys.PUSH_NOTIF_TTL, 45);
         playRingtone(player, s, 1.35f);
-        player.displayClientMessage(Component.literal("🔔 Уведомление от " + PUSH_SENDERS[who] + ": откройте телефон!").withStyle(ChatFormatting.AQUA), true);
+        player.displayClientMessage(Component.translatable("dfcraft.auto.uvedomlenie_ot_s_otkroyte_telefo", PUSH_SENDERS[who]).withStyle(ChatFormatting.AQUA), true);
     }
 
     public static void playRingtone(ServerPlayer player, CompoundTag s, float pitchBoost) {
@@ -344,7 +344,7 @@ public final class PhoneAppsService {
         }
         srv.sendParticles(ParticleTypes.FIREWORK, dx, dy + 0.4, dz, 20, 0.35, 0.35, 0.35, 0.08);
         srv.playSound(null, player.blockPosition(), SoundEvents.EXPERIENCE_ORB_PICKUP, SoundSource.PLAYERS, 0.8f, 1.3f);
-        player.sendSystemMessage(Component.literal("📦 Курьер Момо-доставки сбросил посылку рядом с вами: " + label + "!")
+        player.sendSystemMessage(Component.translatable("dfcraft.auto.kurer_momo_dostavki_sbrosil_posy", label)
             .withStyle(ChatFormatting.GOLD));
     }
 

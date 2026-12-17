@@ -178,8 +178,9 @@ public abstract class AbstractCarEntity extends PathfinderMob {
         if (false && msg.toggleRadio()) {
             int next = (car.radioTrack() + 2) % 5 - 1; // cycles -1 (off), 0, 1, 2, 3
             car.entityData.set(RADIO_TRACK, next);
-            player.displayClientMessage(net.minecraft.network.chat.Component.literal(
-                next < 0 ? "📻 Радио: выкл" : "📻 Радио: станция #" + (next + 1)), true);
+            player.displayClientMessage(net.minecraft.network.chat.next < 0
+                ? Component.translatable("dfcraft.auto.radio_off")
+                : Component.translatable("dfcraft.auto.radio_station", next + 1), true);
         }
         if (driver && msg.turnSignal() >= -1 && msg.turnSignal() <= 2) {
             car.entityData.set(TURN_SIGNAL, msg.turnSignal());

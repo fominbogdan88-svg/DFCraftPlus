@@ -267,8 +267,7 @@ public final class MomoTaxiEntity extends AbstractCarEntity {
         passenger.teleportTo(server, landing.getX() + 0.5, landing.getY(), landing.getZ() + 0.5,
             java.util.Set.of(), passenger.getYRot(), passenger.getXRot());
         passenger.resetFallDistance();
-        passenger.sendSystemMessage(Component.literal(
-            "Момо такси бесплатно доставило вас к X=" + landing.getX() + ", Z=" + landing.getZ() + "."));
+        passenger.sendSystemMessage(Component.translatable("dfcraft.auto.momo_taksi_besplatno_dostavilo_v", landing.getX(), landing.getZ()));
         DFcraft.taxiReply(passenger, "Доставили бесплатно к X=" + landing.getX() + ", Z=" + landing.getZ() + ".");
         MomoTaxiService.forget(this);
         entityData.set(PHASE, PARKED);

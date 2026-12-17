@@ -162,7 +162,7 @@ public final class YouthSystems {
         }
         CompoundTag s = DFcraft.state(player);
         if (s.getBoolean(DfKeys.STREAM_ACTIVE)) {
-            player.displayClientMessage(Component.literal("Прямой эфир уже идёт! Осталось " + s.getInt(DfKeys.STREAM_TIMER) + " с."), true);
+            player.displayClientMessage(Component.translatable("dfcraft.auto.pryamoy_efir_uzhe_idet_ostalos_s", s.getInt(DfKeys.STREAM_TIMER)), true);
             return;
         }
         // gameTime is monotonic and ignores /time set and sleeping, unlike dayTime.
@@ -178,7 +178,7 @@ public final class YouthSystems {
         }
         int cd = s.getInt(DfKeys.STREAM_COOLDOWN);
         if (cd > 0) {
-            player.displayClientMessage(Component.literal("Камера заряжается: подождите ещё " + cd + " с."), true);
+            player.displayClientMessage(Component.translatable("dfcraft.auto.kamera_zaryazhaetsya_podozhdite", cd), true);
             return;
         }
         int baseViewers = 24 + s.getInt(DfKeys.STREAM_SUBS) / 3 + player.getRandom().nextInt(25);
@@ -207,8 +207,7 @@ public final class YouthSystems {
         if (s.getBoolean(DfKeys.AIR_JUMP_USED)) return;
         // Calcium-free potassium sink: a mid-air jump burns K+ from the muscles.
         if (!player.isCreative() && !NutritionSystem.spendPotassium(player, AIR_JUMP_POTASSIUM_MG)) {
-            player.displayClientMessage(Component.literal("Судорога! Не хватает калия для прыжка в воздухе (нужно "
-                + AIR_JUMP_POTASSIUM_MG + " мг K⁺)."), true);
+            player.displayClientMessage(Component.translatable("dfcraft.auto.sudoroga_ne_hvataet_kaliya_dlya", AIR_JUMP_POTASSIUM_MG), true);
             return;
         }
         s.putBoolean(DfKeys.AIR_JUMP_USED, true);
@@ -453,8 +452,7 @@ public final class YouthSystems {
                 ExperienceOrb.award(srv, player.position(), 25 + viewers / 3);
             }
             DFcraft.grantPhoneDopamine(player, "stream", 8);
-            player.sendSystemMessage(Component.literal("🎬 Стрим завершён! Пик зрителей: " + viewers +
-                ", новых фолловеров: +" + gainedSubs + " (всего " + totalSubs + "), заработано +" + rewardHc + " HC!")
+            player.sendSystemMessage(Component.translatable("dfcraft.auto.strim_zavershen_pik_zriteley_s_n", viewers, gainedSubs, totalSubs, rewardHc)
                 .withStyle(ChatFormatting.LIGHT_PURPLE));
         }
     }

@@ -76,8 +76,7 @@ public final class DigitalDetoxSafeBlock extends HorizontalDirectionalBlock {
             return InteractionResult.CONSUME;
         }
         if (isLocked(s)) {
-            sp.displayClientMessage(Component.literal("🔒 Сейф закрыт: осталось " + lockSeconds(s) +
-                " с. Распад зависимости ускорен в " + ServerConfig.detoxSafeDecayMultiplier() + "×!").withStyle(ChatFormatting.YELLOW), true);
+            sp.displayClientMessage(Component.translatable("dfcraft.auto.seyf_zakryt_ostalos_s_s_raspad_z", lockSeconds(s), ServerConfig.detoxSafeDecayMultiplier()).withStyle(ChatFormatting.YELLOW), true);
             level.playSound(null, pos, SoundEvents.IRON_DOOR_CLOSE, SoundSource.BLOCKS, 0.6f, 0.65f);
             return InteractionResult.CONSUME;
         }
@@ -94,8 +93,7 @@ public final class DigitalDetoxSafeBlock extends HorizontalDirectionalBlock {
             srv.sendParticles(ParticleTypes.HAPPY_VILLAGER, pos.getX() + 0.5, pos.getY() + 0.9, pos.getZ() + 0.5, 16, 0.35, 0.35, 0.35, 0.05);
         }
         level.playSound(null, pos, SoundEvents.IRON_TRAPDOOR_CLOSE, SoundSource.BLOCKS, 0.8f, 0.85f);
-        sp.sendSystemMessage(Component.literal("🔒 Телефон заперт в сейфе на " + (duration / 60) +
-            " мин! Зависимость снижается в " + ServerConfig.detoxSafeDecayMultiplier() + " раза быстрее.")
+        sp.sendSystemMessage(Component.translatable("dfcraft.auto.telefon_zapert_v_seyfe_na_s_min", (duration / 60), ServerConfig.detoxSafeDecayMultiplier())
             .withStyle(ChatFormatting.AQUA));
         DFcraft.grantAdvancement(sp, "detox_safe");
         PhoneNetwork.sync(sp);

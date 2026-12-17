@@ -949,7 +949,7 @@ public final class DFcraft {
         CompoundTag s = state(player);
         doubleWhopperLine(s, "Момо такси: " + text);
         message(player, text);
-        player.sendSystemMessage(Component.literal("Момо такси: " + text).withStyle(ChatFormatting.LIGHT_PURPLE));
+        player.sendSystemMessage(Component.translatable("dfcraft.auto.momo_taksi_s", text).withStyle(ChatFormatting.LIGHT_PURPLE));
         PhoneNetwork.sync(player);
     }
 
@@ -1587,21 +1587,20 @@ public final class DFcraft {
             }
         }
         if (seated == null) {
-            player.displayClientMessage(Component.literal(nearbyKarina == null
-                ? "Подойдите к спутнице ближе, посадите её палкой и нажмите G."
-                : "Сначала усадите " + nearbyKarina.companionName() + " палкой (ПКМ), затем нажмите G."), true);
+            player.displayClientMessage(nearbyKarina == null
+                ? Component.translatable("dfcraft.auto.pet_walk_closer")
+                : Component.translatable("dfcraft.auto.pet_sit_first", nearbyKarina.companionName()), true);
             return 0;
         }
 
         if (!NutritionSystem.spendProtein(player, KARINA_SIGNAL_PROTEIN_COST_GRAMS)) {
-            player.displayClientMessage(Component.literal("Для сигнала нужно " + KARINA_SIGNAL_PROTEIN_COST_GRAMS + " г белка."), true);
+            player.displayClientMessage(Component.translatable("dfcraft.auto.dlya_signala_nuzhno_s_g_belka", KARINA_SIGNAL_PROTEIN_COST_GRAMS), true);
             return 0;
         }
         seated.respondToProteinSignal(player);
         s.putLong(DfKeys.KARINA_PROTEIN_SIGNAL_READY_AT_MS, now + 1_000L);
         player.addEffect(new MobEffectInstance(MobEffects.BLINDNESS, 40, 0, false, false, false));
-        player.displayClientMessage(Component.literal(seated.companionName() + " встала и следует за вами. Потрачено " +
-            KARINA_SIGNAL_PROTEIN_COST_GRAMS + " г белка; осталось " + NutritionSystem.proteinGrams(s) + " г."), true);
+        player.displayClientMessage(Component.translatable("dfcraft.auto.s_vstala_i_sleduet_za_vami_potra", seated.companionName(), KARINA_SIGNAL_PROTEIN_COST_GRAMS, NutritionSystem.proteinGrams(s)), true);
         PhoneNetwork.sync(player);
         return 1;
     }
@@ -1649,8 +1648,7 @@ public final class DFcraft {
             karina.heal(Math.max(2.0f, amount / 10.0f));
             srv.sendParticles(ParticleTypes.HEART, karina.getX(), karina.getY() + 1.5, karina.getZ(), 6, 0.3, 0.3, 0.3, 0.02);
             srv.playSound(null, karina.blockPosition(), SoundEvents.AMETHYST_BLOCK_CHIME, SoundSource.PLAYERS, 0.6f, 1.4f);
-            player.displayClientMessage(Component.literal("🤍 Передано " + amount + " г белка → " + karina.companionName() +
-                " (осталось " + NutritionSystem.proteinGrams(s) + " г)."), true);
+            player.displayClientMessage(Component.translatable("dfcraft.auto.peredano_s_g_belka_s_ostalos_s_g", amount, karina.companionName(), NutritionSystem.proteinGrams(s)), true);
             PhoneNetwork.sync(player);
             return;
         }
@@ -1672,7 +1670,7 @@ public final class DFcraft {
         srv.addFreshEntity(slice);
         if (!s.getBoolean(DfKeys.FREEDOM) && !s.getBoolean(DfKeys.DI_BARGAIN)) addToleratedDopamine(s, "watermelon", 4);
         grantAdvancement(player, "watermelon_ritual");
-        player.displayClientMessage(Component.literal("🍉 Передано " + amount + " г белка в арбуз! +дофамин."), true);
+        player.displayClientMessage(Component.translatable("dfcraft.auto.peredano_s_g_belka_v_arbuz_dofam", amount), true);
         PhoneNetwork.sync(player);
     }
 
@@ -1697,7 +1695,7 @@ public final class DFcraft {
         s.putLong(DfKeys.KARINA_HIT_REWARD_READY_AT_MS, now + 500L);
         int gained = addToleratedDopamine(s, "karina_hit", 4);
         if (gained > 0)
-            player.displayClientMessage(Component.literal("Удар по " + companionName + ": +" + gained + " дофамина."), true);
+            player.displayClientMessage(Component.translatable("dfcraft.auto.udar_po_s_s_dofamina", companionName, gained), true);
     }
 
     static void naturalReward(ServerPlayer p, int amount) {
@@ -1736,11 +1734,11 @@ public final class DFcraft {
             if (cat == NutritionSystem.FoodCategory.FAST_FOOD) {
                 int gain = addToleratedDopamine(s, "fast_food", 12);
                 s.putInt(DfKeys.FAST_FOOD_CRASH_TICKS, 600); // 30s post-effect crash
-                p.displayClientMessage(Component.literal("🍔 Фастфуд: +" + gain + " дофамина! (Ожидается спад через 30 с)"), true);
+                p.displayClientMessage(Component.translatable("dfcraft.auto.fastfud_s_dofamina_ozhidaetsya_s", gain), true);
             } else if (cat == NutritionSystem.FoodCategory.HEALTHY) {
                 int gain = addToleratedDopamine(s, "healthy_food", 6);
                 s.putInt(DfKeys.HEALTHY_CALM_SECONDS, 120); // Slower GreyWorld decay
-                p.displayClientMessage(Component.literal("🥗 Полезная еда: +" + gain + " дофамина, замедленный распад (2 мин)."), true);
+                p.displayClientMessage(Component.translatable("dfcraft.auto.poleznaya_eda_s_dofamina_zamedle", gain), true);
             } else {
                 addToleratedDopamine(s, "food", 4);
             }
@@ -1806,13 +1804,13 @@ public final class DFcraft {
                 refundCraftIngredient(p, Items.CHICKEN, count);
                 refundCraftIngredient(p, Items.BREAD, count);
                 p.inventoryMenu.broadcastChanges();
-                p.sendSystemMessage(Component.literal("Для шаурмы нужно " + proteinCost + " г белка. Курица и хлеб возвращены."));
+                p.sendSystemMessage(Component.translatable("dfcraft.auto.dlya_shaurmy_nuzhno_s_g_belka_ku", proteinCost));
                 PhoneNetwork.sync(p);
                 return;
             }
             equipTemporaryShawarmaShield(p, state(p));
             p.addEffect(new MobEffectInstance(MobEffects.DARKNESS, 80, 0, false, false, true));
-            p.sendSystemMessage(Component.literal("Шаурма под творожным соусом готова: потрачено " + proteinCost + " г белка. Щит в правой руке и Тьма действуют 4 секунды."));
+            p.sendSystemMessage(Component.translatable("dfcraft.auto.shaurma_pod_tvorozhnym_sousom_go", proteinCost));
             PhoneNetwork.sync(p);
             return;
         }
@@ -2058,8 +2056,7 @@ public final class DFcraft {
 
         int elapsed = Math.max(0, state.getInt(DfKeys.PROTEIN_EXCESS_TICKS));
         if (elapsed == 0) {
-            player.sendSystemMessage(Component.literal(
-                "Избыток белка: снижайте запас ниже 200 г в течение двух минут, иначе произойдёт мощный взрыв."));
+            player.sendSystemMessage(Component.translatable("dfcraft.auto.izbytok_belka_snizhayte_zapas_ni"));
         }
         elapsed++;
         if (elapsed == PROTEIN_OVERLOAD_DURATION_TICKS - PROTEIN_OVERLOAD_WARNING_TICKS) {
@@ -2095,11 +2092,11 @@ public final class DFcraft {
             (dopamine >= 95 ? 4 : 0) | (dopamine < 9 ? 8 : 0) | (dopamine < 9 ? 16 : 0);
         int newlyActive = mask & ~s.getInt(DfKeys.DOPAMINE_EFFECT_NOTICE_MASK);
         String scaleName = happinessActive(s) ? "счастье" : "дофамин";
-        if ((newlyActive & 1) != 0) player.sendSystemMessage(Component.literal("Высокий уровень " + scaleName + ": скорость II и прыгучесть I."));
-        if ((newlyActive & 2) != 0) player.sendSystemMessage(Component.literal("Очень высокий уровень " + scaleName + ": спешка I и ночное зрение."));
-        if ((newlyActive & 4) != 0) player.sendSystemMessage(Component.literal("Пиковый уровень " + scaleName + ": сила I и сопротивление I."));
-        if ((newlyActive & 8) != 0) player.sendSystemMessage(Component.literal("Низкий уровень " + scaleName + ": включена слабость."));
-        if ((newlyActive & 16) != 0) player.sendSystemMessage(Component.literal("Низкий уровень " + scaleName + ": включены замедление и утомление."));
+        if ((newlyActive & 1) != 0) player.sendSystemMessage(Component.translatable("dfcraft.auto.vysokiy_uroven_s_skorost_ii_i_pr", scaleName));
+        if ((newlyActive & 2) != 0) player.sendSystemMessage(Component.translatable("dfcraft.auto.ochen_vysokiy_uroven_s_speshka_i", scaleName));
+        if ((newlyActive & 4) != 0) player.sendSystemMessage(Component.translatable("dfcraft.auto.pikovyy_uroven_s_sila_i_i_soprot", scaleName));
+        if ((newlyActive & 8) != 0) player.sendSystemMessage(Component.translatable("dfcraft.auto.nizkiy_uroven_s_vklyuchena_slabo", scaleName));
+        if ((newlyActive & 16) != 0) player.sendSystemMessage(Component.translatable("dfcraft.auto.nizkiy_uroven_s_vklyucheny_zamed", scaleName));
         s.putInt(DfKeys.DOPAMINE_EFFECT_NOTICE_MASK, mask);
         if ((mask & 1) != 0) {
             maintainEffect(dopamineEffects, player, MobEffects.MOVEMENT_SPEED, 45, 1);
@@ -2171,7 +2168,7 @@ public final class DFcraft {
             bars.remove(p.getUUID());
         } else if (bar != null) {
             if (!bar.getPlayers().contains(p)) bar.addPlayer(p);
-            bar.setName(Component.literal(showHappinessBar ? "Счастье" : "Дофамин"));
+            bar.setName(showHappinessBar ? Component.translatable("dfcraft.auto.bar_happiness") : Component.translatable("dfcraft.auto.bar_dopamine"));
             bar.setColor(showHappinessBar ? BossEvent.BossBarColor.YELLOW : BossEvent.BossBarColor.PURPLE);
             bar.setProgress(showHappinessBar
                 ? happiness / (float)HAPPINESS_BAR_MAX_SECONDS
@@ -2281,9 +2278,9 @@ public final class DFcraft {
             int dopamine = s.getInt(DfKeys.DOPAMINE);
             int band = dopamine < 9 ? 2 : dopamine <= 25 ? 1 : 0;
             int previousBand = s.getInt(DfKeys.DOPAMINE_WARNING_BAND);
-            if (band > previousBand) p.sendSystemMessage(Component.literal(band == 2
-                ? "Дофамин критически низкий: " + dopamine + "%!"
-                : "Дофамина осталось мало: " + dopamine + "%."));
+            if (band > previousBand) p.sendSystemMessage(band == 2
+                ? Component.translatable("dfcraft.auto.dopamine_critical", dopamine)
+                : Component.translatable("dfcraft.auto.dopamine_low", dopamine));
             s.putInt(DfKeys.DOPAMINE_WARNING_BAND, band);
         } else if (showHappinessBar) {
             s.putInt(DfKeys.DOPAMINE_WARNING_BAND, 0);
