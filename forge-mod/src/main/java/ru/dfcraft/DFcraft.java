@@ -192,6 +192,9 @@ public final class DFcraft {
     public static final RegistryObject<EntityType<MathTutorEntity>> MATH_TUTOR = ENTITIES.register("math_tutor", () ->
         EntityType.Builder.of(MathTutorEntity::new, MobCategory.CREATURE).sized(0.6f, 1.9f)
             .clientTrackingRange(16).updateInterval(3).build("math_tutor"));
+    public static final RegistryObject<EntityType<DanilaEntity>> DANILA = ENTITIES.register("danila", () ->
+        EntityType.Builder.of(DanilaEntity::new, MobCategory.CREATURE).sized(0.6f, 1.8f)
+            .clientTrackingRange(16).updateInterval(3).fireImmune().build("danila"));
     public static final RegistryObject<EntityType<SquirrelManEntity>> SQUIRREL_MAN = ENTITIES.register("squirrel_man", () ->
         EntityType.Builder.of(SquirrelManEntity::new, MobCategory.MONSTER).sized(0.75f, 2.05f)
             .clientTrackingRange(24).updateInterval(2).build("squirrel_man"));
@@ -223,6 +226,8 @@ public final class DFcraft {
         new NazarPod(new Item.Properties().stacksTo(1).durability(6)));
     public static final RegistryObject<Item> DANILA_POD = ITEMS.register("danila_pod", () ->
         new DanilaPod(new Item.Properties().stacksTo(1)));
+    public static final RegistryObject<Item> SANDEVISTAN = ITEMS.register("sandevistan", () ->
+        new SandevistanItem(new Item.Properties().stacksTo(1).fireResistant()));
     public static final RegistryObject<Item> SHAWARMA = ITEMS.register("shawarma", Shawarma::new);
     public static final RegistryObject<Item> BANANA = ITEMS.register("banana", Banana::new);
     public static final RegistryObject<Item> SURGE_PICKAXE = ITEMS.register("surge_pickaxe", () ->
@@ -265,6 +270,7 @@ public final class DFcraft {
         ITEMS.register(context.getModEventBus());
         CREATIVE_TABS.register(context.getModEventBus());
         ENTITIES.register(context.getModEventBus());
+        SandevistanService.EFFECTS.register(context.getModEventBus());
         context.getModEventBus().addListener(this::attributes);
         MinecraftForge.EVENT_BUS.register(this);
         MinecraftForge.EVENT_BUS.register(new PotassiumWidth());
@@ -282,6 +288,8 @@ public final class DFcraft {
         MinecraftForge.EVENT_BUS.register(new MamoService());
         MinecraftForge.EVENT_BUS.register(new NazarArena());
         MinecraftForge.EVENT_BUS.register(new MathTutorService());
+        MinecraftForge.EVENT_BUS.register(new DanilaService());
+        MinecraftForge.EVENT_BUS.register(new SandevistanService());
         MinecraftForge.EVENT_BUS.register(new MultiplayerVibeService());
         MinecraftForge.EVENT_BUS.register(new TestCommands());
     }
@@ -297,6 +305,7 @@ public final class DFcraft {
         event.put(CYBER_SCOOTER.get(), CyberScooterEntity.attributes().build());
         event.put(SPORTS_CAR.get(), SportsCarEntity.attributes().build());
         event.put(MATH_TUTOR.get(), MathTutorEntity.attributes().build());
+        event.put(DANILA.get(), DanilaEntity.attributes().build());
         event.put(SQUIRREL_MAN.get(), SquirrelManEntity.attributes().build());
     }
 
@@ -1296,7 +1305,7 @@ public final class DFcraft {
 
     private static int commandDanilaPod(ServerPlayer p) {
         state(p).putString("phoneStatus", "");
-        return finishCommand(p, requestDanilaPod(p));
+        return finishCommand(p, DanilaService.call(p));
     }
 
     @SubscribeEvent public void commands(RegisterCommandsEvent event) {
@@ -1308,7 +1317,7 @@ public final class DFcraft {
                 })
                 .then(Commands.literal("help").executes(c -> {
                     ServerPlayer p = c.getSource().getPlayerOrException();
-                    p.sendSystemMessage(Component.literal("Команды: /dfcraft help, /dfcraft status, /octochat <текст>, /batyok [start|join <ник>] (совместимый псевдоним: /nazar), /di_return yes, /di_answer <ответ>, /podik danila. Тестовые команды владельца: /dfcraft_admin help."));
+                    p.sendSystemMessage(Component.literal("Команды: /dfcraft help, /dfcraft status, /octochat <текст>, /batyok [start|join <ник>] (совместимый псевдоним: /nazar), /di_return yes, /di_answer <ответ>, /podik (контакт Данила), /sandevistan. Тестовые команды владельца: /dfcraft_admin help."));
                     return 1;
                 }))
                 .then(Commands.literal("status").executes(c -> {
@@ -1328,10 +1337,12 @@ public final class DFcraft {
                         StringArgumentType.getString(c, "message")))));
         event.getDispatcher().register(Commands.literal("podik")
             .executes(c -> {
-                c.getSource().sendSuccess(() -> Component.literal("Используйте /podik danila, чтобы написать Данилу: подик на 3 игровых дня за одну чекушку (Водка «Хаски»)."), false);
+                DanilaService.sendContactCard(c.getSource().getPlayerOrException());
                 return 1;
             })
             .then(Commands.literal("danila").executes(c -> commandDanilaPod(c.getSource().getPlayerOrException()))));
+        event.getDispatcher().register(Commands.literal("sandevistan")
+            .executes(c -> SandevistanService.toggle(c.getSource().getPlayerOrException())));
     }
 
     @SubscribeEvent public void readOctopusBanner(PlayerInteractEvent.RightClickBlock event) {
@@ -1390,6 +1401,13 @@ public final class DFcraft {
         } else if (!s.getBoolean("receivedPhone")) {
             if (p.getInventory().add(new ItemStack(PHONE.get()))) s.putBoolean("receivedPhone", true);
             else message(p, "Освободите место и войдите снова, чтобы получить телефон.");
+        }
+        if (hasPhone(p) && !s.getBoolean("danilaContactGiven")) {
+            s.putBoolean("danilaContactGiven", true);
+            p.sendSystemMessage(Component.literal("☎ Новый контакт в чате: ")
+                .append(Component.literal("[Позвонить Данилу]").withStyle(style -> style
+                    .withColor(ChatFormatting.GOLD)
+                    .withClickEvent(new ClickEvent(ClickEvent.Action.RUN_COMMAND, "/podik")))));
         }
         if (!s.getBoolean("receivedNazarPod")) {
             boolean alreadyOwned = p.getInventory().items.stream().anyMatch(stack -> stack.is(NAZAR_POD.get())) ||
@@ -2000,7 +2018,7 @@ public final class DFcraft {
 
     private static void applyDanilaPodEffects(ServerPlayer player, CompoundTag state) {
         boolean active = state.getBoolean("danilaPodSmoked") &&
-            state.getLong("danilaPodExpiresAtMs") > System.currentTimeMillis();
+            state.getLong(DANILA_POD_EXPIRY_STATE) > player.level().getGameTime();
         applyEffectSet(danilaPodEffects, player, active ? 1 : 0,
             MobEffects.DAMAGE_RESISTANCE, MobEffects.NIGHT_VISION);
     }
@@ -2346,14 +2364,6 @@ public final class DFcraft {
         }
     }
 
-    /** Three Minecraft days (3 x 24000 ticks x 50 ms). */
-    private static final long DANILA_POD_DURATION_MS = 3L * 24_000L * 50L;
-
-    private static ItemStack findVodka(ServerPlayer player) {
-        for (ItemStack stack : player.getInventory().items) if (stack.is(VODKA_HUSKY.get())) return stack;
-        return player.getOffhandItem().is(VODKA_HUSKY.get()) ? player.getOffhandItem() : null;
-    }
-
     /** Nazar's pod ran out: Karina-style chat nudge with a button that "messages" Danil. */
     private static void podBurnedNotice(ServerPlayer player) {
         player.sendSystemMessage(Component.literal("🔥 Испарик сгорел! Пора бы позвать Данила. ")
@@ -2365,9 +2375,10 @@ public final class DFcraft {
 
     private static final String DANILA_POD_TOKEN_TAG = "dfcraftDanilaToken";
     private static final String DANILA_POD_OWNER_TAG = "dfcraftDanilaOwner";
-    private static final String DANILA_POD_EXPIRY_TAG = "dfcraftDanilaExpiry";
+    private static final int DANILA_POD_DURATION_TICKS = 3 * 24000; // 3 in-game days
+    private static final String DANILA_POD_EXPIRY_TAG = "dfcraftDanilaExpiryTick";
     private static final String DANILA_POD_TOKEN_STATE = "danilaPodToken";
-    private static final String DANILA_POD_EXPIRY_STATE = "danilaPodExpiresAtMs";
+    private static final String DANILA_POD_EXPIRY_STATE = "danilaPodExpiresAtTick";
 
     private static CompoundTag danilaPodData(ItemStack stack) {
         CustomData data = stack.get(DataComponents.CUSTOM_DATA);
@@ -2404,7 +2415,7 @@ public final class DFcraft {
 
     private static boolean expireDanilaPod(ServerPlayer player, CompoundTag s, boolean notify) {
         long expiresAt = s.getLong(DANILA_POD_EXPIRY_STATE);
-        if (expiresAt <= 0 || System.currentTimeMillis() < expiresAt) return false;
+        if (expiresAt <= 0 || player.level().getGameTime() < expiresAt) return false;
         UUID token = s.hasUUID(DANILA_POD_TOKEN_STATE) ? s.getUUID(DANILA_POD_TOKEN_STATE) : null;
         removeDanilaPodStacks(player, token);
         s.remove(DANILA_POD_TOKEN_STATE);
@@ -2415,25 +2426,22 @@ public final class DFcraft {
         return true;
     }
 
-    private static int requestDanilaPod(ServerPlayer player) {
+    static int requestDanilaPod(ServerPlayer player) {
         CompoundTag s = state(player);
-        long now = System.currentTimeMillis();
+        long now = player.level().getGameTime();
         expireDanilaPod(player, s, false);
-        long activeExpiry = s.getLong(DANILA_POD_EXPIRY_STATE);
-        if (activeExpiry > now) {
-            long remaining = Math.max(1L, (activeExpiry - now + 999L) / 1000L);
-            message(player, "Подик Данила уже выдан; до окончания срока осталось " + remaining + " с.");
+        if (s.getLong(DANILA_POD_EXPIRY_STATE) > now) {
+            String remaining = DanilaService.hasActiveDanilaPod(player)
+                ? DanilaService.danilaRemainingText(player) : "3 игр. дн.";
+            message(player, "Ваш подик ещё держится (осталось " + remaining + ") — не тратьте лишнюю чекушку!");
             return 0;
         }
+        if (!DanilaService.tryRegisterBrew(player)) return 0;
 
         // A stale or duplicated stack cannot become valid when another one is issued.
         removeDanilaPodStacks(player, null);
         UUID token = UUID.randomUUID();
-        if (!player.getAbilities().instabuild && findVodka(player) == null) {
-            message(player, "Данил: без чекушки не понесу. Принеси Водку «Хаски» — и подик твой на 3 игровых дня.");
-            return 0;
-        }
-        long expiresAt = now + DANILA_POD_DURATION_MS;
+        long expiresAt = now + DANILA_POD_DURATION_TICKS;
         ItemStack pod = new ItemStack(DANILA_POD.get());
         CustomData.update(DataComponents.CUSTOM_DATA, pod, data -> {
             data.putUUID(DANILA_POD_OWNER_TAG, player.getUUID());
@@ -2444,14 +2452,10 @@ public final class DFcraft {
             message(player, "Освободите место в инвентаре, чтобы получить Подик Данила.");
             return 0;
         }
-        if (!player.getAbilities().instabuild) {
-            ItemStack vodka = findVodka(player);
-            if (vodka != null) vodka.shrink(1);
-        }
         s.putUUID(DANILA_POD_TOKEN_STATE, token);
         s.putLong(DANILA_POD_EXPIRY_STATE, expiresAt);
         s.putBoolean("danilaPodSmoked", false);
-        message(player, "Данил: чекушку принял, держи кремовый «Подик Данила». Срок — 3 игровых дня (≈60 минут) с выдачи. Одно курение: до +40 дофамина и примерно +13,33 п.п. зависимости, сопротивление I и ночное зрение до конца срока; восстановление замедлится вдвое на 5 минут.");
+        message(player, "Вы получили кремовый «Подик Данила». Срок — 3 игровых дня. Одно курение: до +40 дофамина и примерно +13,33 п.п. зависимости, сопротивление I и ночное зрение до конца срока; восстановление замедлится вдвое на 5 минут.");
         return 1;
     }
 
@@ -2615,7 +2619,7 @@ public final class DFcraft {
         @Override public boolean onEntityItemUpdate(ItemStack stack, net.minecraft.world.entity.item.ItemEntity entity) {
             if (entity.level().isClientSide()) return false;
             long expiresAt = danilaPodData(stack).getLong(DANILA_POD_EXPIRY_TAG);
-            if (expiresAt > 0 && expiresAt > System.currentTimeMillis()) return false;
+            if (expiresAt > 0 && expiresAt > entity.level().getGameTime()) return false;
             entity.discard();
             return true;
         }
@@ -2630,7 +2634,7 @@ public final class DFcraft {
                 player.getUUID().equals(data.getUUID(DANILA_POD_OWNER_TAG)) &&
                 data.hasUUID(DANILA_POD_TOKEN_TAG) && s.hasUUID(DANILA_POD_TOKEN_STATE) &&
                 data.getUUID(DANILA_POD_TOKEN_TAG).equals(s.getUUID(DANILA_POD_TOKEN_STATE));
-            if (!ownedIssue || issuedExpiry <= System.currentTimeMillis()) {
+            if (!ownedIssue || issuedExpiry <= player.level().getGameTime()) {
                 stack.shrink(stack.getCount());
                 player.getInventory().setChanged();
             } else if (itemExpiry != issuedExpiry) {
@@ -2655,18 +2659,18 @@ public final class DFcraft {
             }
             if (expireDanilaPod(p, s, true)) return InteractionResultHolder.fail(stack);
             CompoundTag data = danilaPodData(stack);
-            long now = System.currentTimeMillis();
+            long now = p.level().getGameTime();
             boolean current = data.hasUUID(DANILA_POD_OWNER_TAG) && p.getUUID().equals(data.getUUID(DANILA_POD_OWNER_TAG)) &&
                 data.hasUUID(DANILA_POD_TOKEN_TAG) && s.hasUUID(DANILA_POD_TOKEN_STATE) &&
                 data.getUUID(DANILA_POD_TOKEN_TAG).equals(s.getUUID(DANILA_POD_TOKEN_STATE)) &&
                 data.getLong(DANILA_POD_EXPIRY_TAG) == s.getLong(DANILA_POD_EXPIRY_STATE) &&
                 data.getLong(DANILA_POD_EXPIRY_TAG) > now;
             if (!current) {
-                message(p, "Этот Подик Данила просрочен или выдан другому игроку. Запросите новый через /podik danila.");
+                message(p, "Этот Подик Данила просрочен или выдан другому игроку. Запросите новый у Данила (ПКМ с Водкой «Хаски»).");
                 return InteractionResultHolder.fail(stack);
             }
             if (s.getBoolean("danilaPodSmoked")) {
-                message(p, "Этот Подик Данила уже раскурен; его срок всё равно истечёт через минуту после выдачи.");
+                message(p, "Этот Подик Данила уже раскурен; его срок всё равно истечёт через 3 игровых дня после выдачи.");
                 return InteractionResultHolder.fail(stack);
             }
             PodikReward reward = applyPodikReward(s, "danila_pod", DANILA_POD_DOPAMINE_BASE, DANILA_POD_ADDICTION_BASE);

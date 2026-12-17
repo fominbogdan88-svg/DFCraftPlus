@@ -25,6 +25,7 @@ public final class ClientEvents {
         event.registerEntityRenderer(DFcraft.MAMO.get(), MamoRenderer::new);
         event.registerEntityRenderer(DFcraft.CYBER_SCOOTER.get(), CyberScooterRenderer::new);
         event.registerEntityRenderer(DFcraft.MATH_TUTOR.get(), MathTutorRenderer::new);
+        event.registerEntityRenderer(DFcraft.DANILA.get(), DanilaRenderer::new);
         event.registerEntityRenderer(DFcraft.SQUIRREL_MAN.get(), SquirrelManRenderer::new);
     }
 

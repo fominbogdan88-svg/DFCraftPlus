@@ -12,13 +12,17 @@ import net.minecraft.world.level.block.state.properties.DoubleBlockHalf;
 
 import java.util.UUID;
 
-/** Builds the detailed 48x48 multi-building Nazar's Dacha arena (Mansion, Bathhouse, Outhouse, Shed, Gazebo & Yard). */
+/**
+ * Colored site plan (49x49) for Nazar's dacha: yellow house, blue bathhouse,
+ * orange shed, red BBQ pavilion with veranda, green pool, white paths and a
+ * quartz plaza in the middle of the yard.
+ */
 public final class NazarDachaBuilder {
-    public static final int[][] RELAYS = {{24, 66, 17}, {13, 65, 22}, {35, 65, 22}};
-    public static final int[] FINAL_CORE = {24, 65, 28};
-    public static final int[][] LECTERNS = {{20, 66, 17}, {13, 65, 25}, {35, 65, 25}};
-    public static final int[] PLAYER_SPAWN = {24, 65, 44};
-    public static final int[] BOSS_SPAWN = {24, 65, 20};
+    public static final int[][] RELAYS = {{30, 65, 4}, {4, 65, 21}, {44, 65, 26}};
+    public static final int[] FINAL_CORE = {24, 65, 30};
+    public static final int[][] LECTERNS = {{18, 65, 4}, {10, 65, 20}, {44, 65, 20}};
+    public static final int[] PLAYER_SPAWN = {24, 65, 45};
+    public static final int[] BOSS_SPAWN = {24, 65, 21};
 
     private NazarDachaBuilder() { }
 
@@ -47,178 +51,170 @@ public final class NazarDachaBuilder {
         }
     }
 
+    /** Four walls of a rectangular building + clear interior. */
+    private static void shell(ServerLevel lvl, UUID host, int x1, int z1, int x2, int z2, int yBase, int height, Block wall) {
+        fill(lvl, host, x1, yBase, z1, x2, yBase + height, z1, wall);
+        fill(lvl, host, x1, yBase, z2, x2, yBase + height, z2, wall);
+        fill(lvl, host, x1, yBase, z1 + 1, x1, yBase + height, z2 - 1, wall);
+        fill(lvl, host, x2, yBase, z1 + 1, x2, yBase + height, z2 - 1, wall);
+        fill(lvl, host, x1 + 1, yBase, z1 + 1, x2 - 1, yBase + height, z2 - 1, Blocks.AIR);
+    }
+
+    /** Two-slope gable roof made of stairs over a slab ridge. */
+    private static void gableRoof(ServerLevel lvl, UUID host, int x1, int z1, int x2, int z2, int y, Block stair, Block slab) {
+        int midZ = (z1 + z2) / 2;
+        for (int x = x1; x <= x2; x++) {
+            for (int z = z1; z <= midZ; z++) {
+                int rise = z - z1;
+                setState(lvl, host, x, y + rise, z,
+                    stair.defaultBlockState().setValue(StairBlock.FACING, Direction.SOUTH).setValue(StairBlock.HALF, rise % 2 == 0 ? net.minecraft.world.level.block.state.properties.Half.BOTTOM : net.minecraft.world.level.block.state.properties.Half.TOP));
+            }
+            for (int z = z2; z > midZ; z--) {
+                int rise = z2 - z;
+                setState(lvl, host, x, y + rise, z,
+                    stair.defaultBlockState().setValue(StairBlock.FACING, Direction.NORTH).setValue(StairBlock.HALF, rise % 2 == 0 ? net.minecraft.world.level.block.state.properties.Half.BOTTOM : net.minecraft.world.level.block.state.properties.Half.TOP));
+            }
+            set(lvl, host, x, y + (midZ - z1), midZ, slab);
+        }
+    }
+
+    /** Warm hanging lantern (sea lantern + trapdoor frame) at the given spot. */
+    private static void hangingLantern(ServerLevel lvl, UUID host, int x, int y, int z) {
+        set(lvl, host, x, y, z, Blocks.SEA_LANTERN);
+        set(lvl, host, x, y + 1, z, Blocks.IRON_BARS);
+        set(lvl, host, x - 1, y, z, Blocks.OAK_TRAPDOOR);
+        set(lvl, host, x + 1, y, z, Blocks.OAK_TRAPDOOR);
+        set(lvl, host, x, y, z - 1, Blocks.OAK_TRAPDOOR);
+        set(lvl, host, x, y, z + 1, Blocks.OAK_TRAPDOOR);
+    }
+
+    /** Small straight stair flight climbing from y towards +z. */
+    private static void stairs(ServerLevel lvl, UUID host, int x, int y, int z, int steps, Block stair, Direction facing) {
+        for (int i = 0; i < steps; i++) {
+            setState(lvl, host, x, y + i, z + i,
+                stair.defaultBlockState().setValue(StairBlock.FACING, facing).setValue(StairBlock.HALF, net.minecraft.world.level.block.state.properties.Half.BOTTOM));
+        }
+    }
+
     public static void build(ServerLevel lvl, UUID host) {
-        // 1. Clear airspace & lay lush grass courtyard + bedrock subfloor
+        // 1. Base: stone subfloor, grass yard, clear airspace.
         fill(lvl, host, 0, 63, 0, 48, 63, 48, Blocks.STONE_BRICKS);
         fill(lvl, host, 0, 64, 0, 48, 64, 48, Blocks.GRASS_BLOCK);
         fill(lvl, host, 0, 65, 0, 48, 82, 48, Blocks.AIR);
-        // Invisible perimeter so nobody can fall or jump off the map (north/south/west/east walls, roof).
+        // Invisible perimeter (floor ring, four walls) so nobody leaves the plot.
         fill(lvl, host, -1, 62, -1, 49, 62, 49, Blocks.BARRIER);
         fill(lvl, host, -1, 63, -1, -1, 90, 49, Blocks.BARRIER);
         fill(lvl, host, 49, 63, -1, 49, 90, 49, Blocks.BARRIER);
         fill(lvl, host, 0, 63, -1, 48, 90, -1, Blocks.BARRIER);
         fill(lvl, host, 0, 63, 49, 48, 90, 49, Blocks.BARRIER);
-        fill(lvl, host, -1, 91, -1, 49, 91, 49, Blocks.BARRIER);
 
-        // Gravel & cobblestone walkways connecting Gate -> Gazebo -> Mansion, Bathhouse, Shed & Outhouse
-        fill(lvl, host, 22, 64, 17, 26, 64, 47, Blocks.COBBLESTONE);
-        fill(lvl, host, 23, 64, 18, 25, 64, 46, Blocks.STONE_BRICKS);
-        fill(lvl, host, 12, 64, 21, 36, 64, 24, Blocks.GRAVEL);
-        fill(lvl, host, 26, 64, 37, 40, 64, 38, Blocks.GRAVEL);
+        // 2. White paths + central quartz plaza.
+        fill(lvl, host, 22, 65, 2, 26, 65, 45, Blocks.WHITE_CONCRETE);   // north-south path
+        fill(lvl, host, 3, 65, 22, 45, 65, 24, Blocks.WHITE_CONCRETE);   // east-west path
+        fill(lvl, host, 20, 65, 26, 28, 65, 34, Blocks.QUARTZ_BLOCK);    // plaza (core stands here)
+        fill(lvl, host, 22, 65, 43, 26, 65, 47, Blocks.QUARTZ_BLOCK);    // arrival pad (player spawn)
 
-        // Perimeter Dacha fence + stone brick pillars + front entry arch
-        for (int i = 0; i <= 48; i++) {
-            boolean pillar = i % 6 == 0;
-            Block edge = pillar ? Blocks.STONE_BRICKS : Blocks.SPRUCE_FENCE;
-            set(lvl, host, i, 65, 0, edge);
-            set(lvl, host, i, 65, 48, edge);
-            set(lvl, host, 0, 65, i, edge);
-            set(lvl, host, 48, 65, i, edge);
-            if (pillar) {
-                set(lvl, host, i, 66, 0, Blocks.STONE_BRICKS);
-                set(lvl, host, i, 67, 0, Blocks.LANTERN);
-                set(lvl, host, i, 66, 48, Blocks.STONE_BRICKS);
-                set(lvl, host, i, 67, 48, Blocks.LANTERN);
-                set(lvl, host, 0, 66, i, Blocks.STONE_BRICKS);
-                set(lvl, host, 0, 67, i, Blocks.LANTERN);
-                set(lvl, host, 48, 66, i, Blocks.STONE_BRICKS);
-                set(lvl, host, 48, 67, i, Blocks.LANTERN);
+        // 3. Yellow house (x16-32, z2-14): walls, gable roof, windows, door.
+        shell(lvl, host, 16, 2, 32, 14, 65, 4, Blocks.YELLOW_CONCRETE);
+        fill(lvl, host, 17, 65, 3, 31, 68, 13, Blocks.AIR);
+        fill(lvl, host, 17, 65, 3, 31, 65, 13, Blocks.OAK_PLANKS);
+        gableRoof(lvl, host, 15, 1, 33, 15, 70, Blocks.YELLOW_CONCRETE_STAIRS, Blocks.YELLOW_CONCRETE);
+        // windows
+        for (int x = 19; x <= 29; x += 5) {
+            fill(lvl, host, x, 66, 2, x + 2, 67, 2, Blocks.GLASS_PANE);
+            fill(lvl, host, x, 66, 14, x + 2, 67, 14, Blocks.GLASS_PANE);
+        }
+        fill(lvl, host, 16, 66, 7, 16, 67, 9, Blocks.GLASS_PANE);
+        fill(lvl, host, 32, 66, 7, 32, 67, 9, Blocks.GLASS_PANE);
+        // door (south wall, towards the yard)
+        set(lvl, host, 23, 65, 14, Blocks.AIR);
+        set(lvl, host, 24, 65, 14, Blocks.OAK_DOOR);
+        setState(lvl, host, 24, 66, 14, Blocks.OAK_DOOR.defaultBlockState()
+            .setValue(DoorBlock.HALF, DoubleBlockHalf.UPPER));
+        setState(lvl, host, 24, 65, 14, Blocks.OAK_DOOR.defaultBlockState()
+            .setValue(DoorBlock.FACING, Direction.SOUTH).setValue(DoorBlock.HALF, DoubleBlockHalf.LOWER));
+        set(lvl, host, 25, 65, 14, Blocks.AIR);
+        // interior: carpet + relay corner + lectern + lantern
+        fill(lvl, host, 19, 65, 5, 27, 65, 11, Blocks.RED_CARPET);
+        hangingLantern(lvl, host, 24, 67, 8);
+        stairs(lvl, host, 28, 65, 5, 3, Blocks.OAK_STAIRS, Direction.NORTH);
+
+        // 4. Blue bathhouse (x3-11, z18-28).
+        shell(lvl, host, 3, 18, 11, 28, 65, 3, Blocks.LIGHT_BLUE_CONCRETE);
+        fill(lvl, host, 4, 65, 19, 10, 67, 27, Blocks.AIR);
+        fill(lvl, host, 4, 65, 19, 10, 65, 27, Blocks.PRISMARINE_BRICKS);
+        gableRoof(lvl, host, 2, 17, 12, 29, 69, Blocks.LIGHT_BLUE_CONCRETE_STAIRS, Blocks.LIGHT_BLUE_CONCRETE);
+        fill(lvl, host, 3, 66, 22, 3, 67, 24, Blocks.GLASS_PANE);
+        fill(lvl, host, 11, 66, 22, 11, 67, 24, Blocks.GLASS_PANE);
+        setState(lvl, host, 7, 65, 18, Blocks.OAK_DOOR.defaultBlockState()
+            .setValue(DoorBlock.FACING, Direction.SOUTH).setValue(DoorBlock.HALF, DoubleBlockHalf.LOWER));
+        setState(lvl, host, 7, 66, 18, Blocks.OAK_DOOR.defaultBlockState()
+            .setValue(DoorBlock.HALF, DoubleBlockHalf.UPPER));
+        fill(lvl, host, 5, 65, 21, 8, 65, 24, Blocks.WATER);          // small plunge pool
+        fill(lvl, host, 5, 64, 21, 8, 64, 24, Blocks.PRISMARINE);
+        hangingLantern(lvl, host, 7, 67, 23);
+
+        // 5. Orange shed (x37-45, z18-28).
+        shell(lvl, host, 37, 18, 45, 28, 65, 3, Blocks.ORANGE_CONCRETE);
+        fill(lvl, host, 38, 65, 19, 44, 67, 27, Blocks.AIR);
+        fill(lvl, host, 38, 65, 19, 44, 65, 27, Blocks.OAK_PLANKS);
+        gableRoof(lvl, host, 36, 17, 46, 29, 69, Blocks.ORANGE_CONCRETE_STAIRS, Blocks.ORANGE_CONCRETE);
+        fill(lvl, host, 41, 66, 18, 43, 67, 18, Blocks.GLASS_PANE);
+        setState(lvl, host, 39, 65, 18, Blocks.OAK_DOOR.defaultBlockState()
+            .setValue(DoorBlock.FACING, Direction.SOUTH).setValue(DoorBlock.HALF, DoubleBlockHalf.LOWER));
+        setState(lvl, host, 39, 66, 18, Blocks.OAK_DOOR.defaultBlockState()
+            .setValue(DoorBlock.HALF, DoubleBlockHalf.UPPER));
+        fill(lvl, host, 39, 65, 21, 43, 65, 25, Blocks.HAY_BLOCK);    // storage
+        set(lvl, host, 44, 66, 26, Blocks.WHITE_WOOL);
+
+        // 6. Red BBQ pavilion + veranda (x3-13, z33-43).
+        fill(lvl, host, 3, 65, 33, 13, 65, 43, Blocks.RED_CONCRETE);           // veranda deck
+        for (int x = 3; x <= 13; x += 5) {
+            for (int z = 33; z <= 43; z += 5) {
+                fill(lvl, host, x, 66, z, x, 70, z, Blocks.OAK_FENCE);         // pillars
             }
         }
-        // Front entry arch clear opening
-        fill(lvl, host, 22, 65, 48, 26, 67, 48, Blocks.AIR);
-        fill(lvl, host, 21, 65, 48, 21, 68, 48, Blocks.BRICKS);
-        fill(lvl, host, 27, 65, 48, 27, 68, 48, Blocks.BRICKS);
-        fill(lvl, host, 21, 69, 48, 27, 69, 48, Blocks.DARK_OAK_SLAB);
+        fill(lvl, host, 3, 71, 33, 13, 71, 43, Blocks.RED_WOOL);               // canopy
+        fill(lvl, host, 4, 72, 34, 12, 72, 42, Blocks.RED_CARPET);
+        // grill + chimney (top at y77)
+        fill(lvl, host, 6, 66, 37, 8, 66, 39, Blocks.BRICKS);
+        fill(lvl, host, 6, 67, 37, 8, 67, 39, Blocks.AIR);
+        set(lvl, host, 7, 67, 38, Blocks.CAMPFIRE);
+        fill(lvl, host, 4, 67, 38, 4, 77, 38, Blocks.BRICKS);
+        set(lvl, host, 4, 78, 38, Blocks.BRICK_SLAB);
+        hangingLantern(lvl, host, 8, 69, 36);
+        hangingLantern(lvl, host, 8, 69, 40);
+        // table
+        fill(lvl, host, 9, 66, 41, 11, 66, 42, Blocks.OAK_SLAB);
 
-        // 2. ОСОБНЯК (Handsome 2-Story Mansion, x=16..32, z=4..16)
-        fill(lvl, host, 16, 64, 4, 32, 64, 16, Blocks.STONE_BRICKS);
-        // Ground floor & upper floor walls
-        for (int x = 16; x <= 32; x++) {
-            for (int z = 4; z <= 16; z++) {
-                boolean wall = x == 16 || x == 32 || z == 4 || z == 16;
-                boolean corner = (x == 16 || x == 32) && (z == 4 || z == 16);
-                for (int y = 65; y <= 72; y++) {
-                    if (y == 69 && !wall) {
-                        set(lvl, host, x, y, z, Blocks.SPRUCE_PLANKS);
-                    } else if (wall) {
-                        boolean doorGap = z == 16 && x >= 23 && x <= 25 && y >= 66 && y <= 67;
-                        boolean win = (y == 67 || y == 71) && ((z == 16 && (x == 19 || x == 29)) || ((x == 16 || x == 32) && (z == 8 || z == 12)));
-                        Block b = doorGap ? Blocks.AIR : win ? Blocks.GLASS_PANE : corner ? Blocks.DARK_OAK_LOG : (y <= 68 ? Blocks.BRICKS : Blocks.WHITE_CONCRETE);
-                        set(lvl, host, x, y, z, b);
-                    }
-                }
-            }
-        }
-        // Mansion Front Porch + Balcony
-        fill(lvl, host, 19, 65, 16, 29, 65, 18, Blocks.POLISHED_ANDESITE);
-        set(lvl, host, 20, 66, 18, Blocks.DARK_OAK_FENCE);
-        set(lvl, host, 28, 66, 18, Blocks.DARK_OAK_FENCE);
-        set(lvl, host, 20, 67, 18, Blocks.LANTERN);
-        set(lvl, host, 28, 67, 18, Blocks.LANTERN);
-        // Mansion Pitched Roof + Chimney
-        for (int step = 0; step <= 4; step++) {
-            int ry = 73 + step;
-            fill(lvl, host, 15 + step, ry, 3 + step, 33 - step, ry, 17 - step,
-                step == 4 ? Blocks.DARK_OAK_SLAB : Blocks.DARK_OAK_PLANKS);
-        }
-        fill(lvl, host, 29, 73, 6, 30, 78, 7, Blocks.BRICKS);
-        set(lvl, host, 29, 79, 6, Blocks.CAMPFIRE);
-        // Mansion Interior Details (fireplace, red carpet, bookshelves)
-        fill(lvl, host, 22, 65, 6, 26, 65, 14, Blocks.RED_CARPET);
-        fill(lvl, host, 17, 66, 5, 19, 68, 5, Blocks.BOOKSHELF);
-        set(lvl, host, 29, 66, 6, Blocks.CAMPFIRE);
-        set(lvl, host, 24, 68, 10, Blocks.LANTERN);
+        // 7. Green pool (x34-44, z32-41, 2 deep).
+        fill(lvl, host, 34, 63, 32, 44, 64, 41, Blocks.PRISMARINE);
+        fill(lvl, host, 35, 64, 33, 43, 65, 40, Blocks.WATER);
+        fill(lvl, host, 35, 63, 33, 43, 63, 40, Blocks.PRISMARINE_BRICKS);
+        fill(lvl, host, 34, 65, 32, 44, 65, 32, Blocks.WHITE_CONCRETE);        // coping
+        fill(lvl, host, 34, 65, 41, 44, 65, 41, Blocks.WHITE_CONCRETE);
+        fill(lvl, host, 34, 65, 33, 34, 65, 40, Blocks.WHITE_CONCRETE);
+        fill(lvl, host, 44, 65, 33, 44, 65, 40, Blocks.WHITE_CONCRETE);
+        stairs(lvl, host, 36, 65, 33, 2, Blocks.PRISMARINE_STAIRS, Direction.NORTH); // pool steps
 
-        // 3. БАНЯ (Bathhouse, x=4..12, z=18..27)
-        fill(lvl, host, 4, 64, 18, 12, 64, 27, Blocks.SPRUCE_PLANKS);
-        for (int x = 4; x <= 12; x++) {
-            for (int z = 18; z <= 27; z++) {
-                boolean wall = x == 4 || x == 12 || z == 18 || z == 27;
-                for (int y = 65; y <= 68; y++) {
-                    if (!wall) continue;
-                    boolean door = x == 12 && z == 22 && y <= 66;
-                    boolean win = y == 67 && z == 27 && x == 8;
-                    set(lvl, host, x, y, z, door ? Blocks.AIR : win ? Blocks.GLASS_PANE : Blocks.SPRUCE_LOG);
-                }
-            }
+        // 8. Yard decoration: lamps, hedge, trees.
+        for (int x = 6; x <= 42; x += 12) {
+            fill(lvl, host, x, 65, 30, x, 67, 30, Blocks.OAK_FENCE);
+            set(lvl, host, x, 68, 30, Blocks.LANTERN);
         }
-        fill(lvl, host, 3, 69, 17, 13, 69, 28, Blocks.SPRUCE_SLAB);
-        fill(lvl, host, 5, 70, 19, 11, 70, 26, Blocks.SPRUCE_PLANKS);
-        // Bathhouse stone stove, cauldron & benches
-        fill(lvl, host, 5, 65, 19, 6, 67, 20, Blocks.COBBLESTONE);
-        set(lvl, host, 6, 65, 21, Blocks.WATER_CAULDRON);
-        fill(lvl, host, 5, 65, 25, 9, 65, 25, Blocks.OAK_STAIRS);
-        set(lvl, host, 8, 68, 22, Blocks.LANTERN);
+        fill(lvl, host, 16, 65, 16, 32, 65, 16, Blocks.OAK_LEAVES);
+        buildTree(lvl, host, 40, 65, 6);
+        buildTree(lvl, host, 8, 65, 46);
 
-        // 4. САРАЙ (Shed, x=36..44, z=18..27)
-        fill(lvl, host, 36, 64, 18, 44, 64, 27, Blocks.OAK_PLANKS);
-        for (int x = 36; x <= 44; x++) {
-            for (int z = 18; z <= 27; z++) {
-                boolean wall = x == 36 || x == 44 || z == 18 || z == 27;
-                for (int y = 65; y <= 68; y++) {
-                    if (!wall) continue;
-                    boolean door = x == 36 && z == 22 && y <= 66;
-                    set(lvl, host, x, y, z, door ? Blocks.AIR : Blocks.STRIPPED_OAK_LOG);
-                }
-            }
-        }
-        fill(lvl, host, 35, 69, 17, 45, 69, 28, Blocks.OAK_SLAB);
-        fill(lvl, host, 37, 70, 19, 43, 70, 26, Blocks.OAK_PLANKS);
-        set(lvl, host, 42, 65, 20, Blocks.BARREL);
-        set(lvl, host, 42, 65, 21, Blocks.BARREL);
-        set(lvl, host, 42, 65, 24, Blocks.HAY_BLOCK);
-        set(lvl, host, 42, 66, 24, Blocks.HAY_BLOCK);
-        set(lvl, host, 39, 65, 19, Blocks.CRAFTING_TABLE);
-        set(lvl, host, 40, 65, 19, Blocks.ANVIL);
-
-        // 5. УЛИЧНЫЙ ТУАЛЕТ (Rustic Outhouse, x=40..43, z=36..39)
-        fill(lvl, host, 40, 64, 36, 43, 64, 39, Blocks.OAK_PLANKS);
-        for (int x = 40; x <= 43; x++) {
-            for (int z = 36; z <= 39; z++) {
-                boolean wall = x == 40 || x == 43 || z == 36 || z == 39;
-                for (int y = 65; y <= 67; y++) {
-                    if (!wall) continue;
-                    boolean door = x == 40 && (z == 37 || z == 38) && y <= 66;
-                    if (!door) set(lvl, host, x, y, z, Blocks.SPRUCE_PLANKS);
-                }
-            }
-        }
-        setState(lvl, host, 40, 65, 37, Blocks.OAK_DOOR.defaultBlockState().setValue(DoorBlock.FACING, Direction.EAST).setValue(DoorBlock.HALF, DoubleBlockHalf.LOWER));
-        setState(lvl, host, 40, 66, 37, Blocks.OAK_DOOR.defaultBlockState().setValue(DoorBlock.FACING, Direction.EAST).setValue(DoorBlock.HALF, DoubleBlockHalf.UPPER));
-        fill(lvl, host, 40, 68, 36, 43, 68, 39, Blocks.SPRUCE_SLAB);
-        set(lvl, host, 42, 65, 38, Blocks.CAULDRON);
-
-        // 6. Central Gazebo (x=21..27, z=25..31) housing Phase-3 core
-        fill(lvl, host, 21, 64, 25, 27, 64, 31, Blocks.POLISHED_ANDESITE);
-        for (int[] c : new int[][]{{21, 25}, {27, 25}, {21, 31}, {27, 31}}) {
-            fill(lvl, host, c[0], 65, c[1], c[0], 68, c[1], Blocks.QUARTZ_PILLAR);
-        }
-        fill(lvl, host, 20, 69, 24, 28, 69, 32, Blocks.DARK_OAK_SLAB);
-        fill(lvl, host, 22, 70, 26, 26, 70, 30, Blocks.DARK_OAK_PLANKS);
-        set(lvl, host, 24, 68, 28, Blocks.SEA_LANTERN);
-
-        // 7. Yard Details: Mangal/BBQ, Benches, Birch Trees & Flower Beds
-        set(lvl, host, 14, 65, 36, Blocks.CAMPFIRE);
-        set(lvl, host, 12, 65, 36, Blocks.OAK_STAIRS);
-        set(lvl, host, 16, 65, 36, Blocks.OAK_STAIRS);
-        buildTree(lvl, host, 6, 65, 8);
-        buildTree(lvl, host, 42, 65, 8);
-        for (int fx = 8; fx <= 13; fx += 2) {
-            set(lvl, host, fx, 65, 14, Blocks.POPPY);
-            set(lvl, host, 48 - fx, 65, 14, Blocks.DANDELION);
-        }
-
-        // 8. Boss Relays, Central Core & Lore Lecterns
-        for (int[] r : RELAYS) set(lvl, host, r[0], r[1], r[2], Blocks.REDSTONE_LAMP);
-        set(lvl, host, FINAL_CORE[0], FINAL_CORE[1], FINAL_CORE[2], Blocks.PURPLE_GLAZED_TERRACOTTA);
-        for (int[] l : LECTERNS) set(lvl, host, l[0], l[1], l[2], Blocks.LECTERN);
+        // 9. Spawn pads.
+        fill(lvl, host, PLAYER_SPAWN[0] - 1, 64, PLAYER_SPAWN[2] - 1, PLAYER_SPAWN[0] + 1, 64, PLAYER_SPAWN[2] + 1, Blocks.QUARTZ_BLOCK);
+        fill(lvl, host, BOSS_SPAWN[0] - 1, 64, BOSS_SPAWN[2] - 1, BOSS_SPAWN[0] + 1, 64, BOSS_SPAWN[2] + 1, Blocks.OBSIDIAN);
     }
 
     private static void buildTree(ServerLevel lvl, UUID host, int x, int y, int z) {
-        fill(lvl, host, x, y, z, x, y + 4, z, Blocks.BIRCH_LOG);
-        fill(lvl, host, x - 2, y + 3, z - 2, x + 2, y + 4, z + 2, Blocks.BIRCH_LEAVES);
-        fill(lvl, host, x - 1, y + 5, z - 1, x + 1, y + 5, z + 1, Blocks.BIRCH_LEAVES);
-        set(lvl, host, x, y + 6, z, Blocks.BIRCH_LEAVES);
+        fill(lvl, host, x, y, z, x, y + 4, z, Blocks.OAK_LOG);
+        fill(lvl, host, x - 2, y + 3, z - 2, x + 2, y + 5, z + 2, Blocks.OAK_LEAVES);
+        fill(lvl, host, x - 1, y + 6, z - 1, x + 1, y + 6, z + 1, Blocks.OAK_LEAVES);
+        set(lvl, host, x, y + 7, z, Blocks.OAK_LEAVES);
     }
 }

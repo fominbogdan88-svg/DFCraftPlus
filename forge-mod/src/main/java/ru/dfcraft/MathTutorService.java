@@ -10,15 +10,35 @@ import net.minecraft.sounds.SoundEvents;
 import net.minecraft.sounds.SoundSource;
 import net.minecraftforge.event.TickEvent;
 import net.minecraftforge.eventbus.api.SubscribeEvent;
+import com.mojang.logging.LogUtils;
+import org.slf4j.Logger;
+
+import java.util.Map;
+import java.util.UUID;
+import java.util.concurrent.ConcurrentHashMap;
 
 /** Periodic annoying phone calls from 9 distinct math tutors assigning Profile Math (ЕГЭ) questions. */
 public final class MathTutorService {
+    private static final Logger LOGGER = LogUtils.getLogger();
+    private static final Map<UUID, String> LAST_SKIP_REASON = new ConcurrentHashMap<>();
+    private static int callsStarted;
+    private static int tutorsSpawned;
+
     public MathTutorService() { }
 
     @SubscribeEvent
     public void tick(TickEvent.PlayerTickEvent.Post event) {
         if (!(event.player instanceof ServerPlayer player) || player.tickCount % 20 != 0) return;
         CompoundTag s = DFcraft.state(player);
+        String reason = skipReason(player);
+        if (reason != null) {
+            if (s.getBoolean("mathCallActive")) {
+                logSkip(player, reason);
+                s.putBoolean("mathCallActive", false);
+                s.putInt("mathCallTimeLeft", 0);
+            }
+            return;
+        }
         if (s.getBoolean("freedom") || GreyWorld.inside(player) || NazarArena.inside(player)
             || !DFcraft.hasPhone(player) || !PhoneBatteryService.hasPower(player)
             || player.isCreative() || player.isSpectator()) {
@@ -66,21 +86,89 @@ public final class MathTutorService {
             ": «" + MathTutorCatalog.catchphrase(safeTutor) + "» (−3 дофамина. Откройте телефон!)")
             .withStyle(ChatFormatting.YELLOW));
 
+        callsStarted++;
+        LOGGER.info("[MathTutor] звонок #{}: player={} tutor={} question={}",
+            callsStarted, player.getGameProfile().getName(), safeTutor, questionIdx);
         spawnTutorNearby(player, safeTutor);
         PhoneNetwork.sync(player);
     }
 
     private static void spawnTutorNearby(ServerPlayer player, int tutorIndex) {
         if (!(player.level() instanceof ServerLevel srv)) return;
-        BlockPos pos = MomoTaxiService.findSafeSurface(srv, player.getBlockX() + 3, player.getBlockZ() + 2, 4);
-        if (pos == null) return;
+        BlockPos center = player.blockPosition();
+        BlockPos pos = null;
+        int[] radii = {3, 2, 4, 5, 6};
+        int[] dys = {0, 1, -1, 2, -2, 3, -3};
+        outer:
+        for (int r : radii) {
+            for (int dy : dys) {
+                for (int a = 0; a < 16; a++) {
+                    double ang = a * Math.PI * 2.0 / 16.0;
+                    BlockPos cand = new BlockPos(
+                        center.getX() + (int) Math.round(Math.cos(ang) * r),
+                        center.getY() + dy,
+                        center.getZ() + (int) Math.round(Math.sin(ang) * r));
+                    if (standable(srv, cand)) {
+                        pos = cand;
+                        break outer;
+                    }
+                }
+            }
+        }
         MathTutorEntity npc = DFcraft.MATH_TUTOR.get().create(srv);
         if (npc == null) return;
         npc.configure(tutorIndex, player);
-        npc.moveTo(pos.getX() + 0.5, pos.getY(), pos.getZ() + 0.5, player.getYRot() + 180f, 0.0f);
+        if (pos != null) {
+            npc.moveTo(pos.getX() + 0.5, pos.getY(), pos.getZ() + 0.5, player.getYRot() + 180f, 0.0f);
+        } else {
+            // Fallback: 0.8 blocks away from the player, any surface.
+            npc.moveTo(player.getX() + 0.8, player.getY(), player.getZ(), player.getYRot() + 180f, 0.0f);
+        }
         if (!srv.noCollision(npc) || !srv.addFreshEntity(npc)) {
             npc.discard();
+            LOGGER.info("[MathTutor] spawn blocked at {} (player={})", npc.blockPosition(), player.getGameProfile().getName());
+            return;
         }
+        tutorsSpawned++;
+        LOGGER.info("[MathTutor] entity #{} spawned at {} (player={})",
+            tutorsSpawned, npc.blockPosition(), player.getGameProfile().getName());
+    }
+
+    private static boolean standable(ServerLevel srv, BlockPos p) {
+        return srv.getBlockState(p.below()).isSolidRender(srv, p.below())
+            && srv.getBlockState(p).getCollisionShape(srv, p).isEmpty()
+            && srv.getBlockState(p.above()).getCollisionShape(srv, p.above()).isEmpty();
+    }
+
+    /** Why the current tick cannot start/continue a call (null = allowed). */
+    static String skipReason(ServerPlayer player) {
+        CompoundTag s = DFcraft.state(player);
+        if (s.getBoolean("freedom")) return "freedom";
+        if (GreyWorld.inside(player)) return "grey";
+        if (NazarArena.inside(player)) return "nazar";
+        if (!DFcraft.hasPhone(player)) return "no_phone";
+        if (!PhoneBatteryService.hasPower(player)) return "no_power";
+        if (player.isCreative()) return "creative";
+        if (player.isSpectator()) return "spectator";
+        return null;
+    }
+
+    private static void logSkip(ServerPlayer player, String reason) {
+        LAST_SKIP_REASON.put(player.getUUID(), reason);
+        LOGGER.info("[MathTutor] звонок сорван: player={} reason={}",
+            player.getGameProfile().getName(), reason);
+    }
+
+    /** /dfcraft_admin test mathstatus — one-line service diagnostics. */
+    static String diagnostics(ServerPlayer player) {
+        CompoundTag s = DFcraft.state(player);
+        return "[MathTutor] active=" + s.getBoolean("mathCallActive")
+            + " left=" + s.getInt("mathCallTimeLeft")
+            + " cooldown=" + s.getInt("mathCallCooldown")
+            + " solved=" + s.getInt("mathSolvedTotal")
+            + " calls=" + callsStarted
+            + " spawned=" + tutorsSpawned
+            + " lastSkip=" + LAST_SKIP_REASON.getOrDefault(player.getUUID(), "-");
     }
 
     public static int handleAction(ServerPlayer player, String action, String text) {

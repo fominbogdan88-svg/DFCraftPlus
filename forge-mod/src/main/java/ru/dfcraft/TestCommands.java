@@ -8,6 +8,7 @@ import net.minecraft.core.BlockPos;
 import net.minecraft.network.chat.Component;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.world.entity.EquipmentSlot;
 import net.minecraft.world.entity.Mob;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
@@ -377,6 +378,22 @@ public final class TestCommands {
         test.then(Commands.literal("mathcall").executes(c -> {
             ServerPlayer sp = c.getSource().getPlayerOrException();
             MathTutorService.startCall(sp, sp.getRandom().nextInt(MathTutorCatalog.tutorCount()));
+            return 1;
+        }));
+        test.then(Commands.literal("mathstatus").executes(c -> {
+            c.getSource().sendSuccess(() -> Component.literal(
+                MathTutorService.diagnostics(c.getSource().getPlayerOrException())), false);
+            return 1;
+        }));
+        test.then(Commands.literal("danila").executes(c -> {
+            c.getSource().sendSuccess(() -> Component.literal(
+                "call=" + DanilaService.call(c.getSource().getPlayerOrException())), false);
+            return 1;
+        }));
+        test.then(Commands.literal("sandevistan").executes(c -> {
+            ServerPlayer p = c.getSource().getPlayerOrException();
+            p.setItemSlot(EquipmentSlot.CHEST, new ItemStack(DFcraft.SANDEVISTAN.get()));
+            c.getSource().sendSuccess(() -> Component.literal("sandevistan -> chest slot"), false);
             return 1;
         }));
         test.then(Commands.literal("arena").executes(c -> testArena(c.getSource(), c.getSource().getPlayerOrException())));

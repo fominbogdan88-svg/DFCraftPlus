@@ -6,7 +6,7 @@
   "item.dfcraft.powerbank": "Пауэрбанк DF Charge",
   "item.dfcraft.powerbank.tooltip": "ПКМ — зарядить телефон на +50% (3 заряда).",
   "item.dfcraft.vodka_husky": "Водка «Хаски»",
-  "item.dfcraft.vodka_husky.tooltip": "Снимает цифровую зависимость до 0% и даёт 100% дофамина... но вызывает галлюцинации и Белку!",
+  "item.dfcraft.vodka_husky.tooltip": "Снимает цифровую зависимость до 0% и даёт 100% дофамина... но вызывает галлюцинации и Белку! Варка: Неловкое зелье + пшеница. Данил меняет её на подик.",
   "item.dfcraft.sports_car": "Спорткар GT",
   "item.dfcraft.sports_car.tooltip": "ПКМ на землю — поставить машину. WASD, Space — дрифт, H — сигнал, L — фары, R — радио. Shift+ПКМ — убрать.",
   "block.dfcraft.charging_dock": "Беспроводная док-станция",
@@ -72,5 +72,12 @@
   "tooltip.dfcraft.nutrition.protein": "Белок: %1$s г за порцию",
   "tooltip.dfcraft.nutrition.potassium": "Калий (K⁺): %1$s мг за порцию",
   "tooltip.dfcraft.nutrition.balance": "Изменение шкалы K⁺: %1$s мг за порцию",
-  "tooltip.dfcraft.nutrition.block_food": "Можно съесть: голод +%1$s"
+  "tooltip.dfcraft.nutrition.block_food": "Можно съесть: голод +%1$s",
+  "item.dfcraft.sandevistan": "Сандевистан",
+  "item.dfcraft.sandevistan.tooltip1": "Нейроускоритель. Имплант в слот нагрудника.",
+  "item.dfcraft.sandevistan.tooltip2": "Активация: V — 10 с скорости, атаки и шага.",
+  "item.dfcraft.sandevistan.tooltip3": "Перезарядка 45 с. Поле времени замедляет всё рядом.",
+  "effect.dfcraft.sandevistan": "Сандевистан",
+  "key.dfcraft.sandevistan": "Сандевистан (вкл/выкл)",
+  "entity.dfcraft.danila": "Данил"
 }

@@ -50,6 +50,33 @@ public final class GreyWorld {
 
     private static final int[] LECTERN_X = {8, 16, 24};
 
+    // Jail spawn: west of the lecterns (they sit at +X), facing away from them.
+    private static final int SPAWN_X = -9;
+    private static final int SPAWN_Y = 65;
+    private static final int SPAWN_Z = 4;
+    private static final float SPAWN_YAW = 90.0F;
+
+    private static BlockPos spawnPos(ServerPlayer p) {
+        return pos(p, SPAWN_X, SPAWN_Y, SPAWN_Z);
+    }
+
+    private static void ensureSpawnPlatform(ServerLevel grey, BlockPos spawn) {
+        for (int dx = -4; dx <= 4; dx++) {
+            for (int dz = -4; dz <= 4; dz++) {
+                grey.setBlockAndUpdate(spawn.offset(dx, -1, dz), Blocks.GRAY_CONCRETE.defaultBlockState());
+                for (int dy = 0; dy <= 3; dy++) {
+                    grey.setBlockAndUpdate(spawn.offset(dx, dy, dz), Blocks.AIR.defaultBlockState());
+                }
+            }
+        }
+    }
+
+    private static boolean teleportToSpawn(ServerPlayer p, ServerLevel grey) {
+        BlockPos spawn = spawnPos(p);
+        ensureSpawnPlatform(grey, spawn);
+        return p.teleportTo(grey, spawn.getX() + .5, SPAWN_Y, spawn.getZ() + .5, Set.of(), SPAWN_YAW, 0.0F);
+    }
+
     private static void prepare(ServerLevel level, ServerPlayer player, CompoundTag s) {
         // Safety floor for existing/generated chunks; the new dimension itself is flat.
         for (int x = 0; x <= 31; x++) for (int z = 0; z <= 8; z++) {
@@ -156,8 +183,7 @@ public final class GreyWorld {
         state.putBoolean("spotifyPaused", false);
         state.putInt("spotifyLease", 0);
         state.putInt("lipstickLease", 0);
-        boolean moved = p.teleportTo(grey, pos(p, 3, 65, 4).getX() + .5, 65, pos(p, 3, 65, 4).getZ() + .5,
-            Set.of(), p.getYRot(), p.getXRot());
+        boolean moved = teleportToSpawn(p, grey);
         if (!moved) state.putBoolean("greyActive", false);
         else {
             state.putBoolean("addictionBarUnlocked", true);
@@ -282,8 +308,7 @@ public final class GreyWorld {
             ServerLevel grey = p.getServer().getLevel(DIMENSION);
             if (grey != null) {
                 if (s.getInt("greyBuildVersion") < 3) prepare(grey, p, s);
-                BlockPos start = pos(p, 3, 65, 4);
-                if (p.teleportTo(grey, start.getX()+.5, start.getY(), start.getZ()+.5, Set.of(), p.getYRot(), p.getXRot())) title(p);
+                if (teleportToSpawn(p, grey)) title(p);
             }
             return;
         }
@@ -337,8 +362,7 @@ public final class GreyWorld {
         if (s.getInt("greyVillageVersion") < 1) village((ServerLevel)p.level(), p, s);
         DFcraft.applyGreySlowness(p);
         if (p.getY() < 60) {
-            BlockPos start = pos(p, 3, 65, 4);
-            p.teleportTo((ServerLevel)p.level(), start.getX()+.5, start.getY(), start.getZ()+.5, Set.of(), p.getYRot(), p.getXRot());
+            teleportToSpawn(p, (ServerLevel) p.level());
         }
         if (p.tickCount % 20 == 0) {
             int timer = s.getInt("greyDiTimer");
@@ -379,7 +403,6 @@ public final class GreyWorld {
         e.setCanceled(true);
         p.setHealth(p.getMaxHealth());
         p.getFoodData().setFoodLevel(20);
-        BlockPos spawn = pos(p, 3, 65, 4);
-        p.teleportTo((ServerLevel)p.level(), spawn.getX() + .5, 65, spawn.getZ() + .5, Set.of(), p.getYRot(), p.getXRot());
+        teleportToSpawn(p, (ServerLevel) p.level());
     }
 }
