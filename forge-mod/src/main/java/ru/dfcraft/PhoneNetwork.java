@@ -44,10 +44,16 @@ public final class PhoneNetwork {
                              int notifId, String notifSender, String notifText,
                              boolean mathCallActive, int mathTutorIndex, String mathTutorName,
                              String mathQuestion, String mathOpt0, String mathOpt1, String mathOpt2, String mathOpt3,
-                             int mathTimeLeft, int deliverySeconds, String deliveryLabel, int mamoFails) { }
+                             int mathTimeLeft, int deliverySeconds, String deliveryLabel, int mamoFails,
+                             int flags, int vault) {
+        /** bit 0 = fat, bit 1 = detox lock, bit 2 = stream live. */
+        public boolean fat() { return (flags & 1) != 0; }
+        public boolean detoxLocked() { return (flags & 2) != 0; }
+        public boolean streamLive() { return (flags & 4) != 0; }
+    }
 
     private static final SimpleChannel CHANNEL = ChannelBuilder.named("dfcraft:phone")
-        .networkProtocolVersion(20).simpleChannel();
+        .networkProtocolVersion(21).simpleChannel();
 
     static {
         CHANNEL.messageBuilder(Action.class, NetworkDirection.PLAY_TO_SERVER)
@@ -124,6 +130,7 @@ public final class PhoneNetwork {
                 buf.writeUtf(msg.mathOpt2(), 96); buf.writeUtf(msg.mathOpt3(), 96);
                 buf.writeVarInt(msg.mathTimeLeft()); buf.writeVarInt(msg.deliverySeconds());
                 buf.writeUtf(msg.deliveryLabel(), 96); buf.writeVarInt(msg.mamoFails());
+                buf.writeVarInt(msg.flags()); buf.writeVarInt(msg.vault());
             })
             .decoder(buf -> new ExtraState(
                 buf.readVarInt(), buf.readBoolean(), buf.readVarInt(), buf.readVarInt(),
@@ -131,7 +138,8 @@ public final class PhoneNetwork {
                 buf.readVarInt(), buf.readVarInt(), buf.readVarInt(), buf.readUtf(64), buf.readUtf(256),
                 buf.readBoolean(), buf.readVarInt(), buf.readUtf(64), buf.readUtf(256),
                 buf.readUtf(96), buf.readUtf(96), buf.readUtf(96), buf.readUtf(96),
-                buf.readVarInt(), buf.readVarInt(), buf.readUtf(96), buf.readVarInt()))
+                buf.readVarInt(), buf.readVarInt(), buf.readUtf(96), buf.readVarInt(),
+                buf.readVarInt(), buf.readVarInt()))
             .consumerMainThread((msg, ctx) -> DistExecutor.unsafeRunWhenOn(Dist.CLIENT, () -> () -> PhoneClientState.receiveExtra(msg)))
             .add();
 
@@ -319,7 +327,11 @@ public final class PhoneNetwork {
             mathActive ? task.options()[0] : "", mathActive ? task.options()[1] : "",
             mathActive ? task.options()[2] : "", mathActive ? task.options()[3] : "",
             s.getInt("mathCallTimeLeft"), s.getInt("appDeliverySec"),
-            s.getString("appDeliveryLabel"), s.getInt("mamoViolations")),
+            s.getString("appDeliveryLabel"), s.getInt("mamoViolations"),
+            (NutritionSystem.fatSeverity(NutritionSystem.potassiumMg(s)) > 0.02 ? 1 : 0)
+                    | (DigitalDetoxSafeBlock.lockSeconds(s) > 0 ? 2 : 0)
+                    | (s.getBoolean("streamActive") ? 4 : 0),
+            PhoneVault.stored(s)),
             PacketDistributor.PLAYER.with(p));
     }
 }

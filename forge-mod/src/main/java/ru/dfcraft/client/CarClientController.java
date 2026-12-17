@@ -25,7 +25,6 @@ import ru.dfcraft.PhoneNetwork;
 public final class CarClientController {
     public static final KeyMapping HORN_KEY = new KeyMapping("key.dfcraft.car_horn", InputConstants.Type.KEYSYM, GLFW.GLFW_KEY_H, "key.categories.dfcraft");
     public static final KeyMapping LIGHTS_KEY = new KeyMapping("key.dfcraft.car_lights", InputConstants.Type.KEYSYM, GLFW.GLFW_KEY_L, "key.categories.dfcraft");
-    public static final KeyMapping RADIO_KEY = new KeyMapping("key.dfcraft.car_radio", InputConstants.Type.KEYSYM, GLFW.GLFW_KEY_R, "key.categories.dfcraft");
 
     public static final KeyMapping PHONE_KEY = new KeyMapping("key.dfcraft.open_phone", InputConstants.Type.KEYSYM, GLFW.GLFW_KEY_P, "key.categories.dfcraft");
 
@@ -58,7 +57,7 @@ public final class CarClientController {
             boolean handbrake = driver && mc.options.keyJump.isDown();
             boolean horn = HORN_KEY.consumeClick() && driver;
             boolean lights = LIGHTS_KEY.consumeClick() && driver;
-            boolean radio = RADIO_KEY.consumeClick();
+            boolean radio = false; // radio removed from vehicles
             if (handbrake != lastHandbrake || horn || lights || radio) {
                 lastHandbrake = handbrake;
                 PhoneNetwork.sendCarInput(car.getId(), handbrake, horn, lights, radio, -99);

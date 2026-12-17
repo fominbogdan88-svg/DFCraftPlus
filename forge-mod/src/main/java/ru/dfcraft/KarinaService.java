@@ -47,6 +47,31 @@ public final class KarinaService {
         KarinaData.of(level.getServer()).markDead();
     }
 
+    /** Telegram "call": teleports the existing Karina back to the caller. */
+    public static int callTo(ServerPlayer player) {
+        if (!(player.level() instanceof ServerLevel level)) {
+            return 0;
+        }
+        List<KarinaEntity> found = level.getEntitiesOfClass(KarinaEntity.class,
+                player.getBoundingBox().inflate(512.0), k -> k.isAlive());
+        if (found.isEmpty()) {
+            DFcraft.message(player, "Карина не отвечает — она далеко или её больше нет.");
+            return 0;
+        }
+        BlockPos safe = findSafePosition(level, player);
+        if (safe == null) {
+            DFcraft.message(player, "Нет места, чтобы Карина подошла.");
+            return 0;
+        }
+        KarinaEntity karina = found.get(0);
+        karina.setFollowTarget(player.getUUID());
+        karina.moveTo(safe.getX() + 0.5, safe.getY(), safe.getZ() + 0.5, player.getYRot(), 0.0f);
+        DFcraft.message(player, "Карина уже идёт к вам.");
+        player.playNotifySound(net.minecraft.sounds.SoundEvents.VILLAGER_YES,
+                net.minecraft.sounds.SoundSource.PLAYERS, 1.0F, 1.2F);
+        return 1;
+    }
+
     /** Uniformly selects a living, non-spectator player from all dimensions. */
     static ServerPlayer randomPlayer(MinecraftServer server) {
         List<ServerPlayer> candidates = new ArrayList<>();

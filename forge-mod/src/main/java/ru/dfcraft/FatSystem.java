@@ -17,6 +17,7 @@ import net.minecraft.world.item.ArmorMaterial;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
 import net.minecraft.world.item.component.CustomData;
+import net.minecraft.world.item.component.CustomModelData;
 import net.minecraft.world.item.component.ItemLore;
 import net.minecraft.world.item.crafting.Ingredient;
 import net.minecraftforge.event.AnvilUpdateEvent;
@@ -32,6 +33,8 @@ import net.minecraftforge.eventbus.api.SubscribeEvent;
 public final class FatSystem {
     /** Custom-data flag marking armor that was re-fitted for a fat belly. */
     public static final String FAT_FIT_TAG = "dfcraftFatFit";
+    /** Custom model data id that swaps a chestplate sheet for its fat-fit item model. */
+    public static final int FAT_MODEL_ID = 7421;
     private static final Component FAT_FIT_LORE =
         Component.literal("Для толстяков: налезает на пузо").withStyle(ChatFormatting.GOLD);
     private static final int CHOKE_TICKS = 60;
@@ -91,6 +94,10 @@ public final class FatSystem {
     /** Copies the armor and adds the fat-fit flag plus its gold lore line; keeps enchantments and damage. */
     private static void markFatFit(ItemStack stack, String name) {
         CustomData.update(DataComponents.CUSTOM_DATA, stack, tag -> tag.putBoolean(FAT_FIT_TAG, true));
+        // Chestplates also get a wider item model (predicate custom_model_data in the vanilla overrides).
+        if (stack.getItem() instanceof ArmorItem armorItem && armorItem.getType() == ArmorItem.Type.CHESTPLATE) {
+            stack.set(DataComponents.CUSTOM_MODEL_DATA, new CustomModelData(FAT_MODEL_ID));
+        }
         ItemLore lore = stack.getOrDefault(DataComponents.LORE, ItemLore.EMPTY);
         if (!hasFatFitLore(lore)) stack.set(DataComponents.LORE, lore.withLineAdded(FAT_FIT_LORE));
         if (name != null && !name.isBlank()) stack.set(DataComponents.CUSTOM_NAME, Component.literal(name));
@@ -222,6 +229,11 @@ public final class FatSystem {
         if (!(stack.getItem() instanceof ArmorItem armorItem)) return false;
         if (armorItem.getType() != type) return false;
         return !stack.getOrDefault(DataComponents.CUSTOM_DATA, CustomData.EMPTY).copyTag().getBoolean(FAT_FIT_TAG);
+    }
+
+    /** True when the stack has already been re-fitted for a fat belly. */
+    public static boolean isFatFit(ItemStack stack) {
+        return stack.getOrDefault(DataComponents.CUSTOM_DATA, CustomData.EMPTY).copyTag().getBoolean(FAT_FIT_TAG);
     }
 
     private static boolean isNormalChestOrLegArmor(ItemStack stack) {

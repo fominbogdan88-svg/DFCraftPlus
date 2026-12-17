@@ -5,9 +5,13 @@ import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.network.chat.Component;
 import ru.dfcraft.NutritionSystem;
 
-/** Small server-synchronised nutrient meters positioned over health and food. */
+/**
+ * Pixel-style K⁺ / protein meters in the top-left corner, plus the high-protein
+ * warning and the protein-transfer prompt.
+ */
 public final class NutritionHud {
-    private static final int METER_WIDTH = 81;
+    private static final int METER_WIDTH = 92;
+    private static final int SEGMENTS = 10;
     private NutritionHud() { }
 
     public static void render(GuiGraphics graphics) {
@@ -29,15 +33,31 @@ public final class NutritionHud {
             graphics.fill(px, py, px + pw, py + 14, 0xd0101626);
             graphics.drawCenteredString(mc.font, prompt, width / 2, py + 3, 0xffffe599);
         }
-        int y = height - 69;
-        int healthX = width / 2 - 91;
-        int foodX = width / 2 + 10;
-        drawMeter(graphics, mc, healthX, y,
-            Component.translatable("hud.dfcraft.potassium", state.potassiumMg()).getString(),
-            state.potassiumMg() / (float)NutritionSystem.MAX_POTASSIUM_MG, 0xff53d7e8);
-        drawMeter(graphics, mc, foodX, y,
-            Component.translatable("hud.dfcraft.protein", state.proteinGrams()).getString(),
-            state.proteinGrams() / (float)NutritionSystem.MAX_PROTEIN_GRAMS, 0xffffbd58);
+        drawPixelMeter(graphics, mc, 6, 6, "K\u207A", state.potassiumMg(), NutritionSystem.MAX_POTASSIUM_MG,
+            0xff53d7e8, 0xff1f6d7a);
+        drawPixelMeter(graphics, mc, 6, 20, "Б", state.proteinGrams(), NutritionSystem.MAX_PROTEIN_GRAMS,
+            0xffffbd58, 0xff7a5a1f);
+    }
+
+    /** Chunky segmented bar: black outline, dark trough, 10 filled blocks, 1 px "pixel" highlight. */
+    private static void drawPixelMeter(GuiGraphics g, Minecraft mc, int x, int y, String label,
+                                       int value, int max, int full, int empty) {
+        int clamped = Math.clamp(value, 0, max);
+        float progress = max <= 0 ? 0.0F : clamped / (float) max;
+        g.drawString(mc.font, label, x, y, 0xffeef6ff, true);
+        int barX = x + mc.font.width(label) + 4;
+        int barY = y + 1;
+        g.fill(barX - 1, barY - 1, barX + METER_WIDTH + 1, barY + 9, 0xff05070e);
+        g.fill(barX, barY, barX + METER_WIDTH, barY + 8, 0xff101728);
+        int filled = Math.round(METER_WIDTH * progress);
+        for (int i = 0; i < SEGMENTS; i++) {
+            int segX = barX + Math.round(i * METER_WIDTH / (float) SEGMENTS) + 1;
+            int segW = Math.round(METER_WIDTH / (float) SEGMENTS) - 2;
+            boolean on = barX + segW + (i * METER_WIDTH / SEGMENTS) < barX + filled;
+            g.fill(segX, barY + 1, segX + segW, barY + 7, on ? full : empty);
+            if (on) g.fill(segX, barY + 1, segX + segW, barY + 2, 0x66ffffff);
+        }
+        g.drawString(mc.font, Integer.toString(clamped), barX + METER_WIDTH + 3, barY, 0xffc8d7e8, false);
     }
 
     private static void drawHighProteinWarning(GuiGraphics graphics, Minecraft mc, int width, int height) {
@@ -53,16 +73,5 @@ public final class NutritionHud {
         graphics.drawCenteredString(mc.font,
             Component.literal("Подойдите к спутнице, посадите её палкой и нажмите G."),
             width / 2, height / 2 + 16, 0xffffffff);
-    }
-
-    private static void drawMeter(GuiGraphics graphics, Minecraft mc, int x, int y,
-                                  String label, float progress, int color) {
-        graphics.fill(x - 2, y - 2, x + METER_WIDTH + 2, y + 15, 0x990b1020);
-        graphics.drawString(mc.font, label, x, y, 0xfff5f5ff, true);
-        int barY = y + 10;
-        graphics.fill(x, barY, x + METER_WIDTH, barY + 4, 0xff292d39);
-        int fill = Math.clamp(Math.round(METER_WIDTH * progress), 0, METER_WIDTH);
-        if (fill > 0) graphics.fill(x, barY, x + fill, barY + 4, color);
-        graphics.fill(x, barY, x + METER_WIDTH, barY + 1, 0x55ffffff);
     }
 }

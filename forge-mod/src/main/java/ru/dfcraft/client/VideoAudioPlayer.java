@@ -6,6 +6,7 @@ import net.minecraft.client.resources.sounds.SimpleSoundInstance;
 import net.minecraft.client.resources.sounds.SoundInstance;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.sounds.SoundSource;
+import ru.dfcraft.SandevistanService;
 
 /** Plays the bundled OGG track for a video through Minecraft's RECORDS channel with token-safe stop, pause, and mute. */
 final class VideoAudioPlayer {
@@ -78,7 +79,8 @@ final class VideoAudioPlayer {
             channelPaused = wantPause;
         }
 
-        float pitch = DiAftermath.active() ? 0.5f : 1.0f;
+        float pitch = DiAftermath.active() ? 0.5f
+                : (mc.player != null && SandevistanService.hasSand(mc.player) ? 0.55f : 1.0f);
         float baseVol = muted ? 0.0f : 0.9f;
         float volume = DiAftermath.active() ? baseVol * DiAftermath.fadeVolume() : baseVol;
         if (Math.abs(appliedPitch - pitch) < 0.001f && Math.abs(appliedVolume - volume) < 0.01f) return;

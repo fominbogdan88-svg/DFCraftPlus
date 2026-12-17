@@ -14,6 +14,7 @@ import net.minecraftforge.event.TickEvent;
 import net.minecraftforge.eventbus.api.SubscribeEvent;
 import net.minecraftforge.fml.common.Mod;
 import ru.dfcraft.DFcraft;
+import ru.dfcraft.SandevistanService;
 import ru.dfcraft.PhoneNetwork;
 
 /** Local resource-pack player. Server state and reward timers remain server-side. */
@@ -69,7 +70,8 @@ public final class SpotifyPlayer {
         if (playing == null) return;
         var handle = mc.getSoundManager().soundEngine.instanceToChannel.get(playing);
         if (handle == null || handle.isStopped()) return;
-        float pitch = DiAftermath.active() ? 0.5f : 1.0f;
+        float pitch = DiAftermath.active() ? 0.5f
+                : (mc.player != null && SandevistanService.hasSand(mc.player) ? 0.55f : 1.0f);
         float volume = DiAftermath.active() ? DiAftermath.fadeVolume() : 1.0f;
         if (Math.abs(appliedPitch - pitch) < 0.001f && Math.abs(appliedVolume - volume) < 0.01f) return;
         handle.execute(channel -> { channel.setPitch(pitch); channel.setVolume(volume); });

@@ -62,7 +62,7 @@ public class DanilaEntity extends PathfinderMob {
         }
         int life = getLife();
         setLife(life + 1);
-        if (life > LIFETIME_TICKS || !isPassenger()) {
+        if (life > LIFETIME_TICKS) {
             discard();
             return;
         }
@@ -120,7 +120,7 @@ public class DanilaEntity extends PathfinderMob {
 
     @Override
     public boolean isPickable() {
-        return false;
+        return true;
     }
 
     @Override

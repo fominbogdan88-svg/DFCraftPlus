@@ -174,6 +174,14 @@ public final class YouthSystems {
         PhoneNetwork.sync(player);
     }
 
+    /** Sneaker fart: the compressed air escapes when the air-jump lands. */
+    static void fart(ServerPlayer player) {
+        if (!wearingSneakers(player) || !(player.level() instanceof ServerLevel lvl)) return;
+        lvl.playSound(null, player.blockPosition(), SoundEvents.FIRE_EXTINGUISH, SoundSource.PLAYERS, 0.35f, 0.55f);
+        lvl.sendParticles(ParticleTypes.CAMPFIRE_COSY_SMOKE,
+                player.getX(), player.getY() + 0.15, player.getZ(), 8, 0.18, 0.05, 0.18, 0.01);
+    }
+
     static void handleAirJump(ServerPlayer player) {
         if (!wearingSneakers(player) || player.onGround() || player.isPassenger() ||
             player.getAbilities().flying || player.isInWater()) return;
@@ -330,6 +338,7 @@ public final class YouthSystems {
 
         if (player.onGround() && s.getBoolean("airJumpUsed")) {
             s.putBoolean("airJumpUsed", false);
+            fart(player);
         }
         if (player.isSprinting() && player.onGround() && player.tickCount % 3 == 0 && wearingSneakers(player)) {
             ((ServerLevel) player.level()).sendParticles(

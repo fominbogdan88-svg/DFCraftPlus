@@ -28,6 +28,7 @@ import net.minecraftforge.eventbus.api.SubscribeEvent;
  * for a 3-in-game-day "Podik" and brews more of it in a brewing stand.
  */
 public final class DanilaService {
+    private static final org.slf4j.Logger LOGGER = com.mojang.logging.LogUtils.getLogger();
     public static final int STAY_TICKS = 4 * 60 * 20;
     public static final int MAX_PODS_PER_DAY = 3;
     public static final int POD_DAYS = 3;
@@ -264,13 +265,31 @@ public final class DanilaService {
             pendingCaller = null;
             startDanila(caller);
         }
+        // Snapshot first: the loop below discards entities, which would break a live iterator.
+        java.util.List<DanilaEntity> danilas = new java.util.ArrayList<>();
         for (Entity e : lvl.getAllEntities()) {
-            if (!(e instanceof DanilaEntity danila) || !danila.isAlive() || danila.getVehicle() != null) {
-                continue;
+            if (e instanceof DanilaEntity danila) {
+                danilas.add(danila);
+            }
+        }
+        for (DanilaEntity danila : danilas) {
+            try {
+                tickDanila(lvl, danila);
+            } catch (RuntimeException ex) {
+                LOGGER.warn("Danila tick failed, skipping", ex);
+                danila.discard();
+            }
+        }
+    }
+
+    private static void tickDanila(ServerLevel lvl, DanilaEntity danila) {
+        {
+            if (!danila.isAlive() || danila.getVehicle() != null) {
+                return;
             }
             if (danila.tickCount > STAY_TICKS) {
                 danila.discard();
-                continue;
+                return;
             }
             ServerPlayer nearest = null;
             double nearestDist = Double.MAX_VALUE;
@@ -282,7 +301,7 @@ public final class DanilaService {
                 }
             }
             if (nearest == null) {
-                continue;
+                return;
             }
             boolean far = nearestDist > 40.0 * 40.0;
             boolean stuck = danila.tickCount % 120 == 0
