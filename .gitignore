@@ -5,3 +5,10 @@
 
 /personal-music-integration.zip
 /DFcraft-with-music.jar
+
+# Собранные моды и сторонние бинарники не храним в git (см. ASSETS_LICENSES.md и REPORT_PHASE_3.md).
+/jar/
+*.jar
+!/forge-mod/gradle/wrapper/gradle-wrapper.jar
+/Mini-Tools-*.zip
+*.diff
