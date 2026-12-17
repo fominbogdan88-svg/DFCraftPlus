@@ -207,7 +207,11 @@ public final class DFcraft {
     public static final RegistryObject<Item> HYPE_CRATE = ITEMS.register("hype_crate", () ->
         new YouthItems.HypeCrateItem(new Item.Properties().stacksTo(16)));
     public static final RegistryObject<Item> CYBER_SNEAKERS = ITEMS.register("cyber_sneakers", () ->
-        new YouthItems.CyberSneakersItem(Holder.direct(CYBER_SNEAKERS_MAT), new Item.Properties().stacksTo(1)));
+        // wrapAsHolder returns the registry holder when the material is already registered and falls back
+        // to a direct holder during early registration, so the item never compares a foreign Holder.
+        new YouthItems.CyberSneakersItem(
+            net.minecraft.core.registries.BuiltInRegistries.ARMOR_MATERIAL.wrapAsHolder(CYBER_SNEAKERS_MAT),
+            new Item.Properties().stacksTo(1)));
     public static final RegistryObject<Item> STREAM_CAMERA = ITEMS.register("stream_camera", () ->
         new YouthItems.StreamCameraItem(new Item.Properties().stacksTo(1)));
     public static final RegistryObject<Item> NAZAR_BADGE = ITEMS.register("nazar_badge", () -> new Item(new Item.Properties()));
