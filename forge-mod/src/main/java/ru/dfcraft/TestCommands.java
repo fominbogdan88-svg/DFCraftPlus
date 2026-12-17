@@ -51,10 +51,10 @@ public final class TestCommands {
         source.sendSuccess(() -> Component.literal("/dfcraft_admin dopamine set <0..100> [player]; /dfcraft_admin dopamine add <-100..100> [player]."), false);
         source.sendSuccess(() -> Component.literal("/dfcraft_admin addiction set <0..100> [player]; /dfcraft_admin addiction add <-100..100> [player]."), false);
         source.sendSuccess(() -> Component.literal("/dfcraft_admin views set <0..100> [player]; /dfcraft_admin views add <-100..100> [player]."), false);
-        source.sendSuccess(() -> Component.literal("Состояние: /dfcraft_admin status [player]; /dfcraft_admin reset_timers [player]; /dfcraft_admin phone."), false);
-        source.sendSuccess(() -> Component.literal("Выход/визуальный тест: /dfcraft_admin escape <player>; /dfcraft_admin lipstick_alert."), false);
-        source.sendSuccess(() -> Component.literal("Момо такси: /dfcraft_admin taxi <X> <Z>; /dfcraft_admin taxi_cancel."), false);
-        source.sendSuccess(() -> Component.literal("Быстрые проверки: /dfcraft_admin test help или /dfcraft_admin test all."), false);
+        source.sendSuccess(() -> Component.translatable("dfcraft.admin.status_help"), false);
+        source.sendSuccess(() -> Component.translatable("dfcraft.admin.exit_tests"), false);
+        source.sendSuccess(() -> Component.translatable("dfcraft.admin.taxi_help"), false);
+        source.sendSuccess(() -> Component.translatable("dfcraft.admin.quick_tests"), false);
         return 1;
     }
     static int resetTimers(CommandSourceStack source, ServerPlayer player) {
@@ -77,34 +77,34 @@ public final class TestCommands {
     private static int recoverPhone(CommandSourceStack source, ServerPlayer player) {
         var s = DFcraft.state(player);
         if (s.getBoolean(DfKeys.FREEDOM)) {
-            source.sendFailure(Component.literal("После «Свободы?» телефон больше не выдаётся."));
+            source.sendFailure(Component.translatable("dfcraft.phone.after_freedom"));
             return 0;
         }
         if (s.contains(DfKeys.LOCKED_PHONE_RECOVERY)) {
-            source.sendFailure(Component.literal("Телефон уже ожидает возврата. Освободите ячейку инвентаря."));
+            source.sendFailure(Component.translatable("dfcraft.phone.pending_return"));
             return 0;
         }
         boolean hasPhone = player.getInventory().items.stream().anyMatch(stack -> stack.is(DFcraft.PHONE.get())) ||
             player.getOffhandItem().is(DFcraft.PHONE.get()) || player.containerMenu.getCarried().is(DFcraft.PHONE.get());
         if (hasPhone) {
-            source.sendFailure(Component.literal("Телефон уже находится у вас."));
+            source.sendFailure(Component.translatable("dfcraft.phone.already_have"));
             return 0;
         }
         if (!player.getInventory().add(new net.minecraft.world.item.ItemStack(DFcraft.PHONE.get()))) {
-            source.sendFailure(Component.literal("Освободите ячейку инвентаря для телефона."));
+            source.sendFailure(Component.translatable("dfcraft.phone.free_slot"));
             return 0;
         }
         s.putBoolean(DfKeys.RECEIVED_PHONE, true);
-        source.sendSuccess(() -> Component.literal("Телефон восстановлен."), false);
+        source.sendSuccess(() -> Component.translatable("dfcraft.phone.restored"), false);
         return 1;
     }
 
     private static int testHelp(CommandSourceStack source) {
-        source.sendSuccess(() -> Component.literal("/dfcraft_admin test all — комплект, питание, семейный эпизод, спутники, Счастье и 10-секундный постэффект Ди."), false);
+        source.sendSuccess(() -> Component.translatable("dfcraft.admin.test_all"), false);
         source.sendSuccess(() -> Component.literal("test kit; test needs; test crafting; test family; test happiness; test aftermath."), false);
         source.sendSuccess(() -> Component.literal("test spawn <karina|momo|mamo|son>; test arena; test clear; test reset."), false);
-        source.sendSuccess(() -> Component.literal("test needs обнуляет голод, белок и калий; test reset возвращает их к исходным значениям. Эффект aftermath замедляет и постепенно затемняет медиа, а по окончании останавливает активные видео и музыку."), false);
-        source.sendSuccess(() -> Component.literal("Для еды, крафта и семейного события нужен режим Выживание. Такси и LIPSTICK: /dfcraft_admin taxi X Z, taxi_cancel, lipstick_alert. Допамин/зависимость/просмотры: команды set/add. Задания Мамо: /mamo task/status/refuse/apologize."), false);
+        source.sendSuccess(() -> Component.translatable("dfcraft.admin.test_help_extra"), false);
+        source.sendSuccess(() -> Component.translatable("dfcraft.admin.survival_hint"), false);
         return 1;
     }
 
@@ -138,7 +138,7 @@ public final class TestCommands {
         give(player, Items.STONE, 1);
         player.inventoryMenu.broadcastChanges();
         PhoneNetwork.sync(player);
-        source.sendSuccess(() -> Component.literal("Тест питания подготовлен: голод, белок и калий обнулены; выданы бананы, шаурма и камень для проверки еды из блоков."), false);
+        source.sendSuccess(() -> Component.translatable("dfcraft.admin.needs_setup"), false);
         return 1;
     }
 
@@ -149,7 +149,7 @@ public final class TestCommands {
         give(player, Items.BREAD, 1);
         player.inventoryMenu.broadcastChanges();
         PhoneNetwork.sync(player);
-        source.sendSuccess(() -> Component.literal("Крафт шаурмы подготовлен: выданы курица и хлеб, белок установлен на 20 г. При успешном крафте ожидаются списание 20 г, Тьма и щит в главной руке на 80 тиков."), false);
+        source.sendSuccess(() -> Component.translatable("dfcraft.admin.shawarma_setup"), false);
         return 1;
     }
 
@@ -163,10 +163,10 @@ public final class TestCommands {
 
     private static int testFamily(CommandSourceStack source, ServerPlayer player) {
         if (prepareFamilyTest(player) == null) {
-            source.sendFailure(Component.literal("Не удалось создать Карину. Проверьте, что рядом есть безопасная поверхность."));
+            source.sendFailure(Component.translatable("dfcraft.karina.spawn_failed"));
             return 0;
         }
-        source.sendSuccess(() -> Component.literal("Семейный тест готов: покормите Карину одной шаурмой, затем съешьте вторую в течение минуты. Рождение сына ожидается через несколько секунд; тестовый сын сам исчезнет через 30 секунд."), false);
+        source.sendSuccess(() -> Component.translatable("dfcraft.admin.family_setup"), false);
         return 1;
     }
 
@@ -176,13 +176,13 @@ public final class TestCommands {
         state.putBoolean(DfKeys.HAPPINESS_BAR_CONVERTED, false);
         DFcraft.state(player);
         PhoneNetwork.sync(player);
-        source.sendSuccess(() -> Component.literal("Тест счастья включён на 300 секунд: шкала должна показать «Счастье 100%». Сброс: /dfcraft_admin test reset."), false);
+        source.sendSuccess(() -> Component.translatable("dfcraft.admin.happiness"), false);
         return 1;
     }
 
     private static int testAftermath(CommandSourceStack source, ServerPlayer player) {
         PhoneNetwork.startDiAftermath(player, 200);
-        source.sendSuccess(() -> Component.literal("Клиентский постэффект Ди запущен на 10 секунд."), false);
+        source.sendSuccess(() -> Component.translatable("dfcraft.admin.aftermath"), false);
         return 1;
     }
 
@@ -330,11 +330,11 @@ public final class TestCommands {
     private static int testArena(CommandSourceStack source, ServerPlayer player) {
         int result = NazarArena.startForTesting(player);
         if (result != 1) {
-            source.sendFailure(Component.literal("Не удалось открыть арену. Проверьте, что вы живы, в обычном измерении и не участвуете в другом бою."));
+            source.sendFailure(Component.translatable("dfcraft.nazar.open_failed"));
             return 0;
         }
         DFcraft.state(player).putBoolean(DfKeys.NAZAR_FROM_MAMO, false);
-        source.sendSuccess(() -> Component.literal("Тестовая арена запущена; требования зависимости и первого приглашения пропущены. Выход без награды: /dfcraft_admin escape <ник>."), false);
+        source.sendSuccess(() -> Component.translatable("dfcraft.admin.arena_started"), false);
         return 1;
     }
 
@@ -436,7 +436,7 @@ public final class TestCommands {
         root.then(Commands.literal("lipstick_alert").executes(c -> {
             ServerPlayer player = c.getSource().getPlayerOrException();
             PhoneNetwork.lipstickAlert(player, 60);
-            c.getSource().sendSuccess(() -> Component.literal("Тест полноэкранного предупреждения LIPSTICK запущен на 3 секунды."), false);
+            c.getSource().sendSuccess(() -> Component.translatable("dfcraft.admin.lipstick_alert"), false);
             return 1;
         }));
         root.then(Commands.literal("taxi")

@@ -229,7 +229,7 @@ public class KarinaEntity extends PathfinderMob {
 
     private void shoutForFood(ServerLevel server) {
         server.playSound(null, blockPosition(), SoundEvents.GHAST_SCREAM, SoundSource.NEUTRAL, 0.7f, 1.1f);
-        Component shout = Component.literal("НАЗАР ПРИГОТОВЬ ЖРАТЬ");
+        Component shout = Component.translatable("dfcraft.karina.dinner");
         for (ServerPlayer player : server.players()) {
             if (player.distanceToSqr(this) <= 32.0 * 32.0) player.sendSystemMessage(shout);
         }

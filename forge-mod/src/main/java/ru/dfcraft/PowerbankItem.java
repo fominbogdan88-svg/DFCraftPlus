@@ -29,12 +29,12 @@ public final class PowerbankItem extends Item {
         ItemStack stack = player.getItemInHand(hand);
         if (!level.isClientSide && player instanceof ServerPlayer sp) {
             if (!DFcraft.hasPhone(sp)) {
-                sp.displayClientMessage(Component.literal("Нужен телефон в инвентаре для зарядки.").withStyle(ChatFormatting.YELLOW), true);
+                sp.displayClientMessage(Component.translatable("dfcraft.powerbank.need_phone").withStyle(ChatFormatting.YELLOW), true);
                 return InteractionResultHolder.fail(stack);
             }
             int current = PhoneBatteryService.battery(sp);
             if (current >= 100) {
-                sp.displayClientMessage(Component.literal("Телефон уже заряжен на 100%.").withStyle(ChatFormatting.GREEN), true);
+                sp.displayClientMessage(Component.translatable("dfcraft.powerbank.full").withStyle(ChatFormatting.GREEN), true);
                 return InteractionResultHolder.fail(stack);
             }
             int next = PhoneBatteryService.charge(sp, 50);

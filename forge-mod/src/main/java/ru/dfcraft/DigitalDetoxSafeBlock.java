@@ -72,7 +72,7 @@ public final class DigitalDetoxSafeBlock extends HorizontalDirectionalBlock {
         if (!(player instanceof ServerPlayer sp)) return InteractionResult.PASS;
         CompoundTag s = DFcraft.state(sp);
         if (s.getBoolean(DfKeys.FREEDOM)) {
-            sp.displayClientMessage(Component.literal("Вы уже свободны от телефона.").withStyle(ChatFormatting.GREEN), true);
+            sp.displayClientMessage(Component.translatable("dfcraft.detox.already_free").withStyle(ChatFormatting.GREEN), true);
             return InteractionResult.CONSUME;
         }
         if (isLocked(s)) {
@@ -83,7 +83,7 @@ public final class DigitalDetoxSafeBlock extends HorizontalDirectionalBlock {
         }
         ItemStack phone = takePhoneFromPlayer(sp);
         if (phone.isEmpty()) {
-            sp.displayClientMessage(Component.literal("Возьмите телефон в инвентарь, чтобы убрать его в сейф.").withStyle(ChatFormatting.GRAY), true);
+            sp.displayClientMessage(Component.translatable("dfcraft.detox.need_phone").withStyle(ChatFormatting.GRAY), true);
             return InteractionResult.CONSUME;
         }
         int duration = ServerConfig.detoxSafeDurationSeconds();
@@ -131,7 +131,7 @@ public final class DigitalDetoxSafeBlock extends HorizontalDirectionalBlock {
         player.getInventory().setChanged();
         player.inventoryMenu.broadcastChanges();
         player.playNotifySound(SoundEvents.PLAYER_LEVELUP, SoundSource.PLAYERS, 0.6f, 1.3f);
-        player.sendSystemMessage(Component.literal("🔓 Сейф детокса открылся! Телефон возвращён в инвентарь.")
+        player.sendSystemMessage(Component.translatable("dfcraft.detox.opened")
             .withStyle(ChatFormatting.GREEN));
     }
 

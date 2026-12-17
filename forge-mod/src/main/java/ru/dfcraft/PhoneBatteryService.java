@@ -81,7 +81,7 @@ public final class PhoneBatteryService {
         s.putInt(BATTERY_KEY, next);
 
         if (next == 15) {
-            player.displayClientMessage(Component.literal("🪫 Заряд телефона 15%! Подключите док-станцию или Пауэрбанк.").withStyle(ChatFormatting.YELLOW), true);
+            player.displayClientMessage(Component.translatable("dfcraft.battery.low").withStyle(ChatFormatting.YELLOW), true);
             player.playNotifySound(SoundEvents.NOTE_BLOCK_BASS.value(), SoundSource.PLAYERS, 0.5f, 0.6f);
         } else if (next == 0) {
             onBatteryDepleted(player, s);

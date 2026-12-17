@@ -47,7 +47,7 @@ public final class NazarEntity extends Monster {
     private static final DustParticleOptions WARNING_RING = new DustParticleOptions(new Vector3f(0.95f, 0.12f, 0.72f), 1.6f);
     private static final DustParticleOptions SHIELD_TETHER = new DustParticleOptions(new Vector3f(0.55f, 0.15f, 1.0f), 1.2f);
 
-    private final ServerBossEvent bar = new ServerBossEvent(Component.literal("Батёк · Стадия I"),
+    private final ServerBossEvent bar = new ServerBossEvent(Component.translatable("dfcraft.boss.stage1"),
         BossEvent.BossBarColor.PURPLE, BossEvent.BossBarOverlay.PROGRESS);
 
     private int overclockBurstTicks;
@@ -55,7 +55,7 @@ public final class NazarEntity extends Monster {
     public NazarEntity(EntityType<? extends Monster> type, Level level) {
         super(type, level);
         setPersistenceRequired();
-        setCustomName(Component.literal("Батёк"));
+        setCustomName(Component.translatable("dfcraft.boss.name"));
     }
 
     /** Bosses are never dropped by a difficulty change or by distance; only a player kill ends them. */
@@ -153,7 +153,7 @@ public final class NazarEntity extends Monster {
                 NazarEntity bot = DFcraft.NAZAR.get().create(server);
                 if (bot == null) return;
                 bot.getPersistentData().putBoolean(DfKeys.NAZAR_DECOY, true);
-                bot.setCustomName(Component.literal("Бот Алгоритма"));
+                bot.setCustomName(Component.translatable("dfcraft.bot.name"));
                 AttributeInstance hp = bot.getAttribute(Attributes.MAX_HEALTH);
                 if (hp != null) hp.setBaseValue(12.0);
                 AttributeInstance spd = bot.getAttribute(Attributes.MOVEMENT_SPEED);
@@ -177,11 +177,11 @@ public final class NazarEntity extends Monster {
     private void onStageChange(byte stage) {
         switch (stage) {
             case 1 -> {
-                bar.setName(Component.literal("Батёк · Стадия II: Реле"));
+                bar.setName(Component.translatable("dfcraft.boss.stage2"));
                 bar.setColor(BossEvent.BossBarColor.YELLOW);
             }
             case 3 -> {
-                bar.setName(Component.literal("Батёк · Стадия IV: Ядро"));
+                bar.setName(Component.translatable("dfcraft.boss.stage4"));
                 announce("☠ Стадия IV! Батёк теряет контроль — миномёт бьёт по шести кругам!");
             }
             default -> { }
@@ -236,7 +236,7 @@ public final class NazarEntity extends Monster {
                 p.addEffect(new net.minecraft.world.effect.MobEffectInstance(
                     net.minecraft.world.effect.MobEffects.WEAKNESS, 60, severity > 0.5 ? 1 : 0, true, false, true));
                 if (severity > 0.5 && p.tickCount % 100 == 0)
-                    p.displayClientMessage(Component.literal("Батёк высасывает калий: вы отёкли и еле двигаетесь! Ешьте бананы и арбузы."), true);
+                    p.displayClientMessage(Component.translatable("dfcraft.boss.potassium_drain"), true);
             }
             if (tickCount % 100 == 0) PhoneNetwork.sync(p);
         }
@@ -341,7 +341,7 @@ public final class NazarEntity extends Monster {
             return;
         }
         if (getCustomName() == null || !getCustomName().getString().contains("Батёк"))
-            setCustomName(Component.literal("Батёк"));
+            setCustomName(Component.translatable("dfcraft.boss.name"));
         if (!(level() instanceof ServerLevel server)) return;
 
         if (overclockBurstTicks > 0) overclockBurstTicks--;
@@ -371,7 +371,7 @@ public final class NazarEntity extends Monster {
             if (spd != null) spd.setBaseValue(0.35);
             bar.setColor(BossEvent.BossBarColor.RED);
             bar.setOverlay(BossEvent.BossBarOverlay.NOTCHED_10);
-            bar.setName(Component.literal("Батёк · Стадия III: ПЕРЕГРУЗКА"));
+            bar.setName(Component.translatable("dfcraft.boss.stage3"));
             server.sendParticles(ParticleTypes.DRAGON_BREATH, getX(), getY() + 1.5, getZ(), 48, 2.2, 1.2, 2.2, 0.08);
             server.sendParticles(ParticleTypes.ELECTRIC_SPARK, getX(), getY() + 1.5, getZ(), 36, 1.8, 1.0, 1.8, 0.25);
             server.playSound(null, blockPosition(), SoundEvents.WITHER_SPAWN, SoundSource.HOSTILE, 0.75f, 1.15f);

@@ -74,7 +74,7 @@ public final class SportsCarEntity extends AbstractCarEntity {
             player.startRiding(this, true);
             if (player instanceof ServerPlayer sp) {
                 DFcraft.grantAdvancement(sp, "car_driver");
-                sp.displayClientMessage(Component.literal("🚗 WASD: Езда | Space: Дрифт | H: Сигнал | L: Фары | R: Радио"), true);
+                sp.displayClientMessage(Component.translatable("dfcraft.car.controls"), true);
             }
             return InteractionResult.CONSUME;
         }

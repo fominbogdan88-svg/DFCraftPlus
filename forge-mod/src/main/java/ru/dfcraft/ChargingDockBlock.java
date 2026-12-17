@@ -37,7 +37,7 @@ public final class ChargingDockBlock extends Block {
         if (level.isClientSide) return InteractionResult.SUCCESS;
         if (!(player instanceof ServerPlayer sp)) return InteractionResult.PASS;
         if (!DFcraft.hasPhone(sp)) {
-            sp.displayClientMessage(Component.literal("Подойдите с телефоном в инвентаре.").withStyle(ChatFormatting.GRAY), true);
+            sp.displayClientMessage(Component.translatable("dfcraft.dock.need_phone").withStyle(ChatFormatting.GRAY), true);
             return InteractionResult.CONSUME;
         }
         int next = PhoneBatteryService.charge(sp, 25);

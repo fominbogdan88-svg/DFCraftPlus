@@ -71,7 +71,7 @@ public final class YouthSystems {
     static boolean drinkEnergy(ServerPlayer player) {
         CompoundTag s = DFcraft.state(player);
         if (GreyWorld.inside(player) || NazarArena.inside(player)) {
-            player.displayClientMessage(Component.literal("Энергетик здесь не даёт эффекта."), true);
+            player.displayClientMessage(Component.translatable("dfcraft.energy.no_effect"), true);
             return false;
         }
         long now = System.currentTimeMillis();
@@ -157,7 +157,7 @@ public final class YouthSystems {
 
     static void startStream(ServerPlayer player) {
         if (GreyWorld.inside(player) || NazarArena.inside(player)) {
-            player.displayClientMessage(Component.literal("Здесь нет связи для стрима."), true);
+            player.displayClientMessage(Component.translatable("dfcraft.stream.no_signal"), true);
             return;
         }
         CompoundTag s = DFcraft.state(player);
@@ -173,7 +173,7 @@ public final class YouthSystems {
         }
         int limitTicks = ServerConfig.streamDailyLimitTicks();
         if (s.getInt(DfKeys.STREAM_DAILY_TICKS_USED) >= limitTicks) {
-            player.displayClientMessage(Component.literal("📺 Дневной лимит стримов (2 игровых часа / 2000 тиков) исчерпан. Приходите завтра!").withStyle(ChatFormatting.YELLOW), true);
+            player.displayClientMessage(Component.translatable("dfcraft.stream.limit_start").withStyle(ChatFormatting.YELLOW), true);
             return;
         }
         int cd = s.getInt(DfKeys.STREAM_COOLDOWN);
@@ -187,7 +187,7 @@ public final class YouthSystems {
         s.putInt(DfKeys.STREAM_VIEWERS, baseViewers);
         s.putString(DfKeys.STREAM_CHAT, "чат: Погнали стрим! Всем привет 👋");
         player.playNotifySound(SoundEvents.BEACON_ACTIVATE, SoundSource.PLAYERS, 0.6f, 1.4f);
-        player.sendSystemMessage(Component.literal("🔴 ВЫ В ПРЯМОМ ЭФИРЕ (60 с)! Делайте хайповые вещи, чтобы собрать больше зрителей и донатов!")
+        player.sendSystemMessage(Component.translatable("dfcraft.stream.live")
             .withStyle(ChatFormatting.RED, ChatFormatting.BOLD));
         PhoneNetwork.sync(player);
     }
@@ -379,7 +379,7 @@ public final class YouthSystems {
                 s.putInt(DfKeys.ENERGY_STACKS, 0);
                 player.addEffect(new MobEffectInstance(MobEffects.CONFUSION, 12 * 20, 0, true, false, true));
                 player.addEffect(new MobEffectInstance(MobEffects.MOVEMENT_SLOWDOWN, 12 * 20, 0, true, false, true));
-                player.sendSystemMessage(Component.literal("💫 Сахарный краш от передоза энергетика (12 с)!").withStyle(ChatFormatting.YELLOW));
+                player.sendSystemMessage(Component.translatable("dfcraft.energy.crash").withStyle(ChatFormatting.YELLOW));
             }
         }
 
@@ -396,7 +396,7 @@ public final class YouthSystems {
                 s.putBoolean(DfKeys.STREAM_ACTIVE, false);
                 s.putInt(DfKeys.STREAM_TIMER, 0);
                 s.putInt(DfKeys.STREAM_COOLDOWN, 30);
-                player.sendSystemMessage(Component.literal("📺 Достигнут дневной лимит стрима (2000 тиков = 2 игровых часа). Эфир автоматически завершён.")
+                player.sendSystemMessage(Component.translatable("dfcraft.stream.limit_end")
                     .withStyle(ChatFormatting.YELLOW));
                 PhoneNetwork.sync(player);
             }
@@ -478,7 +478,7 @@ public final class YouthSystems {
         server.playSound(null, player.blockPosition(), SoundEvents.GOAT_SCREAMING_AMBIENT, SoundSource.PLAYERS, 0.25F, 0.5F);
         server.sendParticles(ParticleTypes.SNEEZE, player.getX(), player.getY() + 0.3, player.getZ(), 6, 0.15, 0.05, 0.15, 0.02);
         server.sendParticles(ParticleTypes.SMOKE, player.getX(), player.getY() + 0.4, player.getZ(), 4, 0.1, 0.05, 0.1, 0.01);
-        player.displayClientMessage(Component.literal("💨 пппрррр"), true);
+        player.displayClientMessage(Component.translatable("dfcraft.car.horn_text"), true);
     }
 
     @SubscribeEvent

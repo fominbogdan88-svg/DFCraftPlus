@@ -63,7 +63,7 @@ public final class YouthItems {
                 return InteractionResult.PASS;
             }
             if (GreyWorld.inside(sp) || NazarArena.inside(sp)) {
-                sp.displayClientMessage(Component.literal("Самокат здесь не работает."), true);
+                sp.displayClientMessage(Component.translatable("dfcraft.scooter.no_effect"), true);
                 return InteractionResult.FAIL;
             }
             BlockPos pos = ctx.getClickedPos().relative(ctx.getClickedFace());
@@ -72,7 +72,7 @@ public final class YouthItems {
             scooter.moveTo(pos.getX() + 0.5, pos.getY(), pos.getZ() + 0.5, sp.getYRot(), 0.0F);
             if (!server.noCollision(scooter) || !server.addFreshEntity(scooter)) {
                 scooter.discard();
-                sp.displayClientMessage(Component.literal("Недостаточно места для самоката."), true);
+                sp.displayClientMessage(Component.translatable("dfcraft.scooter.no_space"), true);
                 return InteractionResult.FAIL;
             }
             server.playSound(null, pos, SoundEvents.ANVIL_PLACE, SoundSource.PLAYERS, 0.45f, 1.55f);
@@ -140,7 +140,7 @@ public final class YouthItems {
                 return InteractionResult.PASS;
             }
             if (GreyWorld.inside(sp) || NazarArena.inside(sp)) {
-                sp.displayClientMessage(Component.literal("Машина здесь не проедет."), true);
+                sp.displayClientMessage(Component.translatable("dfcraft.car.cannot_pass"), true);
                 return InteractionResult.FAIL;
             }
             BlockPos basePos = ctx.getClickedPos().relative(ctx.getClickedFace());
@@ -163,7 +163,7 @@ public final class YouthItems {
             }
             if (!placed) {
                 car.discard();
-                sp.displayClientMessage(Component.literal("Недостаточно места для машины."), true);
+                sp.displayClientMessage(Component.translatable("dfcraft.car.no_space"), true);
                 return InteractionResult.FAIL;
             }
             server.playSound(null, basePos, SoundEvents.ANVIL_PLACE, SoundSource.PLAYERS, 0.55f, 1.15f);

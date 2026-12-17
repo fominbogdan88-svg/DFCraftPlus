@@ -50,7 +50,7 @@ public final class LipstickAlert {
         pose.translate(width / 2.0, height / 2.0 - 13.0, 0.0);
         pose.scale(3.2f, 3.2f, 1.0f);
         graphics.drawCenteredString(minecraft.font,
-            Component.literal("РАЗРЫВ ШВОВ").withStyle(ChatFormatting.BOLD),
+            Component.translatable("dfcraft.lipstick.alert.title").withStyle(ChatFormatting.BOLD),
             0, 0, bright ? 0xffffffff : 0xffff414a);
         pose.popPose();
 
@@ -58,7 +58,7 @@ public final class LipstickAlert {
         pose.translate(width / 2.0, height / 2.0 + 29.0, 0.0);
         pose.scale(1.65f, 1.65f, 1.0f);
         graphics.drawCenteredString(minecraft.font,
-            Component.literal("(полюция неизбежна)").withStyle(ChatFormatting.BOLD),
+            Component.translatable("dfcraft.lipstick.alert.subtitle").withStyle(ChatFormatting.BOLD),
             0, 0, bright ? 0xffffdddd : 0xffb50d22);
         pose.popPose();
     }

@@ -51,8 +51,8 @@ public final class DanilaService {
     }
 
     public static void sendContactCard(ServerPlayer player) {
-        player.displayClientMessage(Component.literal("☎ Данил").withStyle(ChatFormatting.GOLD), false);
-        player.displayClientMessage(Component.literal("Написал в чат контакта Данила — вызывайте через /podik danila."), false);
+        player.displayClientMessage(Component.translatable("dfcraft.danila.contact").withStyle(ChatFormatting.GOLD), false);
+        player.displayClientMessage(Component.translatable("dfcraft.danila.wrote"), false);
     }
 
     public static boolean hasActiveDanilaPod(ServerPlayer player) {

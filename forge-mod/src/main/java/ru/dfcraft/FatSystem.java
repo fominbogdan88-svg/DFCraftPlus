@@ -36,7 +36,7 @@ public final class FatSystem {
     /** Custom model data id that swaps a chestplate sheet for its fat-fit item model. */
     public static final int FAT_MODEL_ID = 7421;
     private static final Component FAT_FIT_LORE =
-        Component.literal("Для толстяков: налезает на пузо").withStyle(ChatFormatting.GOLD);
+        Component.translatable("dfcraft.fat.fits_belly").withStyle(ChatFormatting.GOLD);
     private static final int CHOKE_TICKS = 60;
     private static final int CHOKE_DAMAGE_INTERVAL = 20;
     private static final int SADNESS_INTERVAL_TICKS = 2_400;
@@ -188,7 +188,7 @@ public final class FatSystem {
         player.playNotifySound(SoundEvents.ITEM_BREAK, SoundSource.PLAYERS, 1.0f, 0.8f);
         player.containerMenu.broadcastChanges();
         addDopamine(player, -10);
-        player.displayClientMessage(Component.literal("Грудная броня треснула по швам!")
+        player.displayClientMessage(Component.translatable("dfcraft.fat.armor_crack")
             .withStyle(ChatFormatting.RED), false);
     }
 

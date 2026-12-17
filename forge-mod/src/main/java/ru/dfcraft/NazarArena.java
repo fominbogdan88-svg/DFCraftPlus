@@ -57,7 +57,7 @@ public final class NazarArena {
             say(p, "◼ OCTOPUS: первая встреча состоится автоматически после минуты в обычном мире.");
             return;
         }
-        p.sendSystemMessage(Component.literal("◼ OCTOPUS: посетить закрытый офис? ").append(Component.literal("[Начать встречу с Батёком]")
+        p.sendSystemMessage(Component.translatable("dfcraft.octopus.meeting_offer").append(Component.translatable("dfcraft.nazar.start")
             .withStyle(style -> style.withClickEvent(new ClickEvent(ClickEvent.Action.RUN_COMMAND, "/batyok start")))));
     }
     private static void build(ServerLevel level, UUID host) {

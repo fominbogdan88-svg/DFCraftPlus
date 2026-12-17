@@ -77,7 +77,7 @@ public final class MathTutorEntity extends PathfinderMob {
     @Override
     public boolean hurt(DamageSource source, float amount) {
         if (!level().isClientSide && source.getEntity() instanceof ServerPlayer sp) {
-            sp.displayClientMessage(Component.literal("😠 От учителя не убежишь! Открой телефон и реши Профмат!"), true);
+            sp.displayClientMessage(Component.translatable("dfcraft.math.chase"), true);
         }
         return false;
     }

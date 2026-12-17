@@ -124,8 +124,8 @@ public final class GreyWorld {
     }
     private static void title(ServerPlayer player) {
         player.connection.send(new ClientboundSetTitlesAnimationPacket(10, 80, 20));
-        player.connection.send(new ClientboundSetSubtitleTextPacket(Component.literal("Решите три задания, чтобы вернуться")));
-        player.connection.send(new ClientboundSetTitleTextPacket(Component.literal("ДОФАМИНОВАЯ ЯМА")));
+        player.connection.send(new ClientboundSetSubtitleTextPacket(Component.translatable("dfcraft.grey.task_hint")));
+        player.connection.send(new ClientboundSetTitleTextPacket(Component.translatable("dfcraft.grey.title")));
     }
     private static boolean apparition(ServerPlayer p, int stage) {
         // Prefer a visible location at the intended distance; if the terrain blocks it,

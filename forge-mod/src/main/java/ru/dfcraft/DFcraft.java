@@ -90,19 +90,19 @@ public final class DFcraft {
     private static final long SOURCE_TOLERANCE_RECOVERY_MS = 60_000L;
     /** Fixed-point scale for config multipliers (2.5x -> 250 / 100). */
     private static final int RATE_SCALE = 100;
-    private static final int SUGAR_EFFECT_DURATION_MULTIPLIER = 5;
+    static final int SUGAR_EFFECT_DURATION_MULTIPLIER = 5;
     private static final ResourceLocation LOW_POTASSIUM_SCALE_MODIFIER =
         ResourceLocation.fromNamespaceAndPath(ID, "low_potassium_player_scale");
     private static final int PODIK_RECOVERY_PENALTY_SECONDS = 300;
-    private static final int NAZAR_POD_DOPAMINE_BASE = 10;
-    private static final int NAZAR_POD_ADDICTION_BASE = 4;
-    private static final int DANILA_POD_DOPAMINE_BASE = 16;
-    private static final int DANILA_POD_ADDICTION_BASE = 8;
+    static final int NAZAR_POD_DOPAMINE_BASE = 10;
+    static final int NAZAR_POD_ADDICTION_BASE = 4;
+    static final int DANILA_POD_DOPAMINE_BASE = 16;
+    static final int DANILA_POD_ADDICTION_BASE = 8;
     private static final String SHAWARMA_SHIELD_MARKER = "dfcraftTemporaryShawarmaShield";
     private static final int SHAWARMA_SHIELD_DURATION_TICKS = 80;
     // A lightweight successful call costs 10 g, separate from the 20 g shawarma recipe; failures cost nothing.
     private static final int KARINA_SIGNAL_PROTEIN_COST_GRAMS = 10;
-    private static final int HAPPINESS_BAR_MAX_SECONDS = 300;
+    static final int HAPPINESS_BAR_MAX_SECONDS = 300;
     private static final int PROTEIN_OVERLOAD_DURATION_TICKS = 120 * 20;
     private static final int PROTEIN_OVERLOAD_WARNING_TICKS = 30 * 20;
     private static final float PROTEIN_OVERLOAD_EXPLOSION_POWER = 5.0f;
@@ -215,17 +215,17 @@ public final class DFcraft {
     public static final RegistryObject<Item> STREAM_CAMERA = ITEMS.register("stream_camera", () ->
         new YouthItems.StreamCameraItem(new Item.Properties().stacksTo(1)));
     public static final RegistryObject<Item> NAZAR_BADGE = ITEMS.register("nazar_badge", () -> new Item(new Item.Properties()));
-    public static final RegistryObject<Item> PHONE = ITEMS.register("phone", () -> new Phone(new Item.Properties().stacksTo(1)));
+    public static final RegistryObject<Item> PHONE = ITEMS.register("phone", () -> new ModItems.Phone(new Item.Properties().stacksTo(1)));
     public static final RegistryObject<Item> PHONE_GROWN_1 = ITEMS.register("phone_grown_1", () -> new Item(new Item.Properties()));
     public static final RegistryObject<Item> PHONE_GROWN_2 = ITEMS.register("phone_grown_2", () -> new Item(new Item.Properties()));
     public static final RegistryObject<Item> PHONE_GROWN_3 = ITEMS.register("phone_grown_3", () -> new Item(new Item.Properties()));
-    public static final RegistryObject<Item> SPARK = ITEMS.register("sugar_spark", () -> new OctopusSugar(25, 8, 0));
-    public static final RegistryObject<Item> WAVE = ITEMS.register("sugar_wave", () -> new OctopusSugar(40, 15, 1));
-    public static final RegistryObject<Item> BLACK = ITEMS.register("sugar_black", () -> new OctopusSugar(60, 25, 2));
+    public static final RegistryObject<Item> SPARK = ITEMS.register("sugar_spark", () -> new ModItems.OctopusSugar(25, 8, 0));
+    public static final RegistryObject<Item> WAVE = ITEMS.register("sugar_wave", () -> new ModItems.OctopusSugar(40, 15, 1));
+    public static final RegistryObject<Item> BLACK = ITEMS.register("sugar_black", () -> new ModItems.OctopusSugar(60, 25, 2));
     public static final RegistryObject<Item> NAZAR_POD = ITEMS.register("nazar_pod", () ->
-        new NazarPod(new Item.Properties().stacksTo(1).durability(6)));
+        new ModItems.NazarPod(new Item.Properties().stacksTo(1).durability(6)));
     public static final RegistryObject<Item> DANILA_POD = ITEMS.register("danila_pod", () ->
-        new DanilaPod(new Item.Properties().stacksTo(1)));
+        new ModItems.DanilaPod(new Item.Properties().stacksTo(1)));
     public static final RegistryObject<Item> SANDEVISTAN = ITEMS.register("sandevistan", () ->
         new SandevistanItem(new Item.Properties().stacksTo(1).fireResistant()));
     public static final RegistryObject<Item> SHAWARMA = ITEMS.register("shawarma", Shawarma::new);
@@ -352,7 +352,7 @@ public final class DFcraft {
     }
 
     private static void menu(ServerPlayer p) {
-        p.sendSystemMessage(Component.literal("Возьмите телефон в руку и нажмите ПКМ, чтобы открыть меню."));
+        p.sendSystemMessage(Component.translatable("dfcraft.phone.open_hint"));
     }
 
     private static int dopamineGainNumerator() {
@@ -363,7 +363,7 @@ public final class DFcraft {
         return (int) Math.round(ServerConfig.addictionGainMultiplier() * RATE_SCALE);
     }
 
-    private static void addAddiction(CompoundTag s, int amount) {
+    static void addAddiction(CompoundTag s, int amount) {
         if (amount <= 0) return;
         int current = Math.clamp(s.getInt(DfKeys.ADDICTION), 0, 100);
         int remainder = Math.clamp(s.getInt(DfKeys.ADDICTION_GAIN_REMAINDER), 0, RATE_SCALE - 1);
@@ -376,27 +376,27 @@ public final class DFcraft {
         s.putInt(DfKeys.ADDICTION_FRACTION, 0);
     }
 
-    private static boolean happinessActive(CompoundTag state) {
+    static boolean happinessActive(CompoundTag state) {
         return Math.clamp(state.getInt(DfKeys.SUGAR_VISION_SECONDS), 0, HAPPINESS_BAR_MAX_SECONDS) > 0;
     }
 
-    private static int happinessAsDopamine(CompoundTag state) {
+    static int happinessAsDopamine(CompoundTag state) {
         int seconds = Math.clamp(state.getInt(DfKeys.SUGAR_VISION_SECONDS), 0, HAPPINESS_BAR_MAX_SECONDS);
         return Math.clamp(Math.round(seconds * 100.0f / HAPPINESS_BAR_MAX_SECONDS), 0, 100);
     }
 
-    private static void mirrorHappinessToDopamine(CompoundTag state) {
+    static void mirrorHappinessToDopamine(CompoundTag state) {
         if (!happinessActive(state)) return;
         state.putInt(DfKeys.DOPAMINE, happinessAsDopamine(state));
         state.putInt(DfKeys.DOPAMINE_DRAIN_SECONDS, 0);
         state.putBoolean(DfKeys.HAPPINESS_BAR_CONVERTED, false);
     }
 
-    private static int addToleratedDopamine(CompoundTag s, String source, int requested) {
+    static int addToleratedDopamine(CompoundTag s, String source, int requested) {
         return addToleratedDopamine(s, source, requested, dopamineGainNumerator(), RATE_SCALE);
     }
 
-    private static int addToleratedDopamine(CompoundTag s, String source, int requested,
+    static int addToleratedDopamine(CompoundTag s, String source, int requested,
                                              int gainNumerator, int gainDenominator) {
         if (happinessActive(s)) {
             mirrorHappinessToDopamine(s);
@@ -441,10 +441,10 @@ public final class DFcraft {
         return addToleratedDopamine(s, "youtube", 1, 1, 2);
     }
 
-    private record PodikReward(int dopamine, int addiction, int addictionTotal, boolean scalesActive) { }
+    record PodikReward(int dopamine, int addiction, int addictionTotal, boolean scalesActive) { }
 
     /** Apply half-speed dopamine (2.5x base) and 5/3 addiction growth, with separate tolerance per podik. */
-    private static PodikReward applyPodikReward(CompoundTag s, String source, int dopamineBase, int addictionBase) {
+    static PodikReward applyPodikReward(CompoundTag s, String source, int dopamineBase, int addictionBase) {
         if (s.getBoolean(DfKeys.FREEDOM))
             return new PodikReward(0, 0, Math.clamp(s.getInt(DfKeys.ADDICTION), 0, 100), false);
         int dopamineGained = addToleratedDopamine(s, source, dopamineBase);
@@ -456,17 +456,17 @@ public final class DFcraft {
         return new PodikReward(dopamineGained, addictionGained, addictionNow, true);
     }
 
-    private static String podikRewardText(PodikReward reward) {
+    static String podikRewardText(PodikReward reward) {
         if (!reward.scalesActive()) return "После «Свободы?» шкалы не меняются.";
         return "Дофамин +" + reward.dopamine() + "; зависимость +" + reward.addiction() + " п.п. (итого " +
             reward.addictionTotal() + "%). Восстановление замедлено вдвое на 5 минут игрового времени.";
     }
 
-    private static void podikNotice(ServerPlayer player, String text) {
+    static void podikNotice(ServerPlayer player, String text) {
         podikNotice(player, Component.literal(text));
     }
 
-    private static void podikNotice(ServerPlayer player, Component text) {
+    static void podikNotice(ServerPlayer player, Component text) {
         player.displayClientMessage(text, false);
         player.sendSystemMessage(text.copy().withStyle(ChatFormatting.LIGHT_PURPLE));
     }
@@ -938,7 +938,7 @@ public final class DFcraft {
         }
     }
 
-    private static void doubleWhopperLine(CompoundTag state, String line) {
+    static void doubleWhopperLine(CompoundTag state, String line) {
         String history = state.getString(DfKeys.DOUBLE_WHOPPER_CHAT) + line + "\n";
         while (history.length() > 1800 && history.indexOf('\n') >= 0)
             history = history.substring(history.indexOf('\n') + 1);
@@ -986,7 +986,7 @@ public final class DFcraft {
                 state.putLong(DfKeys.DOUBLE_WHOPPER_MUTE_UNTIL_MS, now + DOUBLE_WHOPPER_MUTE_MS);
                 String notice = "Мьют: 10 мин. · спам 8/8";
                 message(sender, notice);
-                sender.sendSystemMessage(Component.literal("Мьют в группе «дабл воперр» на 10 минут: 8 попыток за 30 секунд.")
+                sender.sendSystemMessage(Component.translatable("dfcraft.chat.muted")
                     .withStyle(ChatFormatting.RED));
             } else {
                 long[] attempts = new long[recent.size()];
@@ -1108,7 +1108,7 @@ public final class DFcraft {
                 if (s.getBoolean(DfKeys.SPOTIFY_ACTIVE) && !s.getBoolean(DfKeys.SPOTIFY_PAUSED)) {
                     s.putInt(DfKeys.LIPSTICK_LEASE, 15); s.putInt(DfKeys.SPOTIFY_LEASE, 20);
                     LipstickDomain.start(p);
-                    p.sendSystemMessage(Component.literal("LIPSTICK: праздничные эффекты возобновлены."));
+                    p.sendSystemMessage(Component.translatable("dfcraft.lipstick.resumed"));
                 }
             }
             case "lipstick_start" -> {
@@ -1116,7 +1116,7 @@ public final class DFcraft {
                 s.putInt(DfKeys.LIPSTICK_LEASE, 15); s.putInt(DfKeys.SPOTIFY_LEASE, 20);
                 LipstickDomain.start(p);
                 lipstickFireworks(p);
-                p.sendSystemMessage(Component.literal("LIPSTICK: включены праздничные эффекты."));
+                p.sendSystemMessage(Component.translatable("dfcraft.lipstick.on"));
                 if (s.getInt(DfKeys.LIPSTICK_COOLDOWN) <= 0) {
                     s.putInt(DfKeys.LIPSTICK_COOLDOWN, 180);
                     if (!s.getBoolean(DfKeys.FREEDOM) && !s.getBoolean(DfKeys.DI_BARGAIN))
@@ -1294,7 +1294,7 @@ public final class DFcraft {
         String feedback = state(p).getString(DfKeys.PHONE_STATUS);
         if (!feedback.isBlank()) p.sendSystemMessage(Component.literal(feedback));
         else if (result == 0)
-            p.sendSystemMessage(Component.literal("Действие не выполнено. Проверьте условия и используйте /dfcraft help.")
+            p.sendSystemMessage(Component.translatable("dfcraft.action.failed")
                 .withStyle(ChatFormatting.RED));
         PhoneNetwork.sync(p);
         return result;
@@ -1324,12 +1324,12 @@ public final class DFcraft {
         event.getDispatcher().register(Commands.literal("dfcraft")
                 .executes(c -> {
                     ServerPlayer p = c.getSource().getPlayerOrException();
-                    p.sendSystemMessage(Component.literal("DFcraft загружен. Используйте /dfcraft help или откройте телефон ПКМ."));
+                    p.sendSystemMessage(Component.translatable("dfcraft.load.hint"));
                     return 1;
                 })
                 .then(Commands.literal("help").executes(c -> {
                     ServerPlayer p = c.getSource().getPlayerOrException();
-                    p.sendSystemMessage(Component.literal("Команды: /dfcraft help, /dfcraft status, /octochat <текст>, /batyok [start|join <ник>] (совместимый псевдоним: /nazar), /di_return yes, /di_answer <ответ>, /podik (контакт Данила), /sandevistan. Тестовые команды владельца: /dfcraft_admin help."));
+                    p.sendSystemMessage(Component.translatable("dfcraft.help.commands"));
                     return 1;
                 }))
                 .then(Commands.literal("status").executes(c -> {
@@ -1388,7 +1388,7 @@ public final class DFcraft {
             return;
         }
         if (dependency == null) {
-            dependency = new ServerBossEvent(Component.literal("Зависимость"), BossEvent.BossBarColor.RED, BossEvent.BossBarOverlay.PROGRESS);
+            dependency = new ServerBossEvent(Component.translatable("dfcraft.hud.addiction"), BossEvent.BossBarColor.RED, BossEvent.BossBarOverlay.PROGRESS);
             addictionBars.put(id, dependency);
         }
         if (!dependency.getPlayers().contains(p)) dependency.addPlayer(p);
@@ -1417,8 +1417,8 @@ public final class DFcraft {
         }
         if (hasPhone(p) && !s.getBoolean(DfKeys.DANILA_CONTACT_GIVEN)) {
             s.putBoolean(DfKeys.DANILA_CONTACT_GIVEN, true);
-            p.sendSystemMessage(Component.literal("☎ Новый контакт в чате: ")
-                .append(Component.literal("[Позвонить Данилу]").withStyle(style -> style
+            p.sendSystemMessage(Component.translatable("dfcraft.phone.new_contact")
+                .append(Component.translatable("dfcraft.danila.call").withStyle(style -> style
                     .withColor(ChatFormatting.GOLD)
                     .withClickEvent(new ClickEvent(ClickEvent.Action.RUN_COMMAND, "/podik")))));
         }
@@ -1429,19 +1429,19 @@ public final class DFcraft {
                 s.putBoolean(DfKeys.RECEIVED_NAZAR_POD, true);
             } else if (p.getInventory().add(new ItemStack(NAZAR_POD.get()))) {
                 s.putBoolean(DfKeys.RECEIVED_NAZAR_POD, true);
-                p.sendSystemMessage(Component.literal("Стартовый предмет: Подик Назара. Он уже лежит в инвентаре."));
+                p.sendSystemMessage(Component.translatable("dfcraft.podik.starter_present"));
             } else {
-                p.sendSystemMessage(Component.literal("Освободите место в инвентаре и войдите снова, чтобы получить Подик Назара."));
+                p.sendSystemMessage(Component.translatable("dfcraft.podik.free_slot"));
             }
         }
         if (!s.getBoolean(DfKeys.FREEDOM) && s.getBoolean(DfKeys.RECEIVED_PHONE) && !s.getBoolean(DfKeys.STORY_PHONE_INTRO)) {
             s.putBoolean(DfKeys.STORY_PHONE_INTRO, true);
             storyOctopus(p, "Привет! Мы заметили, что тебе нравится чувствовать себя хорошо. Мы можем помочь тебе чувствовать себя ещё лучше.");
-            p.sendSystemMessage(Component.literal("Телефон открывается нажатием ПКМ. В нём есть отдельная переписка OCTOPUS."));
+            p.sendSystemMessage(Component.translatable("dfcraft.phone.intro"));
         }
         if (hasPhone(p)) grantAdvancement(p, "first_phone");
         if (!s.getBoolean(DfKeys.FREEDOM)) {
-            ServerBossEvent bar = new ServerBossEvent(Component.literal("Дофамин"), BossEvent.BossBarColor.PURPLE, BossEvent.BossBarOverlay.PROGRESS);
+            ServerBossEvent bar = new ServerBossEvent(Component.translatable("dfcraft.hud.dopamine"), BossEvent.BossBarColor.PURPLE, BossEvent.BossBarOverlay.PROGRESS);
             bar.addPlayer(p);
             bars.put(p.getUUID(), bar);
 
@@ -1560,12 +1560,12 @@ public final class DFcraft {
         CompoundTag s = state(player);
         int protein = NutritionSystem.proteinGrams(s);
         if (protein < NutritionSystem.HIGH_PROTEIN_GRAMS) {
-            player.displayClientMessage(Component.literal("Белка пока недостаточно для сигнала Карине."), true);
+            player.displayClientMessage(Component.translatable("dfcraft.karina.squirrel_not_enough"), true);
             return 0;
         }
         long now = System.currentTimeMillis();
         if (s.getLong(DfKeys.KARINA_PROTEIN_SIGNAL_READY_AT_MS) > now) {
-            player.displayClientMessage(Component.literal("Карине нужно немного времени."), true);
+            player.displayClientMessage(Component.translatable("dfcraft.karina.wait"), true);
             return 0;
         }
         if (!(player.level() instanceof ServerLevel level)) return 0;
@@ -1636,7 +1636,7 @@ public final class DFcraft {
         int available = NutritionSystem.proteinGrams(s);
         int amount = Math.min(available, Math.max(5, requested));
         if (available < 5) {
-            player.displayClientMessage(Component.literal("Недостаточно белка для передачи (минимум 5 г)."), true);
+            player.displayClientMessage(Component.translatable("dfcraft.protein.transfer_too_little"), true);
             return;
         }
         Vec3 start = player.getEyePosition().add(player.getLookAngle().scale(0.45));
@@ -1869,7 +1869,7 @@ public final class DFcraft {
         return shield;
     }
 
-    private static void equipTemporaryShawarmaShield(ServerPlayer player, CompoundTag state) {
+    static void equipTemporaryShawarmaShield(ServerPlayer player, CompoundTag state) {
         boolean alreadyActive = state.getBoolean(DfKeys.SHAWARMA_SHIELD_ACTIVE);
         ItemStack shield = takeTemporaryShawarmaShield(player);
         ItemStack currentMainHand = player.getMainHandItem().copy();
@@ -1893,7 +1893,7 @@ public final class DFcraft {
         player.inventoryMenu.broadcastChanges();
     }
 
-    private static void tickTemporaryShawarmaShield(ServerPlayer player, CompoundTag state) {
+    static void tickTemporaryShawarmaShield(ServerPlayer player, CompoundTag state) {
         if (!state.getBoolean(DfKeys.SHAWARMA_SHIELD_ACTIVE)) return;
         int remaining = state.getInt(DfKeys.SHAWARMA_SHIELD_TICKS) - 1;
         if (remaining > 0) {
@@ -2023,7 +2023,7 @@ public final class DFcraft {
         for (Holder<MobEffect> effect : effects) maintainEffect(owned, player, effect, 6, 0);
     }
 
-    private static void applyHappinessEffects(ServerPlayer player, CompoundTag state) {
+    static void applyHappinessEffects(ServerPlayer player, CompoundTag state) {
         if (state.getInt(DfKeys.SUGAR_VISION_SECONDS) <= 0) {
             state.putInt(DfKeys.SPARK_EFFECT_SECONDS, 0);
             state.putInt(DfKeys.WAVE_EFFECT_SECONDS, 0);
@@ -2037,19 +2037,19 @@ public final class DFcraft {
             MobEffects.DAMAGE_BOOST, MobEffects.DAMAGE_RESISTANCE);
     }
 
-    private static void applyNazarPodEffects(ServerPlayer player, CompoundTag state) {
+    static void applyNazarPodEffects(ServerPlayer player, CompoundTag state) {
         applyEffectSet(nazarPodEffects, player, state.getInt(DfKeys.NAZAR_POD_SECONDS),
             MobEffects.MOVEMENT_SPEED, MobEffects.JUMP);
     }
 
-    private static void applyDanilaPodEffects(ServerPlayer player, CompoundTag state) {
+    static void applyDanilaPodEffects(ServerPlayer player, CompoundTag state) {
         boolean active = state.getBoolean(DfKeys.DANILA_POD_SMOKED) &&
             state.getLong(DANILA_POD_EXPIRY_STATE) > player.level().getGameTime();
         applyEffectSet(danilaPodEffects, player, active ? 1 : 0,
             MobEffects.DAMAGE_RESISTANCE, MobEffects.NIGHT_VISION);
     }
 
-    private static boolean tickProteinOverload(ServerPlayer player, CompoundTag state) {
+    static boolean tickProteinOverload(ServerPlayer player, CompoundTag state) {
         if (player.isCreative() || player.isSpectator() ||
             NutritionSystem.proteinGrams(state) < NutritionSystem.MAX_PROTEIN_GRAMS) {
             state.putInt(DfKeys.PROTEIN_EXCESS_TICKS, 0);
@@ -2063,7 +2063,7 @@ public final class DFcraft {
         }
         elapsed++;
         if (elapsed == PROTEIN_OVERLOAD_DURATION_TICKS - PROTEIN_OVERLOAD_WARNING_TICKS) {
-            player.sendSystemMessage(Component.literal("До взрыва из-за избытка белка осталось 30 секунд."));
+            player.sendSystemMessage(Component.translatable("dfcraft.protein.explode_30s"));
         }
         if (elapsed < PROTEIN_OVERLOAD_DURATION_TICKS) {
             state.putInt(DfKeys.PROTEIN_EXCESS_TICKS, elapsed);
@@ -2071,7 +2071,7 @@ public final class DFcraft {
         }
 
         state.putInt(DfKeys.PROTEIN_EXCESS_TICKS, 0);
-        player.sendSystemMessage(Component.literal("Избыток белка достиг критического уровня!"));
+        player.sendSystemMessage(Component.translatable("dfcraft.protein.critical"));
         ServerLevel level = (ServerLevel)player.level();
         level.explode(player, player.getX(), player.getY() + player.getBbHeight() * 0.5, player.getZ(),
             PROTEIN_OVERLOAD_EXPLOSION_POWER, Level.ExplosionInteraction.MOB); // MOB = учитывает gamerule mobGriefing
@@ -2079,7 +2079,7 @@ public final class DFcraft {
         return true;
     }
 
-    private static void applyPotassiumWidth(ServerPlayer player, CompoundTag state) {
+    static void applyPotassiumWidth(ServerPlayer player, CompoundTag state) {
         int potassiumMg = NutritionSystem.potassiumMg(state);
         PotassiumWidth.syncDimensions(player, potassiumMg);
         if (!state.contains(DfKeys.POTASSIUM_WIDTH_SYNCED_MG) || state.getInt(DfKeys.POTASSIUM_WIDTH_SYNCED_MG) != potassiumMg) {
@@ -2147,7 +2147,7 @@ public final class DFcraft {
                 s.putInt(DfKeys.DOPAMINE, Math.max(0, s.getInt(DfKeys.DOPAMINE) - 6));
                 p.addEffect(new MobEffectInstance(MobEffects.MOVEMENT_SLOWDOWN, 160, 0, true, false, true));
                 p.addEffect(new MobEffectInstance(MobEffects.HUNGER, 160, 0, true, false, true));
-                p.displayClientMessage(Component.literal("😵 Сахарный откат после фастфуда: −6 дофамина!").withStyle(ChatFormatting.YELLOW), true);
+                p.displayClientMessage(Component.translatable("dfcraft.fastfood.crash").withStyle(ChatFormatting.YELLOW), true);
             }
         }
         applyHappinessEffects(p, s);
@@ -2162,7 +2162,7 @@ public final class DFcraft {
         ServerBossEvent bar = bars.get(p.getUUID());
         // Freedom removes all phone scales; temporary sugar bars are disabled after the ending.
         if (bar == null && !s.getBoolean(DfKeys.FREEDOM)) {
-            bar = new ServerBossEvent(Component.literal("Дофамин"), BossEvent.BossBarColor.PURPLE, BossEvent.BossBarOverlay.PROGRESS);
+            bar = new ServerBossEvent(Component.translatable("dfcraft.hud.dopamine"), BossEvent.BossBarColor.PURPLE, BossEvent.BossBarOverlay.PROGRESS);
             bar.addPlayer(p);
             bars.put(p.getUUID(), bar);
         }
@@ -2237,8 +2237,8 @@ public final class DFcraft {
             s.putInt(DfKeys.STORY_EPILOGUE_SECONDS, elapsed);
             if (elapsed >= 60) {
                 s.putBoolean(DfKeys.STORY_EPILOGUE_DONE, true);
-                p.sendSystemMessage(Component.literal("Прошла минута. Ветер, шаги, обычные звуки мира — и больше никакой шкалы, за которой нужно следить."));
-                p.sendSystemMessage(Component.literal("Свобода? Возможно, это только начало."));
+                p.sendSystemMessage(Component.translatable("dfcraft.freedom.epilogue"));
+                p.sendSystemMessage(Component.translatable("dfcraft.freedom.title"));
                 p.playNotifySound(SoundEvents.PLAYER_LEVELUP, SoundSource.AMBIENT, .3f, 1.2f);
             }
         }
@@ -2384,22 +2384,22 @@ public final class DFcraft {
     }
 
     /** Nazar's pod ran out: Karina-style chat nudge with a button that "messages" Danil. */
-    private static void podBurnedNotice(ServerPlayer player) {
-        player.sendSystemMessage(Component.literal("🔥 Испарик сгорел! Пора бы позвать Данила. ")
-            .append(Component.literal("[Написать Данилу · чекушка]").withStyle(style -> style
+    static void podBurnedNotice(ServerPlayer player) {
+        player.sendSystemMessage(Component.translatable("dfcraft.podik.burnt")
+            .append(Component.translatable("dfcraft.danila.write").withStyle(style -> style
                 .withColor(net.minecraft.ChatFormatting.LIGHT_PURPLE)
                 .withClickEvent(new net.minecraft.network.chat.ClickEvent(
                     net.minecraft.network.chat.ClickEvent.Action.RUN_COMMAND, "/podik danila")))));
     }
 
-    private static final String DANILA_POD_TOKEN_TAG = "dfcraftDanilaToken";
-    private static final String DANILA_POD_OWNER_TAG = "dfcraftDanilaOwner";
+    static final String DANILA_POD_TOKEN_TAG = "dfcraftDanilaToken";
+    static final String DANILA_POD_OWNER_TAG = "dfcraftDanilaOwner";
     private static final int DANILA_POD_DURATION_TICKS = 3 * 24000; // 3 in-game days
-    private static final String DANILA_POD_EXPIRY_TAG = "dfcraftDanilaExpiryTick";
-    private static final String DANILA_POD_TOKEN_STATE = "danilaPodToken";
-    private static final String DANILA_POD_EXPIRY_STATE = "danilaPodExpiresAtTick";
+    static final String DANILA_POD_EXPIRY_TAG = "dfcraftDanilaExpiryTick";
+    static final String DANILA_POD_TOKEN_STATE = "danilaPodToken";
+    static final String DANILA_POD_EXPIRY_STATE = "danilaPodExpiresAtTick";
 
-    private static CompoundTag danilaPodData(ItemStack stack) {
+    static CompoundTag danilaPodData(ItemStack stack) {
         CustomData data = stack.get(DataComponents.CUSTOM_DATA);
         return data == null ? new CompoundTag() : data.copyTag();
     }
@@ -2432,7 +2432,7 @@ public final class DFcraft {
         }
     }
 
-    private static boolean expireDanilaPod(ServerPlayer player, CompoundTag s, boolean notify) {
+    static boolean expireDanilaPod(ServerPlayer player, CompoundTag s, boolean notify) {
         long expiresAt = s.getLong(DANILA_POD_EXPIRY_STATE);
         if (expiresAt <= 0 || player.level().getGameTime() < expiresAt) return false;
         UUID token = s.hasUUID(DANILA_POD_TOKEN_STATE) ? s.getUUID(DANILA_POD_TOKEN_STATE) : null;
@@ -2479,11 +2479,11 @@ public final class DFcraft {
         return 1;
     }
 
-    private static void smokePod(ServerPlayer player) {
+    static void smokePod(ServerPlayer player) {
         smokePod(player, false);
     }
 
-    private static void smokePod(ServerPlayer player, boolean danilaFlavor) {
+    static void smokePod(ServerPlayer player, boolean danilaFlavor) {
         var level = (ServerLevel) player.level();
         CompoundTag s = state(player);
         s.putInt(DfKeys.VAPE_EXHALE_TICKS, 16);
@@ -2507,209 +2507,4 @@ public final class DFcraft {
             origin.x, origin.y, origin.z, 4, 0.16, 0.12, 0.16, 0.02);
     }
 
-    private static final class OctopusSugar extends Item {
-        private final int dopamine;
-        private final int addiction;
-        private final int kind;
-        private OctopusSugar(int dopamine, int addiction, int kind) {
-            super(new Item.Properties());
-            this.dopamine = dopamine;
-            this.addiction = addiction;
-            this.kind = kind;
-        }
-        @Override public void appendHoverText(ItemStack stack, Item.TooltipContext context, List<Component> tooltip, TooltipFlag flag) {
-            super.appendHoverText(stack, context, tooltip, flag);
-            String key = switch (kind) {
-                case 0 -> "item.dfcraft.sugar_spark.tooltip";
-                case 1 -> "item.dfcraft.sugar_wave.tooltip";
-                default -> "item.dfcraft.sugar_black.tooltip";
-            };
-            tooltip.add(Component.translatable(key));
-        }
-        @Override public InteractionResultHolder<ItemStack> use(Level level, Player player, InteractionHand hand) {
-            ItemStack stack = player.getItemInHand(hand);
-            if (!(player instanceof ServerPlayer p)) return InteractionResultHolder.sidedSuccess(stack, level.isClientSide());
-            CompoundTag s = state(p);
-            if (GreyWorld.inside(p)) { message(p, "Наркота здесь не действует."); return InteractionResultHolder.fail(stack); }
-            if (s.getInt(DfKeys.SUGAR_COOLDOWN) > 0) {
-                message(p, "Наркоту пока нельзя использовать снова.");
-                return InteractionResultHolder.fail(stack);
-            }
-            if (s.getInt(DfKeys.SUGAR_CONFIRM_TIMER) <= 0 || s.getInt(DfKeys.SUGAR_CONFIRM_KIND) != kind + 1) {
-                s.putInt(DfKeys.SUGAR_CONFIRM_KIND, kind + 1);
-                s.putInt(DfKeys.SUGAR_CONFIRM_TIMER, 10);
-                message(p, "Наркота затруднит восстановление. Используйте ещё раз в течение 10 секунд для подтверждения.");
-                return InteractionResultHolder.consume(stack);
-            }
-            s.putInt(DfKeys.SUGAR_CONFIRM_TIMER, 0);
-            s.putInt(DfKeys.SUGAR_CONFIRM_KIND, 0);
-            if (!s.getBoolean(DfKeys.FREEDOM)) addToleratedDopamine(s, "sugar", dopamine);
-            addAddiction(s, addiction);
-            s.putInt(DfKeys.SUGAR_COOLDOWN, 90);
-            s.putInt(DfKeys.SUGAR_RECOVERY, 300);
-
-            int boostedSeconds = switch (kind) {
-                case 0 -> 20 * SUGAR_EFFECT_DURATION_MULTIPLIER;
-                case 1 -> 30 * SUGAR_EFFECT_DURATION_MULTIPLIER;
-                default -> 60 * SUGAR_EFFECT_DURATION_MULTIPLIER;
-            };
-            int happiness = Math.clamp(s.getInt(DfKeys.SUGAR_VISION_SECONDS), 0, HAPPINESS_BAR_MAX_SECONDS);
-            happiness = Math.min(HAPPINESS_BAR_MAX_SECONDS, happiness + boostedSeconds);
-            s.putInt(DfKeys.SUGAR_VISION_SECONDS, happiness);
-            mirrorHappinessToDopamine(s);
-            String effectTimer = switch (kind) {
-                case 0 -> "sparkEffectSeconds";
-                case 1 -> "waveEffectSeconds";
-                default -> "blackEffectSeconds";
-            };
-            s.putInt(effectTimer, Math.min(HAPPINESS_BAR_MAX_SECONDS,
-                Math.max(0, s.getInt(effectTimer)) + boostedSeconds));
-            s.putBoolean(DfKeys.HAPPINESS_BAR_CONVERTED, false);
-            applyHappinessEffects(p, s);
-            if (!p.getAbilities().instabuild) stack.shrink(1);
-            String effectName = switch (kind) {
-                case 0 -> "скорость и прыгучесть";
-                case 1 -> "спешка и ночное зрение";
-                default -> "сила и сопротивление";
-            };
-            message(p, "Счастье: " + happiness + " из " + HAPPINESS_BAR_MAX_SECONDS + " секунд. Эффект наркоты — " +
-                effectName + " на " + boostedSeconds + " с; он не прерывается при переключении шкалы.");
-            PhoneNetwork.sync(p);
-            return InteractionResultHolder.consume(stack);
-        }
-    }
-
-    private static final class Shawarma extends Item {
-        private Shawarma() {
-            super(new Item.Properties().food(new FoodProperties.Builder().nutrition(8).saturationModifier(0.8f).alwaysEdible().build()));
-        }
-        @Override public void appendHoverText(ItemStack stack, Item.TooltipContext context,
-                                              List<Component> tooltip, TooltipFlag flag) {
-            super.appendHoverText(stack, context, tooltip, flag);
-            tooltip.add(Component.translatable("item.dfcraft.shawarma.tooltip"));
-        }
-    }
-
-    private static final class Banana extends Item {
-        private Banana() {
-            super(new Item.Properties().food(new FoodProperties.Builder()
-                .nutrition(20).saturationModifier(1.0f).alwaysEdible().build()));
-        }
-        @Override public void appendHoverText(ItemStack stack, Item.TooltipContext context,
-                                              List<Component> tooltip, TooltipFlag flag) {
-            super.appendHoverText(stack, context, tooltip, flag);
-            tooltip.add(Component.translatable("item.dfcraft.banana.tooltip").withStyle(ChatFormatting.GREEN));
-        }
-    }
-
-    private static final class NazarPod extends Item {
-        private NazarPod(Properties properties) { super(properties); }
-        @Override public void appendHoverText(ItemStack stack, Item.TooltipContext context, List<Component> tooltip, TooltipFlag flag) {
-            super.appendHoverText(stack, context, tooltip, flag);
-            tooltip.add(Component.translatable("item.dfcraft.nazar_pod.tooltip"));
-        }
-        @Override public InteractionResultHolder<ItemStack> use(Level level, Player player, InteractionHand hand) {
-            ItemStack stack = player.getItemInHand(hand);
-            if (!(player instanceof ServerPlayer p)) return InteractionResultHolder.sidedSuccess(stack, level.isClientSide());
-            if (GreyWorld.inside(p)) {
-                message(p, "Подик здесь не действует.");
-                return InteractionResultHolder.fail(stack);
-            }
-            CompoundTag s = state(p);
-            PodikReward reward = applyPodikReward(s, "nazar_pod", NAZAR_POD_DOPAMINE_BASE, NAZAR_POD_ADDICTION_BASE);
-            int seconds = Math.min(180, Math.max(0, s.getInt(DfKeys.NAZAR_POD_SECONDS)) + 30);
-            s.putInt(DfKeys.NAZAR_POD_SECONDS, seconds);
-            applyNazarPodEffects(p, s);
-            boolean burnedOut = false;
-            if (!p.getAbilities().instabuild) {
-                stack.hurtAndBreak(1, p, hand == InteractionHand.MAIN_HAND ? EquipmentSlot.MAINHAND : EquipmentSlot.OFFHAND);
-                burnedOut = stack.isEmpty();
-            }
-            smokePod(p);
-            if (burnedOut) podBurnedNotice(p);
-            String notice = "Затяжка Подика Назара: скорость I и прыгучесть I ещё " + seconds + " с. " + podikRewardText(reward);
-            podikNotice(p, notice);
-            PhoneNetwork.sync(p);
-            return InteractionResultHolder.consume(stack);
-        }
-    }
-
-    private static final class DanilaPod extends Item {
-        private DanilaPod(Properties properties) { super(properties); }
-        @Override public boolean onEntityItemUpdate(ItemStack stack, net.minecraft.world.entity.item.ItemEntity entity) {
-            if (entity.level().isClientSide()) return false;
-            long expiresAt = danilaPodData(stack).getLong(DANILA_POD_EXPIRY_TAG);
-            if (expiresAt > 0 && expiresAt > entity.level().getGameTime()) return false;
-            entity.discard();
-            return true;
-        }
-        @Override public void inventoryTick(ItemStack stack, Level level, Entity entity, int slotId, boolean isSelected) {
-            super.inventoryTick(stack, level, entity, slotId, isSelected);
-            if (level.isClientSide() || !(entity instanceof ServerPlayer player)) return;
-            CompoundTag data = danilaPodData(stack);
-            CompoundTag s = state(player);
-            long itemExpiry = data.getLong(DANILA_POD_EXPIRY_TAG);
-            long issuedExpiry = s.getLong(DANILA_POD_EXPIRY_STATE);
-            boolean ownedIssue = data.hasUUID(DANILA_POD_OWNER_TAG) &&
-                player.getUUID().equals(data.getUUID(DANILA_POD_OWNER_TAG)) &&
-                data.hasUUID(DANILA_POD_TOKEN_TAG) && s.hasUUID(DANILA_POD_TOKEN_STATE) &&
-                data.getUUID(DANILA_POD_TOKEN_TAG).equals(s.getUUID(DANILA_POD_TOKEN_STATE));
-            if (!ownedIssue || issuedExpiry <= player.level().getGameTime()) {
-                stack.shrink(stack.getCount());
-                player.getInventory().setChanged();
-            } else if (itemExpiry != issuedExpiry) {
-                // Player persistent state is the source of truth. Repair a mismatched
-                // item-side expiry rather than silently deleting the only valid copy.
-                CustomData.update(DataComponents.CUSTOM_DATA, stack,
-                    tag -> tag.putLong(DANILA_POD_EXPIRY_TAG, issuedExpiry));
-                player.getInventory().setChanged();
-            }
-        }
-        @Override public void appendHoverText(ItemStack stack, Item.TooltipContext context, List<Component> tooltip, TooltipFlag flag) {
-            super.appendHoverText(stack, context, tooltip, flag);
-            tooltip.add(Component.translatable("item.dfcraft.danila_pod.tooltip"));
-        }
-        @Override public InteractionResultHolder<ItemStack> use(Level level, Player player, InteractionHand hand) {
-            ItemStack stack = player.getItemInHand(hand);
-            if (!(player instanceof ServerPlayer p)) return InteractionResultHolder.sidedSuccess(stack, level.isClientSide());
-            CompoundTag s = state(p);
-            if (GreyWorld.inside(p)) {
-                message(p, "Подик здесь не действует.");
-                return InteractionResultHolder.fail(stack);
-            }
-            if (expireDanilaPod(p, s, true)) return InteractionResultHolder.fail(stack);
-            CompoundTag data = danilaPodData(stack);
-            long now = p.level().getGameTime();
-            boolean current = data.hasUUID(DANILA_POD_OWNER_TAG) && p.getUUID().equals(data.getUUID(DANILA_POD_OWNER_TAG)) &&
-                data.hasUUID(DANILA_POD_TOKEN_TAG) && s.hasUUID(DANILA_POD_TOKEN_STATE) &&
-                data.getUUID(DANILA_POD_TOKEN_TAG).equals(s.getUUID(DANILA_POD_TOKEN_STATE)) &&
-                data.getLong(DANILA_POD_EXPIRY_TAG) == s.getLong(DANILA_POD_EXPIRY_STATE) &&
-                data.getLong(DANILA_POD_EXPIRY_TAG) > now;
-            if (!current) {
-                message(p, "Этот Подик Данила просрочен или выдан другому игроку. Запросите новый у Данила (ПКМ с Водкой «Хаски»).");
-                return InteractionResultHolder.fail(stack);
-            }
-            if (s.getBoolean(DfKeys.DANILA_POD_SMOKED)) {
-                message(p, "Этот Подик Данила уже раскурен; его срок всё равно истечёт через 3 игровых дня после выдачи.");
-                return InteractionResultHolder.fail(stack);
-            }
-            PodikReward reward = applyPodikReward(s, "danila_pod", DANILA_POD_DOPAMINE_BASE, DANILA_POD_ADDICTION_BASE);
-            s.putBoolean(DfKeys.DANILA_POD_SMOKED, true);
-            applyDanilaPodEffects(p, s);
-            smokePod(p, true);
-            long remainingTicks = s.getLong(DANILA_POD_EXPIRY_STATE) - now;
-            podikNotice(p, Component.translatable("dfcraft.podik.danila_notice",
-                TimeText.describe(remainingTicks), podikRewardText(reward)));
-            PhoneNetwork.sync(p);
-            return InteractionResultHolder.consume(stack);
-        }
-    }
-
-    private static final class Phone extends Item {
-        private Phone(Properties properties) { super(properties); }
-        @Override public InteractionResultHolder<ItemStack> use(Level level, Player player, InteractionHand hand) {
-            if (level.isClientSide()) DistExecutor.unsafeRunWhenOn(Dist.CLIENT, () -> PhoneScreen::open);
-            return InteractionResultHolder.sidedSuccess(player.getItemInHand(hand), level.isClientSide());
-        }
-    }
 }

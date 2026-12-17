@@ -57,7 +57,7 @@ public final class Surge {
             .withClickEvent(new ClickEvent(ClickEvent.Action.RUN_COMMAND, "/dfcraft surge_" + action)));
     }
     static void menu(ServerPlayer p) {
-        p.sendSystemMessage(Component.literal("Выберите до двух временных предметов: ")
+        p.sendSystemMessage(Component.translatable("dfcraft.surge.choose")
             .append(choice("Кирка", "pickaxe")).append(choice("Топор", "axe"))
             .append(choice("Лопата", "shovel")).append(choice("Меч", "sword")));
         say(p, "От 85 — алмазные, от 95 — незеритовые. Меч доступен от 90. Действуют 2 минуты или до снижения заряда ниже 70.");

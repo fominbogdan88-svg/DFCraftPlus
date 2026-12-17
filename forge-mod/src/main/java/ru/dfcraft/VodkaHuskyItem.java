@@ -56,7 +56,7 @@ public final class VodkaHuskyItem extends Item {
             srv.playSound(null, sp.blockPosition(), SoundEvents.PLAYER_BURP, SoundSource.PLAYERS, 0.8f, 0.85f);
             srv.playSound(null, sp.blockPosition(), SoundEvents.GHAST_SCREAM, SoundSource.HOSTILE, 0.45f, 1.45f);
 
-            sp.sendSystemMessage(Component.literal("🍾 Водка «Хаски»: зависимость СНЯТА (0%), дофамин 100%! Осторожно — пришла БЕЛКА!")
+            sp.sendSystemMessage(Component.translatable("dfcraft.vodka.effect")
                 .withStyle(ChatFormatting.LIGHT_PURPLE, ChatFormatting.BOLD));
             DFcraft.grantAdvancement(sp, "husky_vodka");
             spawnSquirrelMan(srv, sp);
