@@ -24,7 +24,6 @@ import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.entity.Mob;
 import net.minecraft.world.entity.MobCategory;
 import net.minecraft.world.entity.EquipmentSlot;
-import net.minecraft.world.entity.ai.attributes.AttributeModifier;
 import net.minecraft.world.entity.ai.attributes.Attributes;
 import net.minecraft.world.effect.MobEffect;
 import net.minecraft.world.effect.MobEffectInstance;
@@ -274,6 +273,7 @@ public final class DFcraft {
         context.getModEventBus().addListener(this::attributes);
         MinecraftForge.EVENT_BUS.register(this);
         MinecraftForge.EVENT_BUS.register(new PotassiumWidth());
+        MinecraftForge.EVENT_BUS.register(new FatSystem());
         MinecraftForge.EVENT_BUS.register(new YouthSystems());
         MinecraftForge.EVENT_BUS.register(new GreyWorld());
         MinecraftForge.EVENT_BUS.register(new OreHistory());
@@ -2053,21 +2053,6 @@ public final class DFcraft {
         return true;
     }
 
-    private static void applyPotassiumScale(ServerPlayer player, CompoundTag state) {
-        int potassiumMg = NutritionSystem.potassiumMg(state);
-        if (state.contains("potassiumScaleCachedMg") && state.getInt("potassiumScaleCachedMg") == potassiumMg) return;
-        state.putInt("potassiumScaleCachedMg", potassiumMg);
-        var scale = player.getAttribute(Attributes.SCALE);
-        if (scale == null) return;
-        double severity = NutritionSystem.lowPotassiumSeverity(potassiumMg);
-        if (severity <= 0.0) {
-            scale.removeModifier(LOW_POTASSIUM_SCALE_MODIFIER);
-            return;
-        }
-        scale.addOrUpdateTransientModifier(new AttributeModifier(LOW_POTASSIUM_SCALE_MODIFIER,
-            severity * 0.75, AttributeModifier.Operation.ADD_MULTIPLIED_BASE));
-    }
-
     private static void applyPotassiumWidth(ServerPlayer player, CompoundTag state) {
         int potassiumMg = NutritionSystem.potassiumMg(state);
         PotassiumWidth.syncDimensions(player, potassiumMg);
@@ -2115,7 +2100,14 @@ public final class DFcraft {
         if (tickProteinOverload(p, s)) return;
         tickTemporaryShawarmaShield(p, s);
         emitShawarmaParticles(p);
-        applyPotassiumScale(p, s);
+        // Fat mode replaced the old uniform low-potassium scale with a separate belly; drop it once from old saves.
+        if (!s.getBoolean("potassiumScaleCleared")) {
+            s.putBoolean("potassiumScaleCleared", true);
+            var legacyScale = p.getAttribute(Attributes.SCALE);
+            if (legacyScale != null && legacyScale.getModifier(LOW_POTASSIUM_SCALE_MODIFIER) != null) {
+                legacyScale.removeModifier(LOW_POTASSIUM_SCALE_MODIFIER);
+            }
+        }
         applyPotassiumWidth(p, s);
         ProteinSystem.tick(p, s);
         expireDanilaPod(p, s, true);
@@ -2250,6 +2242,7 @@ public final class DFcraft {
             int originalInterval = s.getBoolean("diBargain") ? 12 : 12 - 9 * addiction / 100;
             double mult = Math.max(0.25, ServerConfig.dopamineDecayMultiplier());
             if (s.getInt("healthyCalmSeconds") > 0) mult *= 0.5;
+            mult *= NutritionSystem.fatDopamineDecayMultiplier(NutritionSystem.potassiumMg(s));
             int interval = Math.max(1, (int) Math.round(originalInterval / mult));
             int elapsed = s.getInt("dopamineDrainSeconds") + 1;
             if (elapsed >= interval) {

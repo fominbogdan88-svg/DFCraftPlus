@@ -17,12 +17,12 @@ public final class PotassiumWidth {
         {0.7071, 0.7071}, {0.7071, -0.7071}, {-0.7071, 0.7071}, {-0.7071, -0.7071}
     };
     private static final double[] UNSTICK_DISTS = {0.06, 0.12, 0.18, 0.24};
-    private static volatile IntUnaryOperator clientLookup = id -> NutritionSystem.INITIAL_POTASSIUM_MG;
+    private static volatile IntUnaryOperator clientLookup = id -> NutritionSystem.NEUTRAL_POTASSIUM_MG;
 
     public PotassiumWidth() { }
 
     public static void setClientLookup(IntUnaryOperator lookup) {
-        clientLookup = lookup != null ? lookup : id -> NutritionSystem.INITIAL_POTASSIUM_MG;
+        clientLookup = lookup != null ? lookup : id -> NutritionSystem.NEUTRAL_POTASSIUM_MG;
     }
 
     public static int potassiumFor(Player player) {
@@ -39,7 +39,9 @@ public final class PotassiumWidth {
 
     public static void syncDimensions(Player player, int potassiumMg) {
         EntityDimensions base = player.getDimensions(player.getPose()).scale((float) player.getScale());
-        double widthScale = NutritionSystem.potassiumWidthScale(potassiumMg);
+        // Fat mode widens the hitbox by up to 25% on top of the potassium width, so the belly has room.
+        double widthScale = NutritionSystem.potassiumWidthScale(potassiumMg)
+            * NutritionSystem.fatHitboxScale(potassiumMg);
         float targetWidth = (float) Math.max(MIN_WIDTH, base.width() * widthScale);
 
         if (Math.abs(player.dimensions.width() - targetWidth) <= 0.004F

@@ -1,5 +1,7 @@
 package ru.dfcraft.client;
 
+import net.minecraft.client.renderer.entity.player.PlayerRenderer;
+import net.minecraft.client.resources.PlayerSkin;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraftforge.api.distmarker.Dist;
 import net.minecraftforge.client.event.AddGuiOverlayLayersEvent;
@@ -35,6 +37,17 @@ public final class ClientEvents {
         event.registerLayerDefinition(BatyokBossModel.LAYER_LOCATION, BatyokBossModel::createBodyLayer);
         event.registerLayerDefinition(MathTutorModel.LAYER_LOCATION, MathTutorModel::createBodyLayer);
         event.registerLayerDefinition(SquirrelManModel.LAYER_LOCATION, SquirrelManModel::createBodyLayer);
+        event.registerLayerDefinition(BellyLayer.LAYER, BellyLayer::createBodyLayer);
+    }
+
+    @SubscribeEvent public static void addLayers(EntityRenderersEvent.AddLayers event) {
+        // Fat mode belly: attach it to both player skin variants (default and slim).
+        for (PlayerSkin.Model skin : event.getSkins()) {
+            PlayerRenderer renderer = event.getPlayerSkin(skin);
+            if (renderer != null) {
+                renderer.addLayer(new BellyLayer(renderer, event.getEntityModels().bakeLayer(BellyLayer.LAYER)));
+            }
+        }
     }
 
     @SubscribeEvent public static void keyMappings(RegisterKeyMappingsEvent event) {
