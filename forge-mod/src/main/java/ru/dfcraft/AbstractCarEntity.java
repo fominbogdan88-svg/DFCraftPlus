@@ -124,9 +124,33 @@ public abstract class AbstractCarEntity extends PathfinderMob {
     public void tick() {
         super.tick();
         if (hornCooldownTicks > 0) hornCooldownTicks--;
+        if (!level().isClientSide) tickRadio();
         if (level().isClientSide) {
             clientPrevWheelSpin = clientWheelSpin;
             clientWheelSpin += carSpeed() * 1.65F;
+        }
+    }
+
+
+    // ---- In-car radio: note-block melodies, audible to everyone nearby while there is a passenger. ----
+    private static final int[][] RADIO_MELODIES = {
+        {12, -1, 15, -1, 19, 15, 12, -1, 10, -1, 14, -1, 17, 14, 10, -1},
+        {7, 7, 14, 7, 12, 7, 10, 7, 5, 5, 12, 5, 10, 5, 9, 5},
+        {19, 17, 15, 12, 15, 17, 19, 22, 24, 22, 19, 17, 15, 12, 10, 12},
+        {0, -1, 0, 12, -1, 0, 7, -1, 3, -1, 3, 15, -1, 3, 10, -1}
+    };
+
+    private void tickRadio() {
+        int track = radioTrack();
+        if (track < 0 || !isVehicle() || tickCount % 4 != 0) return;
+        int[] melody = RADIO_MELODIES[Math.floorMod(track, RADIO_MELODIES.length)];
+        int note = melody[(tickCount / 4) % melody.length];
+        if (note < 0) return;
+        float pitch = (float) Math.pow(2.0, (note - 12) / 12.0);
+        var sound = track % 2 == 0 ? SoundEvents.NOTE_BLOCK_BIT.value() : SoundEvents.NOTE_BLOCK_PLING.value();
+        level().playSound(null, blockPosition(), sound, SoundSource.RECORDS, 0.55f, pitch);
+        if ((tickCount / 4) % melody.length % 4 == 0) {
+            level().playSound(null, blockPosition(), SoundEvents.NOTE_BLOCK_BASEDRUM.value(), SoundSource.RECORDS, 0.5f, 0.9f);
         }
     }
 
@@ -139,20 +163,24 @@ public abstract class AbstractCarEntity extends PathfinderMob {
 
     public static void handleDriverPacket(ServerPlayer player, PhoneNetwork.CarInputPacket msg) {
         Entity target = player.level().getEntity(msg.entityId());
-        if (!(target instanceof AbstractCarEntity car) || car.getControllingPassenger() != player) return;
-        car.entityData.set(DRIFTING, msg.handbrake());
-        if (msg.horn()) car.honkHorn();
-        if (msg.toggleLights()) {
-            car.entityData.set(HEADLIGHTS, !car.headlightsOn());
-            player.level().playSound(null, car.blockPosition(), SoundEvents.LEVER_CLICK, SoundSource.PLAYERS, 0.6f, 1.3f);
+        if (!(target instanceof AbstractCarEntity car) || !car.hasPassenger(player)) return;
+        boolean driver = car.getControllingPassenger() == player;
+        if (driver) {
+            car.entityData.set(DRIFTING, msg.handbrake());
+            if (msg.horn()) car.honkHorn();
+            if (msg.toggleLights()) {
+                car.entityData.set(HEADLIGHTS, !car.headlightsOn());
+                player.level().playSound(null, car.blockPosition(), SoundEvents.LEVER_CLICK, SoundSource.PLAYERS, 0.6f, 1.3f);
+            }
         }
+        // Any passenger (not only the driver) can tune the radio, so the autopilot Momo Taxi has one too.
         if (msg.toggleRadio()) {
             int next = (car.radioTrack() + 2) % 5 - 1; // cycles -1 (off), 0, 1, 2, 3
             car.entityData.set(RADIO_TRACK, next);
             player.displayClientMessage(net.minecraft.network.chat.Component.literal(
-                next < 0 ? "📻 Автомагнитола: Выкл" : "📻 Автомагнитола: Канал #" + (next + 1) + " (Subwoofer ON)"), true);
+                next < 0 ? "📻 Радио: выкл" : "📻 Радио: станция #" + (next + 1)), true);
         }
-        if (msg.turnSignal() >= -1 && msg.turnSignal() <= 2) {
+        if (driver && msg.turnSignal() >= -1 && msg.turnSignal() <= 2) {
             car.entityData.set(TURN_SIGNAL, msg.turnSignal());
         }
     }

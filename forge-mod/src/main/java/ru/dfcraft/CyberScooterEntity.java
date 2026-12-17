@@ -23,7 +23,11 @@ import net.minecraft.world.entity.ai.attributes.AttributeSupplier;
 import net.minecraft.world.entity.ai.attributes.Attributes;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.ItemStack;
+import net.minecraft.tags.FluidTags;
 import net.minecraft.world.level.Level;
+import net.minecraft.world.level.block.LiquidBlock;
+import net.minecraft.world.level.material.FluidState;
+import net.minecraft.world.phys.shapes.CollisionContext;
 import net.minecraft.world.phys.Vec3;
 
 /** Rideable neon electric drift scooter with WASD control, Sprint Turbo Boost, and Shift-RMB fold-up. */
@@ -105,6 +109,34 @@ public final class CyberScooterEntity extends PathfinderMob {
             return true;
         }
         return false;
+    }
+
+    // ---- Hover-skiing on water: same trick the Strider uses for lava. ----
+    @Override public boolean canStandOnFluid(FluidState fluid) { return fluid.is(FluidTags.WATER); }
+    @Override public boolean isPushedByFluid() { return false; }
+
+    @Override public void tick() {
+        super.tick();
+        floatOnWater();
+        if (level() instanceof ServerLevel server && isVehicle() && onGround()
+            && level().getFluidState(blockPosition().below()).is(FluidTags.WATER) && tickCount % 2 == 0) {
+            double speed = getDeltaMovement().horizontalDistance();
+            if (speed > 0.05) {
+                server.sendParticles(ParticleTypes.SPLASH, getX(), getY() + 0.05, getZ(), 4, 0.25, 0.02, 0.25, 0.1);
+                server.sendParticles(ParticleTypes.BUBBLE_POP, getX(), getY() + 0.1, getZ(), 2, 0.2, 0.02, 0.2, 0.02);
+            }
+        }
+    }
+
+    private void floatOnWater() {
+        if (!isInWater()) return;
+        CollisionContext context = CollisionContext.of(this);
+        if (context.isAbove(LiquidBlock.STABLE_SHAPE, blockPosition(), true)
+            && !level().getFluidState(blockPosition().above()).is(FluidTags.WATER)) {
+            setOnGround(true);
+        } else {
+            setDeltaMovement(getDeltaMovement().scale(0.5).add(0.0, 0.05, 0.0));
+        }
     }
 
     @Override public boolean causeFallDamage(float fallDistance, float multiplier, DamageSource source) {

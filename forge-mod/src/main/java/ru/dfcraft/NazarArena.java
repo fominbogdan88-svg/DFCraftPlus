@@ -75,9 +75,9 @@ public final class NazarArena {
             return false;
         }
         p.playNotifySound(SoundEvents.ENDERMAN_STARE, SoundSource.AMBIENT, .45f, .7f);
-        say(p, "Вы на Даче Назара! На участке: особняк, баня, сарай, туалет и беседка.");
+        say(p, "Вы на Даче Назара! На участке: жёлтый дом, синяя баня, оранжевый сарай, красная мангальная с верандой и зелёный бассейн.");
         say(p, "Батёк: Накосячил с заданиями Момо? Теперь поговорим по-мужски на даче!");
-        say(p, "Во 2-й фазе отключите 3 реле (особняк, баня, сарай), в 3-й — ядро в центре беседки.");
+        say(p, "Во 2-й фазе отключите 3 реле (жёлтый дом, синяя баня, оранжевый сарай), в 3-й — ядро на белой площади в центре двора.");
         return true;
     }
     static int start(ServerPlayer p) { return start(p, false, false, false); }
@@ -163,6 +163,7 @@ public final class NazarArena {
         if (target == null || safe == null || !p.teleportTo(target, safe.getX() + .5, safe.getY(), safe.getZ() + .5,
                 Set.of(), s.getFloat("nazarReturnYaw"), s.getFloat("nazarReturnPitch"))) return false;
         s.putBoolean("nazarActive",false);
+        cleanupEncounter(p, s);
         if (victory && s.hasUUID("nazarBoss") &&
             (!s.hasUUID("nazarXpRewardedBoss") || !s.getUUID("nazarXpRewardedBoss").equals(s.getUUID("nazarBoss")))) {
             s.putUUID("nazarXpRewardedBoss", s.getUUID("nazarBoss"));
@@ -172,25 +173,33 @@ public final class NazarArena {
             var gapples = new net.minecraft.world.item.ItemStack(net.minecraft.world.item.Items.GOLDEN_APPLE, 2);
             var drink = new net.minecraft.world.item.ItemStack(DFcraft.ENERGY_DRINK.get(), 1);
             var crate = new net.minecraft.world.item.ItemStack(DFcraft.HYPE_CRATE.get(), 1);
-            var car = new net.minecraft.world.item.ItemStack(DFcraft.SPORTS_CAR_ITEM.get(), 1);
             var vodka = new net.minecraft.world.item.ItemStack(DFcraft.VODKA_HUSKY.get(), 1);
             var powerbank = new net.minecraft.world.item.ItemStack(DFcraft.POWERBANK.get(), 1);
-            for (var drop : new net.minecraft.world.item.ItemStack[]{diamonds, gapples, drink, crate, car, vodka, powerbank}) {
+            for (var drop : new net.minecraft.world.item.ItemStack[]{diamonds, gapples, drink, crate, vodka, powerbank}) {
                 if (!p.getInventory().add(drop)) p.drop(drop, false);
             }
             YouthSystems.addHypeCoins(p, 300);
             DFcraft.grantAdvancement(p, "batyok_defeated");
-            say(p, "Награда за победу на Даче Назара: Спорткар, Водка «Хаски», Пауэрбанк, 8 алмазов, 2 ЗЯ, 500 опыта и +300 HC!");
+            say(p, "Награда за победу на Даче Назара: Водка «Хаски», Пауэрбанк, 8 алмазов, 2 ЗЯ, 500 опыта и +300 HC!");
         }
         if (victory && s.getBoolean("nazarFromMamo")) {
             s.putBoolean("nazarFromMamo", false);
             s.putBoolean("mamoArcComplete", true);
             say(p, "История Мамо завершена. Больше она не будет лишать вас вещей.");
         } else if (!victory && s.getBoolean("nazarFromMamo")) {
+            // After a defeat the boss is NOT re-summoned on a timer. Mamo just gloats and the whole cycle
+            // (3 unfulfilled requests -> Batyok) starts again from zero.
             s.putBoolean("nazarFromMamo", false);
             s.putBoolean("mamoBossTriggered", false);
-            s.putInt("mamoBossRetrySeconds", 120);
-            say(p, "Мамо: бой окончен. Подготовьтесь и попробуйте снова через две минуты.");
+            s.putInt("mamoBossRetrySeconds", 0);
+            s.putInt("mamoViolations", 0);
+            s.putBoolean("mamoPunished", false);
+            s.putInt("mamoApologiesSinceViolation", 0);
+            s.putInt("mamoApologiesRequiredCurrent", 0);
+            s.putBoolean("mamoTaskActive", false);
+            s.putInt("mamoTaskSeconds", 0);
+            s.putInt("mamoNextVisitSeconds", 90);
+            say(p, "Мамо: Ха-ха! Что, проиграл папе? Ну-ну. Начнём всё сначала — и снова три моих просьбы, не забудь.");
         }
         if (victory && !s.getBoolean("nazarBadgeGranted")) {
             s.putBoolean("nazarBadgeGranted",true);
@@ -206,6 +215,69 @@ public final class NazarArena {
         PhoneNetwork.sync(p);
         return true;
     }
+
+    /** Remove the boss, bots and leftover copies of this host's fight once nobody else is still fighting there. */
+    private static void cleanupEncounter(ServerPlayer p, CompoundTag s) {
+        if (!s.hasUUID("nazarHost")) return;
+        UUID host = s.getUUID("nazarHost");
+        ServerLevel arena = p.getServer().getLevel(DIMENSION);
+        if (arena == null) return;
+        for (ServerPlayer other : arena.players()) {
+            if (other == p || !inside(other)) continue;
+            CompoundTag os = DFcraft.state(other);
+            if (os.getBoolean("nazarActive") && os.hasUUID("nazarHost") && os.getUUID("nazarHost").equals(host)) return;
+        }
+        AABB bounds = new AABB(pos(host, 24, 65, 24)).inflate(60);
+        for (NazarEntity e : arena.getEntitiesOfClass(NazarEntity.class, bounds)) e.discard();
+    }
+
+    /** Safety net: nobody leaves the dacha through the void, a missing wall, or a stuck teleport. */
+    private static void keepInsideArena(ServerPlayer p, CompoundTag s) {
+        if (!s.hasUUID("nazarHost") || !(p.level() instanceof ServerLevel arena)) return;
+        UUID host = s.getUUID("nazarHost");
+        BlockPos mid = pos(host, 24, 65, 24);
+        boolean outside = Math.abs(p.getX() - (mid.getX() + .5)) > 27 || Math.abs(p.getZ() - (mid.getZ() + .5)) > 27
+            || p.getY() < mid.getY() - 6 || p.getY() > mid.getY() + 30;
+        if (!outside) return;
+        BlockPos entrance = pos(host, NazarDachaBuilder.PLAYER_SPAWN[0], NazarDachaBuilder.PLAYER_SPAWN[1], NazarDachaBuilder.PLAYER_SPAWN[2]);
+        p.teleportTo(arena, entrance.getX() + .5, entrance.getY(), entrance.getZ() + .5, Set.of(), p.getYRot(), 0f);
+        p.fallDistance = 0f;
+        p.setDeltaMovement(0, 0, 0);
+        say(p, "С дачи не сбежишь — Батёк вернул вас на участок.");
+    }
+
+    /** Relays and the core can be switched off by left- or right-clicking them. */
+    private static boolean tryDisableShield(ServerPlayer p, BlockPos clicked) {
+        CompoundTag s = DFcraft.state(p);
+        if (!s.getBoolean("nazarActive") || !s.hasUUID("nazarHost")) return false;
+        NazarEntity n = boss((ServerLevel) p.level(), s);
+        if (n == null) return false;
+        UUID host = s.getUUID("nazarHost");
+        if (n.getHealth() <= n.getMaxHealth() * 2f / 3f && n.screenMask() != 7) {
+            int[][] screens = NazarDachaBuilder.RELAYS;
+            for (int i = 0; i < screens.length; i++) {
+                BlockPos screen = pos(host, screens[i][0], screens[i][1], screens[i][2]);
+                int bit = 1 << i;
+                if (clicked.equals(screen) && near(p, screen) && (n.screenMask() & bit) == 0) {
+                    n.setScreenMask(n.screenMask() | bit);
+                    ((ServerLevel) p.level()).setBlockAndUpdate(screen, Blocks.GRAY_CONCRETE.defaultBlockState());
+                    say(p, "Реле дачи отключено (" + Integer.bitCount(n.screenMask()) + "/3).");
+                    if (n.screenMask() == 7) say(p, "Щит временно снят — атакуйте Батёка!");
+                    return true;
+                }
+            }
+        }
+        BlockPos last = pos(host, NazarDachaBuilder.FINAL_CORE[0], NazarDachaBuilder.FINAL_CORE[1], NazarDachaBuilder.FINAL_CORE[2]);
+        if (clicked.equals(last) && near(p, last) && n.screenMask() == 7 &&
+            n.getHealth() <= n.getMaxHealth() / 3f && !n.finalScreen()) {
+            n.setFinalScreen();
+            ((ServerLevel) p.level()).setBlockAndUpdate(last, Blocks.GRAY_CONCRETE.defaultBlockState());
+            say(p, "Щит Батёка снят.");
+            return true;
+        }
+        return false;
+    }
+
     static int emergencyEscape(ServerPlayer p) {
         if (!DFcraft.state(p).getBoolean("nazarActive")) return 0;
         return goBack(p, false) ? 1 : 0;
@@ -275,7 +347,16 @@ public final class NazarArena {
             say(p,"Щит Батёка снят.");
         }
     }
-    @SubscribeEvent public void breakBlock(BlockEvent.BreakEvent e) { if(e.getPlayer() instanceof ServerPlayer p && inside(p)) e.setCanceled(true); }
+    @SubscribeEvent public void breakBlock(BlockEvent.BreakEvent e) {
+        if (!(e.getPlayer() instanceof ServerPlayer p) || !inside(p)) return;
+        e.setCanceled(true);
+        tryDisableShield(p, e.getPos());
+    }
+    @SubscribeEvent public void leftClickRelay(PlayerInteractEvent.LeftClickBlock e) {
+        if (!(e.getEntity() instanceof ServerPlayer p) || !inside(p)) return;
+        e.setCanceled(true);
+        tryDisableShield(p, e.getPos());
+    }
     @SubscribeEvent public void placeBlock(BlockEvent.EntityPlaceEvent e) { if(e.getEntity() instanceof ServerPlayer p && inside(p)) e.setCanceled(true); }
     @SubscribeEvent public void death(LivingDeathEvent event) {
         if (!(event.getEntity() instanceof NazarEntity n) || n.getPersistentData().getBoolean("nazarDecoy") ||
@@ -296,6 +377,7 @@ public final class NazarArena {
         if (!(event.player instanceof ServerPlayer p)) return;
         CompoundTag s=DFcraft.state(p);
         // Dad ("Батёк") boss spawns ONLY after failing Momo/Mamo's quest 3 times (handled in MamoService) or via replay/testing.
+        if (p.tickCount % 10 == 0 && inside(p) && s.getBoolean("nazarActive")) keepInsideArena(p, s);
         if (p.tickCount % 100 != 0 || !s.getBoolean("nazarActive")) return;
         ServerLevel arena = p.getServer().getLevel(DIMENSION);
         boolean savedVictory = arena != null && s.hasUUID("nazarBoss") && NazarResults.of(arena).won(s.getUUID("nazarBoss"));

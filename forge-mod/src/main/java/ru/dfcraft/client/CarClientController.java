@@ -27,6 +27,8 @@ public final class CarClientController {
     public static final KeyMapping LIGHTS_KEY = new KeyMapping("key.dfcraft.car_lights", InputConstants.Type.KEYSYM, GLFW.GLFW_KEY_L, "key.categories.dfcraft");
     public static final KeyMapping RADIO_KEY = new KeyMapping("key.dfcraft.car_radio", InputConstants.Type.KEYSYM, GLFW.GLFW_KEY_R, "key.categories.dfcraft");
 
+    public static final KeyMapping PHONE_KEY = new KeyMapping("key.dfcraft.open_phone", InputConstants.Type.KEYSYM, GLFW.GLFW_KEY_P, "key.categories.dfcraft");
+
     private static CarEngineSound engineSound;
     private static boolean lastHandbrake;
 
@@ -39,6 +41,8 @@ public final class CarClientController {
             stopEngineSound();
             return;
         }
+        // Phone hotkey works everywhere, including inside a vehicle (right click can be eaten by the vehicle).
+        if (PHONE_KEY.consumeClick() && mc.screen == null && hasPhone(mc)) PhoneScreen.open();
         if (!(mc.player.getVehicle() instanceof AbstractCarEntity car)) {
             stopEngineSound();
             lastHandbrake = false;
@@ -49,10 +53,11 @@ public final class CarClientController {
             mc.getSoundManager().play(engineSound);
         }
 
-        if (car.getControllingPassenger() == mc.player && mc.screen == null) {
-            boolean handbrake = mc.options.keyJump.isDown();
-            boolean horn = HORN_KEY.consumeClick();
-            boolean lights = LIGHTS_KEY.consumeClick();
+        if (mc.screen == null) {
+            boolean driver = car.getControllingPassenger() == mc.player;
+            boolean handbrake = driver && mc.options.keyJump.isDown();
+            boolean horn = HORN_KEY.consumeClick() && driver;
+            boolean lights = LIGHTS_KEY.consumeClick() && driver;
             boolean radio = RADIO_KEY.consumeClick();
             if (handbrake != lastHandbrake || horn || lights || radio) {
                 lastHandbrake = handbrake;
@@ -81,6 +86,12 @@ public final class CarClientController {
             event.setRoll(event.getRoll() + car.suspensionRoll() * Mth.RAD_TO_DEG * 0.55F);
             event.setPitch(event.getPitch() + car.suspensionPitch() * Mth.RAD_TO_DEG * 0.35F);
         }
+    }
+
+    private static boolean hasPhone(Minecraft mc) {
+        if (mc.player.getOffhandItem().is(DFcraft.PHONE.get())) return true;
+        for (var stack : mc.player.getInventory().items) if (stack.is(DFcraft.PHONE.get())) return true;
+        return false;
     }
 
     private static void stopEngineSound() {

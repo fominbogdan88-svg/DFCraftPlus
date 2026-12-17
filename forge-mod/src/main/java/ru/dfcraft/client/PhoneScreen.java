@@ -175,14 +175,14 @@ public final class PhoneScreen extends Screen {
         }
 
         if (page.equals("home")) {
-            int gridTop = ex.notifId() > 0 ? y + 76 : y + 40;
+            int gridTop = ex.notifId() > 0 ? y + 78 : y + 40;
             int colW = 60, rowH = 30, gapX = 5, gapY = 5;
             int c0 = x + 14, c1 = c0 + colW + gapX, c2 = c1 + colW + gapX;
 
             if (ex.notifId() > 0) {
-                button("Ответить", x + 14, y + 54, 62, 17, () -> send("notif_reply"));
-                button("Игнор", x + 80, y + 54, 60, 17, () -> send("notif_ignore"));
-                button("Блок", x + 144, y + 54, 60, 17, () -> send("notif_block"));
+                button("Ответить", x + 14, y + 58, 62, 16, () -> send("notif_reply"));
+                button("Игнор", x + 80, y + 58, 60, 16, () -> send("notif_ignore"));
+                button("Блок", x + 144, y + 58, 60, 16, () -> send("notif_block"));
             }
 
             // Row 1
@@ -385,9 +385,9 @@ public final class PhoneScreen extends Screen {
                     });
                 }
                 case "shop" -> {
-                    button("Искра · " + state.sparkPrice() + " алм.", x + 14, y + 72, 190, () -> { send("buy_spark"); go("order"); });
-                    button("Волна · " + state.wavePrice() + " алм.", x + 14, y + 97, 190, () -> { send("buy_wave"); go("order"); });
-                    button("Чёрная · " + state.blackPrice() + " алм.", x + 14, y + 122, 190, () -> { send("buy_black"); go("order"); });
+                    button("Искра · " + state.sparkPrice() + " DFC", x + 14, y + 72, 190, () -> { send("buy_spark"); go("order"); });
+                    button("Волна · " + state.wavePrice() + " DFC", x + 14, y + 97, 190, () -> { send("buy_wave"); go("order"); });
+                    button("Чёрная · " + state.blackPrice() + " DFC", x + 14, y + 122, 190, () -> { send("buy_black"); go("order"); });
                 }
                 case "order" -> {
                     button("Заказать", x + 14, y + 104, 92, () -> { send("order_yes"); go("app"); });
@@ -605,15 +605,15 @@ public final class PhoneScreen extends Screen {
 
         if (page.equals("home")) {
             if (ex.notifId() > 0) {
-                g.fill(x + 12, y + 37, x + PHONE_W - 12, y + 73, 0xcc162244);
-                g.fill(x + 12, y + 37, x + 15, y + 73, 0xff36d7f4);
-                g.drawString(font, "🔔 " + ex.notifSender(), x + 19, y + 40, 0xff8df5ff, true);
+                g.fill(x + 12, y + 37, x + PHONE_W - 12, y + 76, 0xcc162244);
+                g.fill(x + 12, y + 37, x + 15, y + 76, 0xff36d7f4);
+                g.drawString(font, "🔔 " + ex.notifSender(), x + 19, y + 39, 0xff8df5ff, true);
                 String snip = ex.notifText();
                 if (font.width(snip) > PHONE_W - 38) {
                     while (snip.length() > 3 && font.width(snip + "…") > PHONE_W - 38) snip = snip.substring(0, snip.length() - 1);
                     snip += "…";
                 }
-                g.drawString(font, snip, x + 19, y + 49, 0xffeef6ff, false);
+                g.drawString(font, snip, x + 19, y + 48, 0xffeef6ff, false);
             }
             if (!videoError.isEmpty()) {
                 g.fill(x + 12, y + 216, x + PHONE_W - 12, y + 252, 0xcc151b30);

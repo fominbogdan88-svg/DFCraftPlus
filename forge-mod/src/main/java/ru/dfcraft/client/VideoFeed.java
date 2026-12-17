@@ -993,9 +993,20 @@ public final class VideoFeed {
             updateTexture(mc);
             int screenWidth = mc.getWindow().getGuiScaledWidth();
             int screenHeight = mc.getWindow().getGuiScaledHeight();
-            int width = Math.max(1, Math.min(FEED_WIDTH, screenWidth - 16));
-            int videoWidth = Math.max(1, width - 4);
-            int videoHeight = videoWidth * 9 / 16;
+            // TikTok is vertical (9:16): bundled clips are pillarboxed into 640x360, so crop the centre strip.
+            boolean portrait = mode == FeedMode.TIKTOK;
+            int width;
+            int videoWidth;
+            int videoHeight;
+            if (portrait) {
+                videoHeight = Math.max(96, Math.min(280, screenHeight - HEADER_HEIGHT - FOOTER_HEIGHT - 24));
+                videoWidth = videoHeight * 9 / 16;
+                width = Math.max(videoWidth + 4, 150);
+            } else {
+                width = Math.max(1, Math.min(FEED_WIDTH, screenWidth - 16));
+                videoWidth = Math.max(1, width - 4);
+                videoHeight = videoWidth * 9 / 16;
+            }
             int height = videoHeight + HEADER_HEIGHT + FOOTER_HEIGHT;
             int x = mode == FeedMode.YOUTUBE ? 8 : Math.max(4, screenWidth - width - 8);
             int y = mode == FeedMode.YOUTUBE ? 8 : Math.max(4, screenHeight - height - 8);
@@ -1018,11 +1029,17 @@ public final class VideoFeed {
             graphics.fill(closeX - 1, closeY - 1, closeX + 14, closeY + 14, 0xff59304e);
             graphics.drawCenteredString(mc.font, "×", closeX + 6, closeY + 2, 0xffffffff);
 
-            int videoX = x + 2;
+            int videoX = portrait ? x + (width - videoWidth) / 2 : x + 2;
             int videoY = y + HEADER_HEIGHT;
             if (texture != null && latestFrame != null) {
-                graphics.blit(textureId, videoX, videoY, videoWidth, videoHeight,
-                    0.0f, 0.0f, FRAME_WIDTH, FRAME_HEIGHT, FRAME_WIDTH, FRAME_HEIGHT);
+                if (portrait) {
+                    int cropWidth = FRAME_HEIGHT * 9 / 16;
+                    graphics.blit(textureId, videoX, videoY, videoWidth, videoHeight,
+                        (float) ((FRAME_WIDTH - cropWidth) / 2), 0.0f, cropWidth, FRAME_HEIGHT, FRAME_WIDTH, FRAME_HEIGHT);
+                } else {
+                    graphics.blit(textureId, videoX, videoY, videoWidth, videoHeight,
+                        0.0f, 0.0f, FRAME_WIDTH, FRAME_HEIGHT, FRAME_WIDTH, FRAME_HEIGHT);
+                }
             } else {
                 graphics.fill(videoX, videoY, videoX + videoWidth, videoY + videoHeight, 0xff080b14);
                 graphics.drawCenteredString(mc.font, status.isBlank() ? "Подготовка видео…" : status,

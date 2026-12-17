@@ -23,7 +23,7 @@ public final class PotassiumWidthClient {
     private static final Map<Integer, Float> APPLIED_RENDER_SCALE = new HashMap<>();
 
     static {
-        PotassiumWidth.setClientLookup(id -> POTASSIUM_BY_ENTITY.getOrDefault(id, NutritionSystem.INITIAL_POTASSIUM_MG));
+        PotassiumWidth.setClientLookup(id -> POTASSIUM_BY_ENTITY.getOrDefault(id, NutritionSystem.NEUTRAL_POTASSIUM_MG));
     }
 
     private PotassiumWidthClient() { }
@@ -34,6 +34,11 @@ public final class PotassiumWidthClient {
         if (mc.level != null && mc.level.getEntity(entityId) instanceof Player player) {
             PotassiumWidth.syncDimensions(player, potassiumMg);
         }
+    }
+
+    /** Potassium mirrored for a player on the client; falls back to the neutral reserve for unknown entities. */
+    public static int potassiumOf(Player player) {
+        return PotassiumWidth.potassiumFor(player);
     }
 
     public static void receiveProtein(int entityId, int proteinGrams) {
@@ -51,7 +56,7 @@ public final class PotassiumWidthClient {
         }
         for (Player player : client.level.players()) {
             PotassiumWidth.syncDimensions(player, POTASSIUM_BY_ENTITY.getOrDefault(
-                player.getId(), NutritionSystem.INITIAL_POTASSIUM_MG));
+                player.getId(), NutritionSystem.NEUTRAL_POTASSIUM_MG));
         }
     }
 
@@ -76,7 +81,7 @@ public final class PotassiumWidthClient {
     }
 
     private static double widthScale(Player player) {
-        int pot = POTASSIUM_BY_ENTITY.getOrDefault(player.getId(), NutritionSystem.INITIAL_POTASSIUM_MG);
+        int pot = POTASSIUM_BY_ENTITY.getOrDefault(player.getId(), NutritionSystem.NEUTRAL_POTASSIUM_MG);
         int prot = PROTEIN_BY_ENTITY.getOrDefault(player.getId(), 0);
         return NutritionSystem.potassiumWidthScale(pot) * NutritionSystem.proteinBulkScale(prot);
     }

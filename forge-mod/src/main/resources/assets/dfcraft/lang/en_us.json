@@ -6,7 +6,7 @@
   "item.dfcraft.powerbank": "DF Charge Powerbank",
   "item.dfcraft.powerbank.tooltip": "Right-click to recharge phone by +50% (3 uses).",
   "item.dfcraft.vodka_husky": "Vodka Husky",
-  "item.dfcraft.vodka_husky.tooltip": "Cures digital addiction to 0% & spikes Dopamine to 100%, but triggers hallucinations & Squirrel-Man!",
+  "item.dfcraft.vodka_husky.tooltip": "Cures digital addiction to 0% & spikes Dopamine to 100%, but triggers hallucinations & Squirrel-Man! Brew: Awkward Potion + Wheat — Danila swaps it for a Podik.",
   "item.dfcraft.sports_car": "Sports Car GT",
   "item.dfcraft.sports_car.tooltip": "Right-click ground to deploy. WASD, Space = drift, H = horn, L = headlights, R = radio. Shift+RMB to fold.",
   "block.dfcraft.charging_dock": "Wireless Charging Dock",
@@ -63,6 +63,7 @@
   "key.dfcraft.video_close": "Close video window",
   "key.dfcraft.video_skip": "Skip video or stop YouTube",
   "key.dfcraft.karina_signal": "Transfer protein (Karina / Watermelon)",
+  "key.dfcraft.open_phone": "Open phone (works in vehicles)",
   "key.dfcraft.car_horn": "Car Horn",
   "key.dfcraft.car_lights": "Car Headlights",
   "key.dfcraft.car_radio": "Car Radio",
@@ -72,5 +73,12 @@
   "tooltip.dfcraft.nutrition.protein": "Protein: %1$s g per serving",
   "tooltip.dfcraft.nutrition.potassium": "Potassium (K⁺): %1$s mg per serving",
   "tooltip.dfcraft.nutrition.balance": "K⁺ meter change: %1$s mg per serving",
-  "tooltip.dfcraft.nutrition.block_food": "Can be eaten: hunger +%1$s"
+  "tooltip.dfcraft.nutrition.block_food": "Can be eaten: hunger +%1$s",
+  "item.dfcraft.sandevistan": "Sandevistan",
+  "item.dfcraft.sandevistan.tooltip1": "Neural accelerator. Implant for the chest slot.",
+  "item.dfcraft.sandevistan.tooltip2": "Press V to activate: 10 s of speed, attack and step boost.",
+  "item.dfcraft.sandevistan.tooltip3": "45 s cooldown. The time field slows everything nearby.",
+  "effect.dfcraft.sandevistan": "Sandevistan",
+  "key.dfcraft.sandevistan": "Toggle Sandevistan",
+  "entity.dfcraft.danila": "Danila"
 }

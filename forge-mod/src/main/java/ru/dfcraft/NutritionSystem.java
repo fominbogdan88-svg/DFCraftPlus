@@ -18,8 +18,14 @@ public final class NutritionSystem {
     public static final int MAX_POTASSIUM_MG = 5_000;
     public static final int HIGH_PROTEIN_GRAMS = 150;
     public static final int INITIAL_PROTEIN_GRAMS = 0;
-    public static final int INITIAL_POTASSIUM_MG = 2_500;
-    private static final int LOW_POTASSIUM_ONSET_MG = INITIAL_POTASSIUM_MG;
+    public static final int INITIAL_POTASSIUM_MG = 0;
+    /** Level at which the character is "neutral": no fat belly, no horizontal shrinkage. */
+    public static final int NEUTRAL_POTASSIUM_MG = 2_500;
+    /** Below this level the player is fat: the belly bulges out and normal chest/leg armor stops fitting. */
+    public static final int FAT_ARMOR_THRESHOLD_MG = 1_600;
+    /** Fat mode slows potassium intake: food only tops up 40% of its listed value. */
+    public static final double FOOD_POTASSIUM_GAIN = 0.4;
+    private static final int LOW_POTASSIUM_ONSET_MG = NEUTRAL_POTASSIUM_MG;
     private static final String PROTEIN_KEY = "nutritionProteinGrams";
     private static final String POTASSIUM_KEY = "nutritionPotassiumMg";
 
@@ -120,6 +126,28 @@ public final class NutritionSystem {
         return FoodCategory.NEUTRAL;
     }
 
+    /** Spend potassium (muscle work, air jumps, boss drain). Fails without changing anything if not enough is stored. */
+    public static boolean spendPotassium(ServerPlayer player, int mg) {
+        if (mg <= 0) return false;
+        CompoundTag state = DFcraft.state(player);
+        initialize(state);
+        int current = state.getInt(POTASSIUM_KEY);
+        if (current < mg) return false;
+        state.putInt(POTASSIUM_KEY, current - mg);
+        return true;
+    }
+
+    /** Forced loss (boss drain, honey): drains up to {@code mg}, never below zero. Returns what was actually removed. */
+    public static int drainPotassium(ServerPlayer player, int mg) {
+        if (mg <= 0) return 0;
+        CompoundTag state = DFcraft.state(player);
+        initialize(state);
+        int current = state.getInt(POTASSIUM_KEY);
+        int removed = Math.min(current, mg);
+        state.putInt(POTASSIUM_KEY, current - removed);
+        return removed;
+    }
+
     /** Spend stored protein without allowing the balance to go negative. */
     public static boolean spendProtein(ServerPlayer player, int grams) {
         if (grams <= 0) return false;
@@ -139,12 +167,40 @@ public final class NutritionSystem {
         return Math.clamp((LOW_POTASSIUM_ONSET_MG - safe) / (double) LOW_POTASSIUM_ONSET_MG, 0.0, 1.0);
     }
 
-    /** Horizontal player width multiplier: unchanged at the starting reserve, 30% narrower at the cap. */
+    /** Horizontal player width multiplier: unchanged at the neutral reserve, 30% narrower at the cap. */
     public static double potassiumWidthScale(int potassiumMg) {
         int safe = Math.clamp(potassiumMg, 0, MAX_POTASSIUM_MG);
-        double severity = Math.clamp((safe - INITIAL_POTASSIUM_MG) /
-            (double) (MAX_POTASSIUM_MG - INITIAL_POTASSIUM_MG), 0.0, 1.0);
+        double severity = Math.clamp((safe - NEUTRAL_POTASSIUM_MG) /
+            (double) (MAX_POTASSIUM_MG - NEUTRAL_POTASSIUM_MG), 0.0, 1.0);
         return 1.0 - severity * 0.30;
+    }
+
+    /** Fat severity: zero from {@link #FAT_ARMOR_THRESHOLD_MG} upwards, one at an empty potassium bar. */
+    public static double fatSeverity(int potassiumMg) {
+        int safe = Math.clamp(potassiumMg, 0, MAX_POTASSIUM_MG);
+        return Math.clamp((FAT_ARMOR_THRESHOLD_MG - safe) / (double) FAT_ARMOR_THRESHOLD_MG, 0.0, 1.0);
+    }
+
+    /** True while the player is fat, i.e. normal chest/leg armor no longer fits. */
+    public static boolean isFat(int potassiumMg) {
+        return potassiumMg < FAT_ARMOR_THRESHOLD_MG;
+    }
+
+    /** Extra hitbox width for the belly: 1.0 at the threshold, up to +25% at an empty bar. */
+    public static double fatHitboxScale(int potassiumMg) {
+        return 1.0 + 0.25 * fatSeverity(potassiumMg);
+    }
+
+    /** Dopamine decay multiplier in fat mode: ×1 at the threshold, ×2.5 at an empty bar. */
+    public static double fatDopamineDecayMultiplier(int potassiumMg) {
+        return 1.0 + 1.5 * fatSeverity(potassiumMg);
+    }
+
+    /** Fat mode reduces incoming potassium: only positive gains are scaled, drains stay untouched. */
+    private static Profile scaleGain(Profile profile) {
+        if (profile == null || profile.potassiumMg() <= 0) return profile;
+        return new Profile(profile.proteinGrams(),
+            (int) Math.round(profile.potassiumMg() * FOOD_POTASSIUM_GAIN), profile.potassiumDrainMg());
     }
 
     /** Visual bulk width multiplier from Protein (1.0 at 0g up to 1.16 at 200g). */
@@ -164,7 +220,7 @@ public final class NutritionSystem {
         ResourceLocation key = ForgeRegistries.ITEMS.getKey(stack.getItem());
         String path = key == null ? "" : key.getPath();
         Profile known = VANILLA_PROFILES.get(path);
-        if (known != null) return known;
+        if (known != null) return scaleGain(known);
 
         int nutrition = Math.max(1, food.nutrition());
         boolean proteinRich = hasAny(path, "beef", "pork", "chicken", "mutton", "rabbit", "cod", "salmon", "fish", "meat", "egg");
@@ -175,7 +231,7 @@ public final class NutritionSystem {
             return new Profile(protein, 0, Math.max(80, nutrition * 60));
         }
         int potassium = nutrition * 110 + (hasAny(path, "fruit", "berry", "berries", "vegetable", "carrot", "potato") ? 100 : 0);
-        return new Profile(protein, potassium, 0);
+        return scaleGain(new Profile(protein, potassium, 0));
     }
 
     public static BlockMeal blockMeal(ItemStack stack) {
@@ -198,8 +254,14 @@ public final class NutritionSystem {
         int hunger = richPlant ? 4 : plant || softNatural ? 2 : 1;
         int protein = hasAny(path, "wool", "honey") ? 4 : richPlant ? 2 + hunger * 2 : plant ? 2 : 0;
         int potassium = plant ? 120 + hunger * 100 : mineral ? 15 : 25 + hunger * 25;
+        // Sweet/salty/absorbent blocks flush potassium out of the body instead of adding it.
+        if (path.equals("honey_block")) potassium = -2450;      // almost zeroes the K+ bar
+        else if (path.equals("slime_block")) potassium = -1200;
+        else if (path.equals("sponge") || path.equals("wet_sponge")) potassium = -800;
+        else if (hasAny(path, "sugar", "cake")) potassium = -300;
         float saturation = richPlant ? 0.35f : plant ? 0.20f : softNatural ? 0.10f : 0.05f;
-        return new BlockMeal(hunger, saturation, new Profile(protein, potassium, 0));
+        return new BlockMeal(hunger, saturation,
+            scaleGain(new Profile(protein, Math.max(0, potassium), Math.max(0, -potassium))));
     }
 
     static void consume(ServerPlayer player, ItemStack stack) {
