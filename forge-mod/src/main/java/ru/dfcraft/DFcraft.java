@@ -2181,7 +2181,7 @@ public final class DFcraft {
             && !hasPhone(p) && !DigitalDetoxSafeBlock.isLocked(s)) {
             // Twenty server ticks per second: lose one point every two ticks (0.1 s)
             // while the phone is absent, unless safely locked in the Digital Detox Safe.
-            if (ticks % ServerConfig.noPhoneDrainTicks() == 0) s.putInt("dopamine", Math.max(0, s.getInt("dopamine") - 1));
+            if (ticks % Math.max(1, ServerConfig.noPhoneDrainTicks()) == 0) s.putInt("dopamine", Math.max(0, s.getInt("dopamine") - 1));
         }
         if (ticks % 20 != 0) return;
         PhoneBatteryService.tickSecond(p, s);
