@@ -19,7 +19,7 @@ public final class ClientEvents {
     @SubscribeEvent public static void renderers(EntityRenderersEvent.RegisterRenderers event) {
         event.registerEntityRenderer(DFcraft.DI.get(), DiRenderer::new);
         event.registerEntityRenderer(DFcraft.NAZAR.get(), NazarRenderer::new);
-        event.registerEntityRenderer(DFcraft.MOMO_TAXI.get(), FlagshipCarRenderer::new);
+        event.registerEntityRenderer(DFcraft.MOMO_TAXI.get(), GelikRenderer::new);
         event.registerEntityRenderer(DFcraft.SPORTS_CAR.get(), FlagshipCarRenderer::new);
         event.registerEntityRenderer(DFcraft.KARINA.get(), KarinaRenderer::new);
         event.registerEntityRenderer(DFcraft.MOMO.get(), MomoRenderer::new);
@@ -38,6 +38,8 @@ public final class ClientEvents {
         event.registerLayerDefinition(MathTutorModel.LAYER_LOCATION, MathTutorModel::createBodyLayer);
         event.registerLayerDefinition(SquirrelManModel.LAYER_LOCATION, SquirrelManModel::createBodyLayer);
         event.registerLayerDefinition(BellyLayer.LAYER, BellyLayer::createBodyLayer);
+        event.registerLayerDefinition(BellyLayer.ARMOR_LAYER, BellyLayer::createArmorLayer);
+        event.registerLayerDefinition(GelikModel.LAYER, GelikModel::createBodyLayer);
     }
 
     @SubscribeEvent public static void addLayers(EntityRenderersEvent.AddLayers event) {
@@ -45,7 +47,9 @@ public final class ClientEvents {
         for (PlayerSkin.Model skin : event.getSkins()) {
             PlayerRenderer renderer = event.getPlayerSkin(skin);
             if (renderer != null) {
-                renderer.addLayer(new BellyLayer(renderer, event.getEntityModels().bakeLayer(BellyLayer.LAYER)));
+                renderer.addLayer(new BellyLayer(renderer,
+                        event.getEntityModels().bakeLayer(BellyLayer.LAYER),
+                        event.getEntityModels().bakeLayer(BellyLayer.ARMOR_LAYER)));
             }
         }
     }
@@ -56,7 +60,6 @@ public final class ClientEvents {
         event.register(KarinaSignalClient.SIGNAL_KEY);
         event.register(CarClientController.HORN_KEY);
         event.register(CarClientController.LIGHTS_KEY);
-        event.register(CarClientController.RADIO_KEY);
         event.register(CarClientController.PHONE_KEY);
     }
 

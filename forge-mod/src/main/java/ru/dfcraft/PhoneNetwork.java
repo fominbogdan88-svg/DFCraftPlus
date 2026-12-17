@@ -44,19 +44,126 @@ public final class PhoneNetwork {
                              int notifId, String notifSender, String notifText,
                              boolean mathCallActive, int mathTutorIndex, String mathTutorName,
                              String mathQuestion, String mathOpt0, String mathOpt1, String mathOpt2, String mathOpt3,
-                             int mathTimeLeft, int deliverySeconds, String deliveryLabel, int mamoFails) { }
+                             int mathTimeLeft, int deliverySeconds, String deliveryLabel, int mamoFails,
+                             int flags, int vault) {
+        /** bit 0 = fat, bit 1 = detox lock, bit 2 = stream live. */
+        public boolean fat() { return (flags & 1) != 0; }
+        public boolean detoxLocked() { return (flags & 2) != 0; }
+        public boolean streamLive() { return (flags & 4) != 0; }
+    }
+
+    /**
+     * FriendlyByteBuf.writeUtf throws EncoderException when the value is longer than the limit,
+     * which kicks the player out of the world until their state is repaired. Always clip first.
+     */
+    static String clip(String value, int max) {
+        if (value == null) {
+            return "";
+        }
+        if (value.length() <= max) {
+            return value;
+        }
+        return value.substring(0, Math.max(0, max - 1)) + "\u2026";
+    }
+
+    private static final java.util.Set<String> ACTIONS = java.util.Set.of(
+            "add", "admin", "admin_reset", "adult", "air_jump", "app", "apple", "baked_potato", "banana",
+            "beetroot", "beetroot_soup", "buy_black", "buy_spark", "buy_wave", "cake", "cancel", "carrot",
+            "clicker", "clicker_open", "clicker_tap", "cooked_cod", "cooked_salmon", "cookie", "crypto",
+            "crypto_buy", "crypto_sell", "crypto_tap", "crypto_upgrade", "delivery", "delivery_banana",
+            "delivery_energy", "delivery_healthy", "delivery_powerbank", "delivery_shawarma", "delivery_vodka",
+            "dismiss_status", "dopamine", "dota", "dota_archer", "dota_buy_aghs", "dota_buy_blink",
+            "dota_buy_midas", "dota_fight_backdoor", "dota_fight_save", "dota_fight_ult", "dota_lane_farm",
+            "dota_lane_gank", "dota_lane_stack", "dota_mag", "dota_new", "dota_ogrmag", "dota_other",
+            "dota_pick_invoker", "dota_pick_ogrmag", "dota_pick_pudge", "dota_pick_sf", "dota_replay",
+            "dried_kelp", "energy", "ffmpeg", "format", "glow_berries", "golden_apple", "golden_carrot",
+            "group", "group_message", "healthy", "home", "honey_block", "honey_bottle", "hype_shop", "karina",
+            "karina_signal", "lipstick_heartbeat", "lipstick_resume", "lipstick_start", "mamo", "math_answer",
+            "math_ignore", "melon_slice", "menu", "momo", "mushroom_stew", "nazar", "nazar_start", "netherite",
+            "no", "notif_block", "notif_ignore", "notif_reply", "octo_message", "octopus", "order", "order_no",
+            "order_yes", "perks", "powerbank", "pumpkin_pie", "rabbit_stew", "rest", "shawarma", "shop",
+            "shop_crate", "shop_detox", "shop_energy", "shop_scooter", "shop_sneakers", "skins", "slime_block",
+            "son", "sponge", "spotify", "spotify_heartbeat", "spotify_pause", "spotify_resume",
+            "spotify_start", "spotify_stop", "spotify_track_normal", "squirrel", "stream", "stream_start",
+            "summon_scooter", "surge", "surge_axe", "surge_pickaxe", "surge_shovel", "surge_sword",
+            "sweet_berries", "sync", "taxi", "taxi_cancel", "taxi_request", "tg", "tg_call_danila",
+            "tg_call_karina", "tiktok", "tiktok_like", "tiktok_video_abort", "tiktok_video_begin",
+            "tiktok_video_complete", "tiktok_video_stop", "trial_answer", "vault", "vault_deposit",
+            "vault_deposit_all", "vault_withdraw", "vodka", "wendis", "wet_sponge", "yes", "youtube",
+            "youtube_pause", "youtube_resume", "youtube_video_abort", "youtube_video_begin",
+            "youtube_video_complete", "youtube_video_stop");
+
+    private static final String[] ACTION_PREFIXES = {
+            "admin_", "admin_addiction_", "admin_dopamine_", "admin_views_", "delivery_", "notif_",
+            "ringtone_", "skin_"
+    };
+
+    private static final int ACTION_BURST = 40;
+    private static final int ACTION_PER_SECOND = 20;
+    private static final int ACTION_KICK_THRESHOLD = 400;
+    private static final java.util.Map<java.util.UUID, Bucket> BUCKETS =
+            new java.util.concurrent.ConcurrentHashMap<>();
+
+    private static final class Bucket {
+        double tokens = ACTION_BURST;
+        long lastMs = System.currentTimeMillis();
+        int violations;
+    }
+
+    private static boolean known(String action) {
+        if (ACTIONS.contains(action)) {
+            return true;
+        }
+        for (String prefix : ACTION_PREFIXES) {
+            if (action.startsWith(prefix)) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    /** Token bucket + whitelist: a flood or a garbage action never reaches the game logic. */
+    private static boolean guard(ServerPlayer player, String action) {
+        if (action.isEmpty() || action.length() > 64 || !action.matches("[a-z][a-z0-9_]*")) {
+            return false;
+        }
+        Bucket bucket = BUCKETS.computeIfAbsent(player.getUUID(), id -> new Bucket());
+        long now = System.currentTimeMillis();
+        synchronized (bucket) {
+            bucket.tokens = Math.min(ACTION_BURST,
+                    bucket.tokens + (now - bucket.lastMs) * ACTION_PER_SECOND / 1000.0);
+            bucket.lastMs = now;
+            if (bucket.tokens < 1.0) {
+                if (++bucket.violations > ACTION_KICK_THRESHOLD) {
+                    player.connection.disconnect(net.minecraft.network.chat.Component
+                            .translatable("dfcraft.net.too_many_packets"));
+                }
+                return false;
+            }
+            bucket.tokens -= 1.0;
+        }
+        if (!known(action)) {
+            LOGGER.warn("Dropping unknown phone action '{}' from {}",
+                    action, player.getGameProfile().getName());
+            return false;
+        }
+        return true;
+    }
+
+    private static final org.slf4j.Logger LOGGER = com.mojang.logging.LogUtils.getLogger();
 
     private static final SimpleChannel CHANNEL = ChannelBuilder.named("dfcraft:phone")
-        .networkProtocolVersion(20).simpleChannel();
+        .networkProtocolVersion(21).simpleChannel();
 
     static {
         CHANNEL.messageBuilder(Action.class, NetworkDirection.PLAY_TO_SERVER)
-            .encoder((msg, buf) -> { buf.writeUtf(msg.action(), 64); buf.writeUtf(msg.text(), 160); })
+            .encoder((msg, buf) -> { buf.writeUtf(clip(msg.action(), 64), 64); buf.writeUtf(clip(msg.text(), 160), 160); })
             .decoder(buf -> new Action(buf.readUtf(64), buf.readUtf(160)))
             .consumerMainThread((msg, ctx) -> {
                 ServerPlayer p = ctx.getSender();
                 if (p == null) return;
                 String act = msg.action();
+                if (!guard(p, act)) return;
                 if (act.equals("trial_answer")) { GreyWorld.answer(p, msg.text()); return; }
                 if (act.equals("air_jump")) { YouthSystems.handleAirJump(p); return; }
                 if (act.equals("math_answer") || act.equals("math_ignore")) {
@@ -79,10 +186,10 @@ public final class PhoneNetwork {
 
         CHANNEL.messageBuilder(State.class, NetworkDirection.PLAY_TO_CLIENT)
             .encoder((msg, buf) -> {
-                buf.writeVarInt(msg.dopamine()); buf.writeUtf(msg.status(), 512); buf.writeUtf(msg.session(), 32);
+                buf.writeVarInt(msg.dopamine()); buf.writeUtf(clip(msg.status(), 512), 512); buf.writeUtf(clip(msg.session(), 32), 32);
                 buf.writeVarInt(msg.timer()); buf.writeVarInt(msg.cooldown()); buf.writeVarInt(msg.views());
                 buf.writeVarInt(msg.dotaChoice()); buf.writeVarInt(msg.dotaStep()); buf.writeBoolean(msg.dotaCompleted());
-                buf.writeUtf(msg.octopusChat(), 2048); buf.writeUtf(msg.doubleWhopperChat(), 2048);
+                buf.writeUtf(clip(msg.octopusChat(), 2048), 2048); buf.writeUtf(clip(msg.doubleWhopperChat(), 2048), 2048);
                 buf.writeBoolean(msg.spotifyActive()); buf.writeBoolean(msg.spotifyPaused());
                 buf.writeBoolean(msg.diBargain()); buf.writeBoolean(msg.sugarVision());
                 buf.writeVarInt(msg.sparkPrice()); buf.writeVarInt(msg.wavePrice()); buf.writeVarInt(msg.blackPrice());
@@ -90,12 +197,12 @@ public final class PhoneNetwork {
                 buf.writeBoolean(msg.taxiActive()); buf.writeVarInt(msg.taxiX()); buf.writeVarInt(msg.taxiZ());
                 buf.writeVarInt(msg.proteinGrams()); buf.writeVarInt(msg.potassiumMg());
                 buf.writeVarInt(msg.dotaMmr()); buf.writeVarInt(msg.dotaStage());
-                buf.writeUtf(msg.dotaHero(), 32); buf.writeVarInt(msg.dotaGold()); buf.writeUtf(msg.dotaLog(), 256);
+                buf.writeUtf(clip(msg.dotaHero(), 32), 32); buf.writeVarInt(msg.dotaGold()); buf.writeUtf(clip(msg.dotaLog(), 256), 256);
                 buf.writeVarInt(msg.tiktokLikes()); buf.writeVarInt(msg.hypeCoins()); buf.writeVarInt(msg.dfCoins());
                 buf.writeVarInt(msg.dfCoinPrice()); buf.writeVarInt(msg.dfCoinTrend()); buf.writeVarInt(msg.gpuLevel());
                 buf.writeVarInt(msg.watchSteps()); buf.writeVarInt(msg.watchStreak());
                 buf.writeBoolean(msg.streamActive()); buf.writeVarInt(msg.streamViewers());
-                buf.writeVarInt(msg.streamTimer()); buf.writeVarInt(msg.streamSubs()); buf.writeUtf(msg.streamChat(), 256);
+                buf.writeVarInt(msg.streamTimer()); buf.writeVarInt(msg.streamSubs()); buf.writeUtf(clip(msg.streamChat(), 256), 256);
             })
             .decoder(buf -> new State(
                 buf.readVarInt(), buf.readUtf(512), buf.readUtf(32), buf.readVarInt(),
@@ -117,13 +224,14 @@ public final class PhoneNetwork {
                 buf.writeVarInt(msg.unlockedSkinsMask()); buf.writeVarInt(msg.unlockedRingtonesMask());
                 buf.writeVarInt(msg.detoxLockSeconds()); buf.writeVarInt(msg.streamDailyTicksUsed());
                 buf.writeVarInt(msg.vodkaTripTicks()); buf.writeVarInt(msg.addiction());
-                buf.writeVarInt(msg.notifId()); buf.writeUtf(msg.notifSender(), 64); buf.writeUtf(msg.notifText(), 256);
+                buf.writeVarInt(msg.notifId()); buf.writeUtf(clip(msg.notifSender(), 64), 64); buf.writeUtf(clip(msg.notifText(), 256), 256);
                 buf.writeBoolean(msg.mathCallActive()); buf.writeVarInt(msg.mathTutorIndex());
-                buf.writeUtf(msg.mathTutorName(), 64); buf.writeUtf(msg.mathQuestion(), 256);
-                buf.writeUtf(msg.mathOpt0(), 96); buf.writeUtf(msg.mathOpt1(), 96);
-                buf.writeUtf(msg.mathOpt2(), 96); buf.writeUtf(msg.mathOpt3(), 96);
+                buf.writeUtf(clip(msg.mathTutorName(), 64), 64); buf.writeUtf(clip(msg.mathQuestion(), 256), 256);
+                buf.writeUtf(clip(msg.mathOpt0(), 96), 96); buf.writeUtf(clip(msg.mathOpt1(), 96), 96);
+                buf.writeUtf(clip(msg.mathOpt2(), 96), 96); buf.writeUtf(clip(msg.mathOpt3(), 96), 96);
                 buf.writeVarInt(msg.mathTimeLeft()); buf.writeVarInt(msg.deliverySeconds());
-                buf.writeUtf(msg.deliveryLabel(), 96); buf.writeVarInt(msg.mamoFails());
+                buf.writeUtf(clip(msg.deliveryLabel(), 96), 96); buf.writeVarInt(msg.mamoFails());
+                buf.writeVarInt(msg.flags()); buf.writeVarInt(msg.vault());
             })
             .decoder(buf -> new ExtraState(
                 buf.readVarInt(), buf.readBoolean(), buf.readVarInt(), buf.readVarInt(),
@@ -131,14 +239,15 @@ public final class PhoneNetwork {
                 buf.readVarInt(), buf.readVarInt(), buf.readVarInt(), buf.readUtf(64), buf.readUtf(256),
                 buf.readBoolean(), buf.readVarInt(), buf.readUtf(64), buf.readUtf(256),
                 buf.readUtf(96), buf.readUtf(96), buf.readUtf(96), buf.readUtf(96),
-                buf.readVarInt(), buf.readVarInt(), buf.readUtf(96), buf.readVarInt()))
+                buf.readVarInt(), buf.readVarInt(), buf.readUtf(96), buf.readVarInt(),
+                buf.readVarInt(), buf.readVarInt()))
             .consumerMainThread((msg, ctx) -> DistExecutor.unsafeRunWhenOn(Dist.CLIENT, () -> () -> PhoneClientState.receiveExtra(msg)))
             .add();
 
         CHANNEL.messageBuilder(Trial.class, NetworkDirection.PLAY_TO_CLIENT)
             .encoder((msg, buf) -> {
-                buf.writeBoolean(msg.close()); buf.writeUtf(msg.feedback(), 128);
-                for (String option : msg.options()) buf.writeUtf(option, 128);
+                buf.writeBoolean(msg.close()); buf.writeUtf(clip(msg.feedback(), 128), 128);
+                for (String option : msg.options()) buf.writeUtf(clip(option, 128), 128);
             })
             .decoder(buf -> {
                 boolean close = buf.readBoolean(); String feedback = buf.readUtf(128);
@@ -286,7 +395,7 @@ public final class PhoneNetwork {
         MomoTaxiService.TaxiView taxi = MomoTaxiService.view(p);
         int mmr = s.contains("dotaMmr") ? s.getInt("dotaMmr") : 1000;
         int gpu = Math.clamp(s.getInt("gpuLevel"), 1, 5);
-        CHANNEL.send(new State(
+        State state = new State(
             s.getBoolean("freedom") ? -1 : s.getInt("dopamine"), s.getString("phoneStatus"), visibleSession,
             visibleTimer, s.getInt("cooldown"), s.getInt("views"), s.getInt("dotaChoice"),
             s.getInt("dotaStep"), s.getBoolean("dotaCompleted"), s.getString("octopusChat"),
@@ -300,14 +409,13 @@ public final class PhoneNetwork {
             YouthSystems.marketPrice(), YouthSystems.marketTrend(), gpu,
             0, 0,
             s.getBoolean("streamActive"), s.getInt("streamViewers"), s.getInt("streamTimer"),
-            s.getInt("streamSubs"), s.getString("streamChat")),
-            PacketDistributor.PLAYER.with(p));
+            s.getInt("streamSubs"), s.getString("streamChat"));
 
         boolean mathActive = s.getBoolean("mathCallActive");
         int tutorIdx = s.getInt("mathTutorIndex");
         int qIdx = s.getInt("mathQuestionIndex");
         MathTutorCatalog.Task task = MathTutorCatalog.task(qIdx);
-        CHANNEL.send(new ExtraState(
+        ExtraState extra = new ExtraState(
             PhoneBatteryService.battery(s), PhoneBatteryService.isCharging(s),
             s.getInt("phoneSkin"), s.getInt("phoneRingtone"),
             s.getInt("unlockedSkinsMask") | 1, s.getInt("unlockedRingtonesMask") | 1,
@@ -319,7 +427,46 @@ public final class PhoneNetwork {
             mathActive ? task.options()[0] : "", mathActive ? task.options()[1] : "",
             mathActive ? task.options()[2] : "", mathActive ? task.options()[3] : "",
             s.getInt("mathCallTimeLeft"), s.getInt("appDeliverySec"),
-            s.getString("appDeliveryLabel"), s.getInt("mamoViolations")),
-            PacketDistributor.PLAYER.with(p));
+            s.getString("appDeliveryLabel"), s.getInt("mamoViolations"),
+            (NutritionSystem.fatSeverity(NutritionSystem.potassiumMg(s)) > 0.02 ? 1 : 0)
+                    | (DigitalDetoxSafeBlock.lockSeconds(s) > 0 ? 2 : 0)
+                    | (s.getBoolean("streamActive") ? 4 : 0),
+            PhoneVault.stored(s));
+
+        // Dirty sync: an unchanged snapshot is not resent, and at most one pair per 2 ticks.
+        Snapshot snapshot = new Snapshot(state, extra);
+        Snapshot previous = LAST_SNAPSHOT.get(p.getUUID());
+        Integer lastTick = LAST_SYNC_TICK.get(p.getUUID());
+        if (snapshot.equals(previous)) {
+            return;
+        }
+        if (lastTick != null && p.tickCount > lastTick && p.tickCount - lastTick < 2) {
+            return;
+        }
+        LAST_SNAPSHOT.put(p.getUUID(), snapshot);
+        LAST_SYNC_TICK.put(p.getUUID(), p.tickCount);
+        CHANNEL.send(state, PacketDistributor.PLAYER.with(p));
+        CHANNEL.send(extra, PacketDistributor.PLAYER.with(p));
+    }
+
+    private record Snapshot(State state, ExtraState extra) { }
+
+    private static final java.util.Map<java.util.UUID, Snapshot> LAST_SNAPSHOT =
+            new java.util.concurrent.ConcurrentHashMap<>();
+    private static final java.util.Map<java.util.UUID, Integer> LAST_SYNC_TICK =
+            new java.util.concurrent.ConcurrentHashMap<>();
+
+    /** Drops every per-player cache entry for one player; call on logout. */
+    public static void forget(java.util.UUID id) {
+        LAST_SNAPSHOT.remove(id);
+        LAST_SYNC_TICK.remove(id);
+        BUCKETS.remove(id);
+    }
+
+    /** Drops all per-player caches (server stop / world unload). */
+    public static void clearAll() {
+        LAST_SNAPSHOT.clear();
+        LAST_SYNC_TICK.clear();
+        BUCKETS.clear();
     }
 }

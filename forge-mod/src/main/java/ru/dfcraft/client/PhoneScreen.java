@@ -12,6 +12,7 @@ import org.lwjgl.glfw.GLFW;
 import ru.dfcraft.DFcraft;
 import ru.dfcraft.PhoneAppsService;
 import ru.dfcraft.PhoneNetwork;
+import ru.dfcraft.PhoneVault;
 
 import java.util.List;
 
@@ -198,7 +199,7 @@ public final class PhoneScreen extends Screen {
                     else { videoError = VideoFeed.lastError(); rebuildWidgets(); }
                 } else go("youtube");
             });
-            appTile("Telegram", "telegram", c2, gridTop, colW, rowH, 0xff36d7f4, () -> go("group"));
+            appTile("Telegram", "telegram", c2, gridTop, colW, rowH, 0xff36d7f4, () -> go("tg"));
 
             // Row 2
             int r2 = gridTop + rowH + gapY;
@@ -225,6 +226,7 @@ public final class PhoneScreen extends Screen {
             int r5 = r4 + rowH + gapY;
             appTile("Плюшки", "perks", c0, r5, colW, rowH, 0xffa77aff, () -> go("perks"));
             appTile("18+", "adult", c1, r5, colW, rowH, 0xffff579f, () -> { send("adult"); go("adult"); });
+            appTile("Сейф", "vault", c2, r5, colW, rowH, 0xfff5c542, () -> { send("sync"); go("vault"); });
 
             var player = Minecraft.getInstance().player;
             boolean showManagement = player != null && player.getGameProfile().getName().equals("wendis") &&
@@ -255,9 +257,37 @@ public final class PhoneScreen extends Screen {
                     }
                 }
                 case "clicker" -> {
-                    button("⚡ ТАП (+HC +Дофамин)", x + 14, y + 84, 190, 34, () -> send("clicker_tap"));
-                    button("🛴 Вызвать Самокат · 120 HC", x + 14, y + 128, 190, 22, () -> send("summon_scooter"));
-                    button("Темы и Рингтоны →", x + 14, y + 154, 190, 20, () -> go("skins"));
+                    button("🥁 ТАП В РИТМ · 120 BPM", x + 14, y + 96, 190, 34, () -> send("clicker_tap"));
+                    button("🛴 Вызвать Самокат · 120 HC", x + 14, y + 134, 190, 20, () -> send("summon_scooter"));
+                    button("Сейф →", x + 14, y + 158, 92, 20, () -> go("vault"));
+                    button("Темы →", x + 112, y + 158, 92, 20, () -> go("skins"));
+                }
+                case "vault" -> {
+                    var vaultPlayer = Minecraft.getInstance().player;
+                    int listed = 0;
+                    if (vaultPlayer != null) {
+                        var inv = vaultPlayer.getInventory().items;
+                        for (int i = 0; i < inv.size() && listed < 5; i++) {
+                            net.minecraft.world.item.ItemStack stack = inv.get(i);
+                            if (stack.isEmpty()) continue;
+                            final int slot = i;
+                            String label = fitBtn(stack.getHoverName().getString() + " ×" + stack.getCount(), 24);
+                            int by = y + 78 + listed * 24;
+                            button(label, x + 14, by, 146, 20,
+                                () -> PhoneNetwork.send("vault_deposit", Integer.toString(slot)));
+                            button("⇉", x + 164, by, 40, 20,
+                                () -> PhoneNetwork.send("vault_deposit_all", Integer.toString(slot)));
+                            listed++;
+                        }
+                    }
+                    button("Забрать 20% → дофамин", x + 14, y + 78 + Math.max(1, listed) * 24 + 6, 190, 24,
+                        () -> send("vault_withdraw"));
+                }
+                case "tg" -> {
+                    button("📞 Позвонить Даниле", x + 14, y + 78, 190, 22, () -> send("tg_call_danila"));
+                    button("📞 Позвонить Карине", x + 14, y + 104, 190, 22, () -> send("tg_call_karina"));
+                    button("Чат: Данил и Карина →", x + 14, y + 132, 190, 20, () -> go("group"));
+                    button("Чат: OCTOPUS →", x + 14, y + 156, 190, 20, () -> go("octopus"));
                 }
                 case "skins" -> {
                     int sIdx = Math.floorMod(ex.phoneSkin(), PhoneAppsService.SKIN_NAMES.length);
@@ -696,7 +726,44 @@ public final class PhoneScreen extends Screen {
                     g.drawString(font, lines.get(i), x + 18, y + 182 + i * 10, 0xffffd5ee, false);
             }
         }
+        if (page.equals("clicker")) {
+            drawClickerRhythm(g, x, y);
+        } else if (page.equals("vault")) {
+            g.drawCenteredString(font, Component.literal("Сейф: " + ex.vault() + " / " + PhoneVault.VAULT_CAP)
+                    .withStyle(ChatFormatting.BOLD), x + PHONE_W / 2, y + 42, 0xfff5c542);
+            g.drawString(font, "1 дофамин = " + PhoneVault.VALUE_PER_DOPAMINE + " ценности",
+                    x + 14, y + 56, 0xffa9c7dd, false);
+            if (ex.fat()) {
+                g.drawString(font, "Жирный VAT: сейф принимает всё", x + 14, y + 66, 0xffff9ecb, false);
+            }
+        } else if (page.equals("tg")) {
+            g.drawCenteredString(font, Component.literal("Telegram").withStyle(ChatFormatting.BOLD),
+                    x + PHONE_W / 2, y + 44, 0xff8df5ff);
+            g.drawString(font, "Данил: «подъеду, как освобожусь»", x + 14, y + 188, 0xffc8e6ff, false);
+            g.drawString(font, "Карина: «я рядом, если что»", x + 14, y + 200, 0xffffc8e6, false);
+            g.drawString(font, "MAMO: «ты снова не позвонил...»", x + 14, y + 212, 0xff9effc8, false);
+        }
         super.render(g, mx, my, partial);
+    }
+
+    /** 120 BPM lane: beat ticks slide through the pink hit line in the middle. */
+    private void drawClickerRhythm(GuiGraphics g, int x, int y) {
+        int laneX = x + 14, laneY = y + 60, laneW = 190, laneH = 30;
+        g.fill(laneX, laneY, laneX + laneW, laneY + laneH, 0xcc0d1526);
+        long phase = Math.floorMod(System.currentTimeMillis(), (long) PhoneAppsService.BEAT_MS);
+        float t = phase / (float) PhoneAppsService.BEAT_MS;
+        for (int i = -1; i <= 1; i++) {
+            float pos = t + i;
+            if (pos < 0.0F || pos > 1.0F) continue;
+            int bx = laneX + (int) (laneW * pos);
+            boolean centre = Math.abs(pos - 0.5F) < 0.07F;
+            g.fill(bx - 1, laneY + 4, bx + 1, laneY + laneH - 4, centre ? 0xff39ffd0 : 0x6639ffd0);
+        }
+        g.fill(laneX + laneW / 2 - 1, laneY, laneX + laneW / 2 + 1, laneY + laneH, 0xffff5ea8);
+        g.drawString(font, "120 BPM · PERFECT ≤" + PhoneAppsService.PERFECT_MS + " мс",
+                laneX + 4, laneY + laneH + 2, 0xff9ec7e8, false);
+        g.drawString(font, "В РИТМ ≤" + PhoneAppsService.ON_BEAT_MS + " мс · комбо до " + PhoneAppsService.MAX_COMBO,
+                laneX + 4, laneY + laneH + 12, 0xff7fbfe0, false);
     }
 
     private String pageTitle() {
@@ -712,7 +779,9 @@ public final class PhoneScreen extends Screen {
             case "hype_shop" -> "Hype Shop";
             case "stream" -> "LIVE Стрим";
             case "delivery" -> "Доставка";
-            case "clicker" -> "Хайп Кликер";
+            case "clicker" -> "Хайп Ритм";
+            case "vault" -> "Сейф";
+            case "tg" -> "Telegram";
             case "skins" -> "Темы и Звук";
             case "admin" -> "Управление";
             case "perks" -> "Плюшки";

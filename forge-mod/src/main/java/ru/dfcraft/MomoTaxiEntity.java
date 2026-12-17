@@ -80,7 +80,7 @@ public final class MomoTaxiEntity extends AbstractCarEntity {
         waypoint = destination;
         cruiseY = Double.NaN;
         setNoGravity(true);
-        if (radioTrack() < 0) entityData.set(RADIO_TRACK, 0);
+        entityData.set(RADIO_TRACK, -1);
     }
 
     private void updateRideSpeed(ServerPlayer passenger) {

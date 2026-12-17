@@ -35,13 +35,14 @@ import net.minecraftforge.registries.ForgeRegistries;
 import net.minecraftforge.registries.RegistryObject;
 
 /**
- * Sandevistan: 10 s boost (speed/attack/step/fall), 45 s cooldown.
- * The chip is bound to the chest slot; time field slows everything nearby.
+ * Sandevistan: 15 s boost (speed/attack/step/fall), 35 s cooldown.
+ * The chip is bound to the chest slot; the time field slows every living thing
+ * and kills projectile momentum inside a 28 block bubble.
  */
 public final class SandevistanService {
-    public static final int DURATION = 20 * 10;
-    public static final int COOLDOWN = 20 * 45;
-    public static final double TIME_FIELD_RADIUS = 24.0;
+    public static final int DURATION = 20 * 15;
+    public static final int COOLDOWN = 20 * 35;
+    public static final double TIME_FIELD_RADIUS = 28.0;
 
     private static final String INSTALLED_TAG = "sandInstalled";
     private static final String ACTIVE_TAG = "sandActive";
@@ -50,19 +51,25 @@ public final class SandevistanService {
     public static final DeferredRegister<MobEffect> EFFECTS =
             DeferredRegister.create(ForgeRegistries.MOB_EFFECTS, DFcraft.ID);
     public static final RegistryObject<MobEffect> SAND_EVISTAN = EFFECTS.register("sandevistan", () ->
-            new MobEffect(MobEffectCategory.BENEFICIAL, 0x33FFEE) { }
+            new SandEffect()
                     .addAttributeModifier(Attributes.MOVEMENT_SPEED,
                             ResourceLocation.fromNamespaceAndPath(DFcraft.ID, "sandevistan_speed"),
-                            1.5, AttributeModifier.Operation.ADD_MULTIPLIED_TOTAL)
+                            2.2, AttributeModifier.Operation.ADD_MULTIPLIED_TOTAL)
                     .addAttributeModifier(Attributes.ATTACK_SPEED,
                             ResourceLocation.fromNamespaceAndPath(DFcraft.ID, "sandevistan_attack_speed"),
-                            1.0, AttributeModifier.Operation.ADD_VALUE)
+                            5.0, AttributeModifier.Operation.ADD_VALUE)
                     .addAttributeModifier(Attributes.ATTACK_DAMAGE,
                             ResourceLocation.fromNamespaceAndPath(DFcraft.ID, "sandevistan_damage"),
-                            0.6, AttributeModifier.Operation.ADD_VALUE)
+                            1.0, AttributeModifier.Operation.ADD_MULTIPLIED_BASE)
                     .addAttributeModifier(Attributes.STEP_HEIGHT,
                             ResourceLocation.fromNamespaceAndPath(DFcraft.ID, "sandevistan_step"),
-                            0.4, AttributeModifier.Operation.ADD_VALUE));
+                            0.6, AttributeModifier.Operation.ADD_VALUE)
+                    .addAttributeModifier(Attributes.SAFE_FALL_DISTANCE,
+                            ResourceLocation.fromNamespaceAndPath(DFcraft.ID, "sandevistan_safe_fall"),
+                            12.0, AttributeModifier.Operation.ADD_VALUE)
+                    .addAttributeModifier(Attributes.JUMP_STRENGTH,
+                            ResourceLocation.fromNamespaceAndPath(DFcraft.ID, "sandevistan_jump"),
+                            0.25, AttributeModifier.Operation.ADD_VALUE));
 
     public SandevistanService() {
     }
@@ -235,20 +242,20 @@ public final class SandevistanService {
         if (!active) {
             return;
         }
-        // Time field: Slowness V to others every 4 ticks, projectiles x0.8.
+        // Time field: everything alive is dragged into slow motion, projectiles freeze.
         if (player.tickCount % 2 == 0) {
             lvl.sendParticles(ParticleTypes.END_ROD, player.getX(), player.getY() + 0.9, player.getZ(), 1, 0.15, 0.35, 0.15, 0.01);
         }
         if (player.tickCount % 4 == 0) {
             AABB box = player.getBoundingBox().inflate(TIME_FIELD_RADIUS);
-            for (Player other : lvl.players()) {
-                if (other == player || other.distanceTo(player) > TIME_FIELD_RADIUS) {
-                    continue;
-                }
-                other.addEffect(new MobEffectInstance(MobEffects.MOVEMENT_SLOWDOWN, 10, 4, false, true, false));
+            for (LivingEntity other : lvl.getEntitiesOfClass(LivingEntity.class, box, e -> e != player
+                    && e.isAlive() && !hasSand(e) && e.distanceToSqr(player) <= TIME_FIELD_RADIUS * TIME_FIELD_RADIUS)) {
+                other.addEffect(new MobEffectInstance(MobEffects.MOVEMENT_SLOWDOWN, 12, 4, false, true, false));
+                other.addEffect(new MobEffectInstance(MobEffects.WEAKNESS, 12, 2, false, false, false));
             }
             for (AbstractArrow arrow : lvl.getEntitiesOfClass(AbstractArrow.class, box)) {
-                arrow.setDeltaMovement(arrow.getDeltaMovement().scale(0.8));
+                arrow.setDeltaMovement(arrow.getDeltaMovement().scale(0.15));
+                arrow.hasImpulse = true;
             }
         }
     }
@@ -291,6 +298,13 @@ public final class SandevistanService {
                     || old.getItemBySlot(EquipmentSlot.CHEST).is(DFcraft.SANDEVISTAN.get());
             fresh.getPersistentData().putBoolean(INSTALLED_TAG, installed);
             fresh.getPersistentData().putBoolean(ACTIVE_TAG, false);
+        }
+    }
+
+    /** 1.21.1 keeps {@code MobEffect}'s constructor protected, so expose a tiny subclass. */
+    public static final class SandEffect extends MobEffect {
+        SandEffect() {
+            super(MobEffectCategory.BENEFICIAL, 0x33FFEE);
         }
     }
 }

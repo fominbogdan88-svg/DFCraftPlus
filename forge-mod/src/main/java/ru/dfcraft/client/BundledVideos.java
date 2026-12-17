@@ -21,13 +21,53 @@ final class BundledVideos {
     static final int FRAME_HEIGHT = 360;
     private static final ThreadLocal<int[]> ROW_BUFFER = ThreadLocal.withInitial(() -> new int[FRAME_WIDTH]);
 
-    record Clip(String id, int frameCount, int fps, long durationMs) { }
+    /** A shipped clip; {@code category} groups clips in the feed tabs. */
+    record Clip(String id, String category, String title, int frameCount, int fps, long durationMs) { }
 
     private static final String RESOURCE_PREFIX = "/assets/dfcraft/videos/";
-    private static final List<Clip> CLIPS = List.of(
-        new Clip("tiktok_video_7564137395197627659", 434, 15, 28_960L),
-        new Clip("tiktok_video_7556591345406627105", 302, 15, 20_130L)
+
+    private static final List<Clip> FALLBACK_CLIPS = List.of(
+        new Clip("tiktok_video_7564137395197627659", "tiktok", "TikTok #1", 434, 15, 28_960L),
+        new Clip("tiktok_video_7556591345406627105", "tiktok", "TikTok #2", 302, 15, 20_130L)
     );
+
+    private static final List<Clip> CLIPS = loadClips();
+
+    /** Reads videos/index.json (written by tools/add_video.py) and falls back to the built-in list. */
+    private static List<Clip> loadClips() {
+        try (InputStream in = BundledVideos.class.getResourceAsStream(RESOURCE_PREFIX + "index.json")) {
+            if (in == null) {
+                return FALLBACK_CLIPS;
+            }
+            String json = new String(in.readAllBytes(), java.nio.charset.StandardCharsets.UTF_8);
+            var array = com.google.gson.JsonParser.parseString(json).getAsJsonArray();
+            List<Clip> parsed = new java.util.ArrayList<>();
+            for (var element : array) {
+                var object = element.getAsJsonObject();
+                int frames = object.get("frames").getAsInt();
+                int fps = Math.max(1, object.get("fps").getAsInt());
+                parsed.add(new Clip(
+                    object.get("id").getAsString(),
+                    object.has("category") ? object.get("category").getAsString() : "other",
+                    object.has("title") ? object.get("title").getAsString() : object.get("id").getAsString(),
+                    frames, fps,
+                    object.has("durationMs") ? object.get("durationMs").getAsLong()
+                        : frames * 1000L / fps));
+            }
+            return parsed.isEmpty() ? FALLBACK_CLIPS : List.copyOf(parsed);
+        } catch (Exception ex) {
+            return FALLBACK_CLIPS;
+        }
+    }
+
+    /** Clips of one feed category, in index order. */
+    static List<Clip> forCategory(String category) {
+        return CLIPS.stream().filter(clip -> clip.category().equals(category)).toList();
+    }
+
+    static List<String> categories() {
+        return CLIPS.stream().map(Clip::category).distinct().toList();
+    }
 
     private BundledVideos() { }
 

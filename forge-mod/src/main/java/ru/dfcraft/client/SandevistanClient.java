@@ -70,13 +70,14 @@ public final class SandevistanClient {
         if (active != null) {
             // Cyan field wash + boost charge bar (remaining duration).
             graphics.fill(0, 0, w, h, 0x1600D8FF);
-            float frac = Math.min(1.0F, active.getDuration() / 200.0F);
+            float frac = Math.min(1.0F, active.getDuration() / (float) SandevistanService.DURATION);
             graphics.fill(barX - 1, barY - 1, barX + 181, barY + 7, 0xC0000000);
             graphics.fill(barX, barY, barX + (int) (180 * frac), barY + 6, 0xFF33FFEE);
             return;
         }
         if (cooldownUntilMs > 0L) {
-            float frac = Math.min(1.0F, (cooldownUntilMs - System.currentTimeMillis()) / 45000.0F);
+            float frac = Math.min(1.0F, (cooldownUntilMs - System.currentTimeMillis())
+                    / (float) (SandevistanService.COOLDOWN * 50L));
             if (frac > 0.0F) {
                 graphics.fill(barX - 1, barY - 1, barX + 181, barY + 7, 0xC0000000);
                 graphics.fill(barX, barY, barX + (int) (180 * frac), barY + 6, 0x99FF5533);
@@ -104,9 +105,9 @@ public final class SandevistanClient {
                 wasActive = true;
                 cooldownUntilMs = 0L;
             } else if (wasActive) {
-                // Effect just ended: start the local 45 s cooldown bar.
+                // Effect just ended: start the local 35 s cooldown bar.
                 wasActive = false;
-                cooldownUntilMs = System.currentTimeMillis() + 45_000L;
+                cooldownUntilMs = System.currentTimeMillis() + SandevistanService.COOLDOWN * 50L;
             }
         }
     }

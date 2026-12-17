@@ -66,6 +66,9 @@ public final class CyberScooterEntity extends PathfinderMob {
     public int getTurbo() { return entityData.get(TURBO); }
     public void setTurbo(int value) { entityData.set(TURBO, Math.clamp(value, 0, MAX_TURBO)); }
 
+    /** Riders stand on the deck like on a kick scooter instead of sitting. */
+    @Override public boolean shouldRiderSit() { return false; }
+
     @Override public LivingEntity getControllingPassenger() {
         Entity first = getFirstPassenger();
         return first instanceof Player player ? player : null;
@@ -80,7 +83,7 @@ public final class CyberScooterEntity extends PathfinderMob {
         float rad = this.yBodyRot * Mth.DEG_TO_RAD;
         double fwdX = -Mth.sin(rad);
         double fwdZ = Mth.cos(rad);
-        callback.accept(passenger, getX() - fwdX * 0.06, getY() + 0.34, getZ() - fwdZ * 0.06);
+        callback.accept(passenger, getX() - fwdX * 0.12, getY() + 0.30, getZ() - fwdZ * 0.12);
     }
 
     @Override public InteractionResult mobInteract(Player player, InteractionHand hand) {

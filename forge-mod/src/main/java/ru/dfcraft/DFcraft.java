@@ -309,7 +309,7 @@ public final class DFcraft {
     static List<Item> userFacingCustomItems() {
         // Phone-growth entries are render-only overlays. Surge tools need owner data;
         // the legacy hoe has no phone option, so raw stacks are excluded as well.
-        return List.of(OCTOPUS_BANNER_ITEM.get(), NAZAR_BADGE.get(), PHONE.get(),
+        return List.of(NAZAR_BADGE.get(), PHONE.get(), SANDEVISTAN.get(),
             POWERBANK.get(), CHARGING_DOCK_ITEM.get(), DETOX_SAFE_ITEM.get(), HOLED_MELON_ITEM.get(),
             VODKA_HUSKY.get(),
             SPARK.get(), WAVE.get(), BLACK.get(), NAZAR_POD.get(), DANILA_POD.get(),

@@ -99,7 +99,7 @@ public final class SportsCarEntity extends AbstractCarEntity {
         if (level().isClientSide) return;
 
         // Subwoofer / in-car radio effects & multiplayer craving pulse
-        if (radioTrack() >= 0 && isVehicle() && level() instanceof ServerLevel srv) {
+        if (false && radioTrack() >= 0 && isVehicle() && level() instanceof ServerLevel srv) {
             if (tickCount % 12 == 0) {
                 srv.sendParticles(ParticleTypes.NOTE, getX(), getY() + 1.5, getZ(), 2, 0.5, 0.2, 0.5, 0.4);
                 entityData.set(SUSP_PITCH, (tickCount % 24 == 0 ? 0.03f : -0.02f));

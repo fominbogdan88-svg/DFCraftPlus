@@ -174,6 +174,14 @@ public final class YouthSystems {
         PhoneNetwork.sync(player);
     }
 
+    /** Sneaker fart: the compressed air escapes when the air-jump lands. */
+    static void fart(ServerPlayer player) {
+        if (!wearingSneakers(player) || !(player.level() instanceof ServerLevel lvl)) return;
+        lvl.playSound(null, player.blockPosition(), SoundEvents.FIRE_EXTINGUISH, SoundSource.PLAYERS, 0.35f, 0.55f);
+        lvl.sendParticles(ParticleTypes.CAMPFIRE_COSY_SMOKE,
+                player.getX(), player.getY() + 0.15, player.getZ(), 8, 0.18, 0.05, 0.18, 0.01);
+    }
+
     static void handleAirJump(ServerPlayer player) {
         if (!wearingSneakers(player) || player.onGround() || player.isPassenger() ||
             player.getAbilities().flying || player.isInWater()) return;
@@ -206,7 +214,7 @@ public final class YouthSystems {
         }
         if (s.getBoolean("streamActive")) {
             s.putInt("streamViewers", s.getInt("streamViewers") + 12);
-            s.putString("streamChat", "чат: КАКОЙ ПРЫЖОК НА AIR DRIP!! 👟⚡");
+            s.putString("streamChat", "чат: КАКОЙ ПРЫЖОК НА ТРАКАХ НАЗАРА!! 👟⚡");
         }
     }
 
@@ -288,7 +296,7 @@ public final class YouthSystems {
                 DFcraft.message(player, "Детокс применён: зависимость −15%, дофамин +10.");
                 return 1;
             }
-            case "shop_sneakers" -> { return buyShopItem(player, s, 250, new ItemStack(DFcraft.CYBER_SNEAKERS.get()), "Кроссовки AIR DRIP"); }
+            case "shop_sneakers" -> { return buyShopItem(player, s, 250, new ItemStack(DFcraft.CYBER_SNEAKERS.get()), "Траки Назара"); }
             case "shop_scooter" -> { return buyShopItem(player, s, 400, new ItemStack(DFcraft.CYBER_SCOOTER_ITEM.get()), "CYBER SCOOTER"); }
             case "stream_start" -> { startStream(player); return 1; }
             default -> { return 0; }
@@ -330,6 +338,7 @@ public final class YouthSystems {
 
         if (player.onGround() && s.getBoolean("airJumpUsed")) {
             s.putBoolean("airJumpUsed", false);
+            fart(player);
         }
         if (player.isSprinting() && player.onGround() && player.tickCount % 3 == 0 && wearingSneakers(player)) {
             ((ServerLevel) player.level()).sendParticles(

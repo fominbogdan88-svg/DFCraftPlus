@@ -142,6 +142,7 @@ public abstract class AbstractCarEntity extends PathfinderMob {
 
     private void tickRadio() {
         int track = radioTrack();
+        if (true) return; // radio removed from vehicles
         if (track < 0 || !isVehicle() || tickCount % 4 != 0) return;
         int[] melody = RADIO_MELODIES[Math.floorMod(track, RADIO_MELODIES.length)];
         int note = melody[(tickCount / 4) % melody.length];
@@ -174,7 +175,7 @@ public abstract class AbstractCarEntity extends PathfinderMob {
             }
         }
         // Any passenger (not only the driver) can tune the radio, so the autopilot Momo Taxi has one too.
-        if (msg.toggleRadio()) {
+        if (false && msg.toggleRadio()) {
             int next = (car.radioTrack() + 2) % 5 - 1; // cycles -1 (off), 0, 1, 2, 3
             car.entityData.set(RADIO_TRACK, next);
             player.displayClientMessage(net.minecraft.network.chat.Component.literal(

@@ -16,6 +16,11 @@ import net.minecraft.world.phys.Vec3;
 
 /** Server logic for modern Phone apps: Food/Item Delivery, Push Notifications, Clicker Mini-Game, Skins & Ringtones. */
 public final class PhoneAppsService {
+    public static final int BEAT_MS = 500;      // 120 BPM
+    public static final int PERFECT_MS = 90;
+    public static final int ON_BEAT_MS = 170;
+    public static final int MAX_COMBO = 30;
+
     public static final String[] SKIN_NAMES = {"Midnight OLED", "Cyber Neon", "Rose Gold", "Ocean Glass", "Matrix Emerald"};
     public static final int[] SKIN_COSTS = {0, 80, 140, 200, 300};
     public static final String[] RINGTONE_NAMES = {"Классика", "Фонк-рингтон", "Пиксель-бип", "Октава Pro"};
@@ -112,29 +117,13 @@ public final class PhoneAppsService {
             return 0;
         }
         switch (action) {
-            case "clicker_tap" -> {
-                long now = System.currentTimeMillis();
-                if (s.getLong("clickerReadyAtMs") > now) return 0;
-                s.putLong("clickerReadyAtMs", now + 350L);
-                // Balance pass: the streak now resets after 1.5 s of silence, rewards are small,
-                // dopamine is granted only for every 5th tap and there is a hard hourly-style fatigue cap.
-                int streak = now - s.getLong("clickerLastMs") > 1500L ? 1 : Math.min(12, s.getInt("clickerStreak") + 1);
-                s.putLong("clickerLastMs", now);
-                s.putInt("clickerStreak", streak);
-                int taps = s.getInt("clickerTaps") + 1;
-                s.putInt("clickerTaps", taps);
-                int coins = 1 + streak / 4;
-                YouthSystems.addHypeCoins(player, coins);
-                String bonus = "";
-                if (taps % 5 == 0 && !s.getBoolean("freedom") && !s.getBoolean("diBargain")) {
-                    DFcraft.grantPhoneDopamine(player, "clicker", 1);
-                    DFcraft.grantPhoneAddiction(player, 1);
-                    bonus = ", +дофамин";
-                }
-                player.playNotifySound(SoundEvents.EXPERIENCE_ORB_PICKUP, SoundSource.PLAYERS, 0.3f, 1.3f + streak * 0.03f);
-                DFcraft.message(player, "👆 Кликер x" + streak + ": +" + coins + " HC" + bonus);
-                return 1;
-            }
+            case "clicker_open" -> { return 1; }
+            case "clicker_tap" -> { return clickerTap(player, s); }
+            case "vault_deposit" -> { return PhoneVault.deposit(player, parseInt(text, -1), false); }
+            case "vault_deposit_all" -> { return PhoneVault.deposit(player, parseInt(text, -1), true); }
+            case "vault_withdraw" -> { return PhoneVault.withdraw(player); }
+            case "tg_call_danila" -> { return DanilaService.call(player); }
+            case "tg_call_karina" -> { return KarinaService.callTo(player); }
             case "delivery_shawarma" -> { return startDelivery(player, s, "shawarma", "Шаурма (доставка)", 35, 22); }
             case "delivery_banana" -> { return startDelivery(player, s, "banana", "Банан VIP", 60, 25); }
             case "delivery_healthy" -> { return startDelivery(player, s, "healthy", "ЗОЖ-набор (яблоки+лосось)", 25, 20); }
@@ -249,6 +238,58 @@ public final class PhoneAppsService {
         player.playNotifySound(SoundEvents.AMETHYST_BLOCK_CHIME, SoundSource.PLAYERS, 0.5f, 1.3f);
         DFcraft.message(player, "📦 Заказ «" + label + "» принят! Доставка через " + seconds + " с.");
         return 1;
+    }
+
+    /** 120 BPM rhythm game: PERFECT (<=90 ms) x3, on-beat (<=170 ms) x2, otherwise a miss. */
+    private static int clickerTap(ServerPlayer player, CompoundTag s) {
+        long now = System.currentTimeMillis();
+        if (s.getLong("clickerReadyAtMs") > now) {
+            return 0;
+        }
+        s.putLong("clickerReadyAtMs", now + 90L);
+        long phase = Math.floorMod(now, BEAT_MS);
+        long offBeat = Math.min(phase, BEAT_MS - phase);
+        String grade;
+        int multiplier;
+        if (offBeat <= PERFECT_MS) {
+            grade = "PERFECT";
+            multiplier = 3;
+            s.putInt("clickerPerfects", s.getInt("clickerPerfects") + 1);
+        } else if (offBeat <= ON_BEAT_MS) {
+            grade = "В РИТМ";
+            multiplier = 2;
+            s.putInt("clickerGoods", s.getInt("clickerGoods") + 1);
+        } else {
+            grade = "МИМО";
+            multiplier = 1;
+            s.putInt("clickerMisses", s.getInt("clickerMisses") + 1);
+        }
+        int combo = multiplier > 1 ? Math.min(MAX_COMBO, s.getInt("clickerCombo") + 1) : 0;
+        s.putInt("clickerCombo", combo);
+        s.putInt("clickerMaxCombo", Math.max(combo, s.getInt("clickerMaxCombo")));
+        s.putString("clickerGrade", grade);
+        s.putInt("clickerGradeTicks", 40);
+        int coins = multiplier + combo / 10;
+        YouthSystems.addHypeCoins(player, coins);
+        String bonus = "";
+        if (multiplier == 3 && combo % 5 == 0 && combo > 0 && !s.getBoolean("freedom") && !s.getBoolean("diBargain")) {
+            DFcraft.grantPhoneDopamine(player, "clicker", 1);
+            DFcraft.grantPhoneAddiction(player, 1);
+            bonus = ", +дофамин";
+        }
+        player.playNotifySound(SoundEvents.NOTE_BLOCK_BIT.value(), SoundSource.PLAYERS,
+                0.4f, multiplier == 3 ? 1.7f : multiplier == 2 ? 1.3f : 0.7f);
+        DFcraft.message(player, "🥁 " + grade + " · комбо " + combo + "/" + MAX_COMBO
+                + " · +" + coins + " HC" + bonus);
+        return 1;
+    }
+
+    private static int parseInt(String text, int fallback) {
+        try {
+            return Integer.parseInt(text.trim());
+        } catch (RuntimeException ex) {
+            return fallback;
+        }
     }
 
     private static void completeDelivery(ServerPlayer player, CompoundTag s) {
