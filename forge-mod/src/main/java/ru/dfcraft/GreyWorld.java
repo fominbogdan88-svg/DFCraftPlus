@@ -42,8 +42,8 @@ public final class GreyWorld {
 
     static boolean inside(Player player) { return player.level().dimension().equals(DIMENSION) || player.level().dimension().equals(LEGACY); }
     private static void say(ServerPlayer p, String text) { p.sendSystemMessage(Component.literal(text)); }
-    private static int originX(UUID id) { return ((int)(id.getMostSignificantBits() & 0x3ffffL) - 131072) * 64; }
-    private static int originZ(UUID id) { return ((int)(id.getLeastSignificantBits() & 0x3ffffL) - 131072) * 64; }
+    private static int originX(UUID id) { return PlotAllocator.originX(id); }
+    private static int originZ(UUID id) { return PlotAllocator.originZ(id); }
     private static BlockPos pos(ServerPlayer p, int x, int y, int z) {
         return new BlockPos(originX(p.getUUID()) + x, y, originZ(p.getUUID()) + z);
     }
@@ -165,6 +165,7 @@ public final class GreyWorld {
     }
 
     private static void enter(ServerPlayer p, CompoundTag state) {
+        PlotAllocator.note(p.getUUID());
         ServerLevel grey = p.getServer().getLevel(DIMENSION);
         if (grey == null) return;
         state.putString("returnDimension", p.level().dimension().location().toString());

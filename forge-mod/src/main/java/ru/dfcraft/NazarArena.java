@@ -37,8 +37,8 @@ public final class NazarArena {
     private static final ResourceKey<Level> DIMENSION = ResourceKey.create(Registries.DIMENSION,
         ResourceLocation.fromNamespaceAndPath("dfcraft", "nazar_arena"));
     static boolean inside(Player p) { return p.level().dimension().equals(DIMENSION); }
-    private static int ox(UUID id) { return ((int)(id.getMostSignificantBits() & 0x3ffffL) - 131072) * 64; }
-    private static int oz(UUID id) { return ((int)(id.getLeastSignificantBits() & 0x3ffffL) - 131072) * 64; }
+    private static int ox(UUID id) { return PlotAllocator.originX(id); }
+    private static int oz(UUID id) { return PlotAllocator.originZ(id); }
     private static BlockPos pos(UUID host, int x, int y, int z) { return NazarDachaBuilder.pos(host, x, y, z); }
     private static void say(ServerPlayer p, String s) { p.sendSystemMessage(Component.literal(s)); }
     private static boolean near(ServerPlayer p, BlockPos b) {
@@ -61,6 +61,7 @@ public final class NazarArena {
             .withStyle(style -> style.withClickEvent(new ClickEvent(ClickEvent.Action.RUN_COMMAND, "/batyok start")))));
     }
     private static void build(ServerLevel level, UUID host) {
+        PlotAllocator.note(host);
         NazarDachaBuilder.build(level, host);
     }
     private static boolean rememberAndMove(ServerPlayer p, ServerLevel arena, UUID host, UUID bossId) {

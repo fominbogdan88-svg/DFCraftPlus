@@ -26,8 +26,8 @@ public final class NazarDachaBuilder {
 
     private NazarDachaBuilder() { }
 
-    private static int ox(UUID id) { return ((int) (id.getMostSignificantBits() & 0x3ffffL) - 131072) * 64; }
-    private static int oz(UUID id) { return ((int) (id.getLeastSignificantBits() & 0x3ffffL) - 131072) * 64; }
+    private static int ox(UUID id) { return PlotAllocator.originX(id); }
+    private static int oz(UUID id) { return PlotAllocator.originZ(id); }
 
     public static BlockPos pos(UUID host, int x, int y, int z) {
         return new BlockPos(ox(host) + x, y, oz(host) + z);
