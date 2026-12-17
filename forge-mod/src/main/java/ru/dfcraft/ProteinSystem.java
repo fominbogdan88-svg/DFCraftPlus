@@ -19,6 +19,14 @@ public final class ProteinSystem {
 
     public static void tick(ServerPlayer player, CompoundTag state) {
         int grams = NutritionSystem.proteinGrams(state);
+
+        // Metabolism: above the "high" threshold protein burns off 1 g per 20 s.
+        // Reaching 200 g and exploding now requires deliberately topping up, not just waiting.
+        if (grams > NutritionSystem.HIGH_PROTEIN_GRAMS && player.tickCount % 400 == 0
+            && NutritionSystem.spendProtein(player, 1)) {
+            grams = NutritionSystem.proteinGrams(state);
+        }
+
         if (!state.contains("proteinSyncedGrams") || state.getInt("proteinSyncedGrams") != grams) {
             state.putInt("proteinSyncedGrams", grams);
             applyAttributes(player, grams);

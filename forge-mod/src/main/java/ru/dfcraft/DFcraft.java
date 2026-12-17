@@ -88,14 +88,11 @@ public final class DFcraft {
     private static final int SOURCE_TOLERANCE_MAX = 75;
     private static final int SOURCE_TOLERANCE_PER_REWARD = 5;
     private static final long SOURCE_TOLERANCE_RECOVERY_MS = 60_000L;
-    private static final int DOPAMINE_GAIN_MULTIPLIER_NUMERATOR = 5;
-    private static final int DOPAMINE_GAIN_MULTIPLIER_DENOMINATOR = 2;
+    /** Fixed-point scale for config multipliers (2.5x -> 250 / 100). */
+    private static final int RATE_SCALE = 100;
     private static final int SUGAR_EFFECT_DURATION_MULTIPLIER = 5;
-    private static final int ADDICTION_GAIN_RATE_NUMERATOR = 5;
-    private static final int ADDICTION_GAIN_RATE_DENOMINATOR = 3;
     private static final ResourceLocation LOW_POTASSIUM_SCALE_MODIFIER =
         ResourceLocation.fromNamespaceAndPath(ID, "low_potassium_player_scale");
-    private static final int DOPAMINE_DECAY_SPEED_MULTIPLIER = 2;
     private static final int PODIK_RECOVERY_PENALTY_SECONDS = 300;
     private static final int NAZAR_POD_DOPAMINE_BASE = 10;
     private static final int NAZAR_POD_ADDICTION_BASE = 4;
@@ -108,7 +105,7 @@ public final class DFcraft {
     private static final int HAPPINESS_BAR_MAX_SECONDS = 300;
     private static final int PROTEIN_OVERLOAD_DURATION_TICKS = 120 * 20;
     private static final int PROTEIN_OVERLOAD_WARNING_TICKS = 30 * 20;
-    private static final float PROTEIN_OVERLOAD_EXPLOSION_POWER = 12.0f;
+    private static final float PROTEIN_OVERLOAD_EXPLOSION_POWER = 5.0f;
     private static final int DOUBLE_WHOPPER_SPAM_LIMIT = 8;
     private static final long DOUBLE_WHOPPER_SPAM_WINDOW_MS = 30_000L;
     private static final long DOUBLE_WHOPPER_MUTE_MS = 600_000L;
@@ -352,16 +349,23 @@ public final class DFcraft {
         p.sendSystemMessage(Component.literal("Возьмите телефон в руку и нажмите ПКМ, чтобы открыть меню."));
     }
 
+    private static int dopamineGainNumerator() {
+        return (int) Math.round(ServerConfig.dopamineGainMultiplier() * RATE_SCALE);
+    }
+
+    private static int addictionGainNumerator() {
+        return (int) Math.round(ServerConfig.addictionGainMultiplier() * RATE_SCALE);
+    }
+
     private static void addAddiction(CompoundTag s, int amount) {
         if (amount <= 0) return;
         int current = Math.clamp(s.getInt("addiction"), 0, 100);
-        int remainder = Math.clamp(s.getInt("addictionGainRemainder"), 0,
-            ADDICTION_GAIN_RATE_DENOMINATOR - 1);
-        long scaled = (long)amount * ADDICTION_GAIN_RATE_NUMERATOR + remainder;
-        int increase = (int)Math.min(100L, scaled / ADDICTION_GAIN_RATE_DENOMINATOR);
+        int remainder = Math.clamp(s.getInt("addictionGainRemainder"), 0, RATE_SCALE - 1);
+        long scaled = (long) amount * addictionGainNumerator() + remainder;
+        int increase = (int) Math.min(100L, scaled / RATE_SCALE);
         int next = Math.min(100, current + increase);
         s.putInt("addiction", next);
-        s.putInt("addictionGainRemainder", next >= 100 ? 0 : (int)(scaled % ADDICTION_GAIN_RATE_DENOMINATOR));
+        s.putInt("addictionGainRemainder", next >= 100 ? 0 : (int) (scaled % RATE_SCALE));
         // Keep clearing the unused fraction key left by older builds.
         s.putInt("addictionFraction", 0);
     }
@@ -383,8 +387,7 @@ public final class DFcraft {
     }
 
     private static int addToleratedDopamine(CompoundTag s, String source, int requested) {
-        return addToleratedDopamine(s, source, requested,
-            DOPAMINE_GAIN_MULTIPLIER_NUMERATOR, DOPAMINE_GAIN_MULTIPLIER_DENOMINATOR);
+        return addToleratedDopamine(s, source, requested, dopamineGainNumerator(), RATE_SCALE);
     }
 
     private static int addToleratedDopamine(CompoundTag s, String source, int requested,
@@ -466,8 +469,7 @@ public final class DFcraft {
         s.putInt("cooldown", cooldown);
         message(p, s.getBoolean("freedom") || (s.getBoolean("diBargain") && !octopus)
             ? "Приложение завершено без дофамина."
-            : (long)actual * DOPAMINE_GAIN_MULTIPLIER_DENOMINATOR <
-                (long)dopamine * DOPAMINE_GAIN_MULTIPLIER_NUMERATOR
+            : (long)actual * RATE_SCALE < (long)dopamine * dopamineGainNumerator()
                 ? "Получен заряд с толерантностью: +" + actual
                 : "Получен заряд: +" + actual);
     }
@@ -1392,6 +1394,7 @@ public final class DFcraft {
         if (!(event.getEntity() instanceof ServerPlayer p)) return;
         CompoundTag s = state(p);
         s.remove("potassiumWidthSyncedMg");
+        s.remove("proteinSyncedGrams"); // transient attribute modifiers are lost on relog/respawn
         stopTikTokFeed(s);
         stopYouTubePlayback(s);
         expireDanilaPod(p, s, false);
@@ -1521,6 +1524,7 @@ public final class DFcraft {
         if (dependency != null) dependency.removeAllPlayers();
         CompoundTag s = state(p);
         s.remove("potassiumWidthSyncedMg");
+        s.remove("proteinSyncedGrams"); // transient attribute modifiers are lost on relog/respawn
         updateAddictionBar(p, s);
         PhoneNetwork.sync(p);
     }
@@ -2048,7 +2052,7 @@ public final class DFcraft {
         player.sendSystemMessage(Component.literal("Избыток белка достиг критического уровня!"));
         ServerLevel level = (ServerLevel)player.level();
         level.explode(player, player.getX(), player.getY() + player.getBbHeight() * 0.5, player.getZ(),
-            PROTEIN_OVERLOAD_EXPLOSION_POWER, Level.ExplosionInteraction.TNT);
+            PROTEIN_OVERLOAD_EXPLOSION_POWER, Level.ExplosionInteraction.MOB); // MOB = учитывает gamerule mobGriefing
         if (!player.isDeadOrDying()) player.hurt(player.damageSources().generic(), 1_000.0f);
         return true;
     }
@@ -2177,7 +2181,7 @@ public final class DFcraft {
             && !hasPhone(p) && !DigitalDetoxSafeBlock.isLocked(s)) {
             // Twenty server ticks per second: lose one point every two ticks (0.1 s)
             // while the phone is absent, unless safely locked in the Digital Detox Safe.
-            if ((ticks & 1) == 0) s.putInt("dopamine", Math.max(0, s.getInt("dopamine") - 1));
+            if (ticks % ServerConfig.noPhoneDrainTicks() == 0) s.putInt("dopamine", Math.max(0, s.getInt("dopamine") - 1));
         }
         if (ticks % 20 != 0) return;
         PhoneBatteryService.tickSecond(p, s);
@@ -2442,6 +2446,7 @@ public final class DFcraft {
             data.putLong(DANILA_POD_EXPIRY_TAG, expiresAt);
         });
         if (!player.getInventory().add(pod)) {
+            DanilaService.refundBrew(player);
             message(player, "Освободите место в инвентаре, чтобы получить Подик Данила.");
             return 0;
         }
