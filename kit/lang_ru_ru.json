@@ -1,0 +1,20 @@
+{
+  "item.dfcraft.sandevistan": "Сандевистан",
+  "item.dfcraft.sandevistan.tooltip1": "Нейроускоритель в позвоночнике. Имплант в слот нагрудника.",
+  "item.dfcraft.sandevistan.tooltip2": "V — 10 с: скорость, атака, шаг, замедление времени вокруг.",
+  "item.dfcraft.sandevistan.tooltip3": "Перезарядка 45 с. Частые включения повышают жар — риск киберпсихоза.",
+  "effect.dfcraft.sandevistan": "Сандевистан",
+  "key.dfcraft.sandevistan": "Сандевистан (вкл/выкл)",
+  "sandevistan.ability.time_dilation": "Дилатация времени",
+  "sandevistan.ability.time_dilation.desc": "Все живые существа и чужие снаряды в радиусе 24 блоков замедляются. Вы остаётесь в обычном времени.",
+  "sandevistan.ability.afterimage": "Послеобразы",
+  "sandevistan.ability.afterimage.desc": "Пока имплант активен, за вами остаются бирюзово-зелёные силуэты, которые тают за 0,7 с.",
+  "sandevistan.ability.overclock": "Нейроразгон",
+  "sandevistan.ability.overclock.desc": "Скорость, скорость атаки, высота шага и защита от падения на время активации.",
+  "sandevistan.ability.kinetic_strike": "Кинетический удар",
+  "sandevistan.ability.kinetic_strike.desc": "Урон в ближнем бою растёт со скоростью бега — до +60 %.",
+  "sandevistan.ability.kill_extend": "Жатва",
+  "sandevistan.ability.kill_extend.desc": "Каждое убийство во время активации продлевает эффект на 2 секунды.",
+  "sandevistan.ability.overload": "Перегрузка",
+  "sandevistan.ability.overload.desc": "После отката идёт кровь из носа. Чем чаще включаете за 5 минут, тем тяжелее: тошнота, затем урон."
+}

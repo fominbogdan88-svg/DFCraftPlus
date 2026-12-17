@@ -133,14 +133,14 @@ public class KarinaEntity extends PathfinderMob {
                 if (player.isShiftKeyDown()) {
                     setFollowTarget(player.getUUID());
                     setSitting(false);
-                    player.displayClientMessage(Component.literal(companionName() + " теперь следует за вами."), true);
+                    player.displayClientMessage(Component.translatable("dfcraft.auto.s_teper_sleduet_za_vami", companionName()), true);
                 } else {
                     boolean sit = !isSitting();
                     setSitting(sit);
                     if (!sit) setFollowTarget(player.getUUID());
-                    player.displayClientMessage(Component.literal(sit
-                        ? companionName() + " села. Нажмите палкой ещё раз, чтобы она встала; Shift + ПКМ назначает цель следования."
-                        : companionName() + " встала и следует за вами."), true);
+                    player.displayClientMessage(sit
+                        ? Component.translatable("dfcraft.auto.pet_sat_down", companionName())
+                        : Component.translatable("dfcraft.auto.pet_stood_up", companionName()), true);
                 }
             }
             return InteractionResult.sidedSuccess(level().isClientSide);
@@ -152,7 +152,7 @@ public class KarinaEntity extends PathfinderMob {
         loadPersistentState();
         boolean shawarma = stack.is(DFcraft.SHAWARMA.get());
         if (foodLevel() >= MAX_FOOD && !shawarma) {
-            player.displayClientMessage(Component.literal(companionName() + " уже сыта."), true);
+            player.displayClientMessage(Component.translatable("dfcraft.auto.s_uzhe_syta", companionName()), true);
             return;
         }
         if (foodLevel() < MAX_FOOD) {
@@ -163,13 +163,13 @@ public class KarinaEntity extends PathfinderMob {
         if (!player.getAbilities().instabuild) stack.shrink(1);
         if (foodLevel() > LOW_FOOD) getPersistentData().putInt(SHOUT_COOLDOWN_KEY, 0);
         level().playSound(null, blockPosition(), SoundEvents.PLAYER_BURP, SoundSource.NEUTRAL, 0.45f, 1.05f);
-        player.displayClientMessage(Component.literal("Вы покормили " + companionName() + ": " + foodLevel() + "/" + MAX_FOOD + "."), true);
+        player.displayClientMessage(Component.translatable("dfcraft.auto.vy_pokormili_s_s_s", companionName(), foodLevel(), MAX_FOOD), true);
     }
 
     private static boolean isStick(ItemStack stack) {
         if (stack.is(Items.STICK)) return true;
         var id = ForgeRegistries.ITEMS.getKey(stack.getItem());
-        return id != null && (id.getPath().endsWith("_stick") || id.getPath().contains("stick"));
+        return id != null && (id.getPath().endsWith("_stick") || id.getPath().contains(DfKeys.STICK));
     }
 
     @Override public boolean hurt(DamageSource source, float amount) {
@@ -229,7 +229,7 @@ public class KarinaEntity extends PathfinderMob {
 
     private void shoutForFood(ServerLevel server) {
         server.playSound(null, blockPosition(), SoundEvents.GHAST_SCREAM, SoundSource.NEUTRAL, 0.7f, 1.1f);
-        Component shout = Component.literal("НАЗАР ПРИГОТОВЬ ЖРАТЬ");
+        Component shout = Component.translatable("dfcraft.karina.dinner");
         for (ServerPlayer player : server.players()) {
             if (player.distanceToSqr(this) <= 32.0 * 32.0) player.sendSystemMessage(shout);
         }

@@ -31,21 +31,18 @@ public final class FamilyService {
         CompoundTag data = companion.getPersistentData();
         long now = level.getGameTime();
         if (data.hasUUID(ACTIVE_SON_KEY) || data.getLong(BIRTH_DUE_KEY) > now) {
-            player.displayClientMessage(Component.literal(companion.companionName() +
-                " сейчас занята заботой о сыне."), true);
+            player.displayClientMessage(Component.translatable("dfcraft.auto.s_seychas_zanyata_zabotoy_o_syne", companion.companionName()), true);
             return;
         }
         if (data.hasUUID(PENDING_PLAYER_KEY) && data.getLong(PENDING_EXPIRES_KEY) > now) {
-            player.displayClientMessage(Component.literal(companion.companionName() +
-                " уже ждёт, пока её партнёр съест шаурму."), true);
+            player.displayClientMessage(Component.translatable("dfcraft.auto.s_uzhe_zhdet_poka_ee_partner_ses", companion.companionName()), true);
             return;
         }
 
         data.putUUID(PENDING_PLAYER_KEY, player.getUUID());
         data.putLong(PENDING_EXPIRES_KEY, now + PAIRING_WINDOW_TICKS);
         companion.setFollowTarget(player.getUUID());
-        player.displayClientMessage(Component.literal("Вы угостили " + companion.companionName() +
-            " шаурмой. Съешьте ещё одну в течение минуты, чтобы началось событие."), true);
+        player.displayClientMessage(Component.translatable("dfcraft.auto.vy_ugostili_s_shaurmoy_seshte_es", companion.companionName()), true);
     }
 
     /** Called only after Minecraft confirms the player has actually eaten the shawarma. */
@@ -70,8 +67,7 @@ public final class FamilyService {
             }
         }
         if (selected == null) {
-            player.displayClientMessage(Component.literal(
-                "Сначала угостите спутницу шаурмой, затем съешьте свою порцию в течение минуты рядом с ней."), true);
+            player.displayClientMessage(Component.translatable("dfcraft.auto.snachala_ugostite_sputnicu_shaur"), true);
             return;
         }
 
@@ -81,8 +77,7 @@ public final class FamilyService {
         data.putUUID(PARTNER_PLAYER_KEY, player.getUUID());
         data.putLong(BIRTH_DUE_KEY, now + BIRTH_DELAY_TICKS);
         data.remove(BIRTH_WAITING_NOTICE_KEY);
-        player.displayClientMessage(Component.literal("Шаурма принята. Через несколько секунд у " +
-            selected.companionName() + " родится сын."), true);
+        player.displayClientMessage(Component.translatable("dfcraft.auto.shaurma_prinyata_cherez_neskolko", selected.companionName()), true);
     }
 
     /** Server-ticked from the shared Karina/Momo companion base class. */
@@ -97,9 +92,7 @@ public final class FamilyService {
             data.remove(PENDING_PLAYER_KEY);
             data.remove(PENDING_EXPIRES_KEY);
             ServerPlayer player = level.getServer().getPlayerList().getPlayer(playerId);
-            if (player != null) player.displayClientMessage(Component.literal(
-                "Время для шаурмы истекло. Попробуйте снова: угостите " + companion.companionName() +
-                    " и затем съешьте свою порцию."), true);
+            if (player != null) player.displayClientMessage(Component.translatable("dfcraft.auto.vremya_dlya_shaurmy_isteklo_popr", companion.companionName()), true);
         }
 
         long birthDue = data.getLong(BIRTH_DUE_KEY);
@@ -119,12 +112,11 @@ public final class FamilyService {
         ServerPlayer player = playerId == null ? null : level.getServer().getPlayerList().getPlayer(playerId);
         if (player == null) return;
         data.putBoolean(BIRTH_WAITING_NOTICE_KEY, true);
-        player.displayClientMessage(Component.literal("Рождение задерживается: рядом с " +
-            parent.companionName() + " пока нет свободного места. Сын появится, когда место найдётся."), true);
+        player.displayClientMessage(Component.translatable("dfcraft.auto.rozhdenie_zaderzhivaetsya_ryadom", parent.companionName()), true);
     }
 
     private static boolean spawnSon(KarinaEntity parent, ServerLevel level) {
-        SonEntity son = DFcraft.SON.get().create(level);
+        SonEntity son = ModEntities.SON.get().create(level);
         if (son == null) return false;
         son.setParent(parent);
         if (findChildSpawn(level, parent.blockPosition(), son, parent.getYRot()) == null ||
@@ -140,8 +132,7 @@ public final class FamilyService {
         data.remove(BIRTH_WAITING_NOTICE_KEY);
         if (parentPlayer != null) {
             ServerPlayer player = level.getServer().getPlayerList().getPlayer(parentPlayer);
-            if (player != null) player.displayClientMessage(Component.literal(
-                "У " + parent.companionName() + " родился маленький сын. Он останется рядом ненадолго."), false);
+            if (player != null) player.displayClientMessage(Component.translatable("dfcraft.auto.u_s_rodilsya_malenkiy_syn_on_ost", parent.companionName()), false);
         }
         level.playSound(null, son.blockPosition(), net.minecraft.sounds.SoundEvents.PLAYER_LEVELUP,
             net.minecraft.sounds.SoundSource.NEUTRAL, 0.45f, 1.3f);
@@ -215,8 +206,7 @@ public final class FamilyService {
         data.remove(PARTNER_PLAYER_KEY);
         if (partnerId != null) {
             ServerPlayer player = level.getServer().getPlayerList().getPlayer(partnerId);
-            if (player != null) player.displayClientMessage(Component.literal(parent.companionName() +
-                " потеряла сына."), false);
+            if (player != null) player.displayClientMessage(Component.translatable("dfcraft.auto.s_poteryala_syna", parent.companionName()), false);
         }
     }
 
@@ -235,8 +225,7 @@ public final class FamilyService {
         if (partnerId != null) {
             ServerPlayer player = level.getServer().getPlayerList().getPlayer(partnerId);
             if (player != null) {
-                player.displayClientMessage(Component.literal("Чудо! Сын " + parent.companionName() +
-                    " выжил (шанс 20%) и остался с вами! +15 дофамина, +100 опыта и +50 Хайпкоинов."), false);
+                player.displayClientMessage(Component.translatable("dfcraft.auto.chudo_syn_s_vyzhil_shans_20_i_os", parent.companionName()), false);
                 net.minecraft.world.entity.ExperienceOrb.award(level, player.position(), 100);
                 DFcraft.naturalReward(player, 12);
                 YouthSystems.addHypeCoins(player, 50);

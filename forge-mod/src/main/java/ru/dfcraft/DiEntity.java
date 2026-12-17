@@ -53,7 +53,7 @@ public final class DiEntity extends PathfinderMob {
         if (!approaching || watchedPlayer == null || tickCount % 10 != 0) return;
         ServerPlayer target = server.getServer().getPlayerList().getPlayer(watchedPlayer);
         if (target == null || target.level() != level() || !target.isAlive() ||
-            target.isSpectator() || DFcraft.state(target).getInt("dopamine") > 15) {
+            target.isSpectator() || DFcraft.state(target).getInt(DfKeys.DOPAMINE) > 15) {
             getNavigation().stop();
             return;
         }

@@ -14,13 +14,13 @@ public final class DfState {
 
     public CompoundTag raw() { return tag; }
 
-    public int dopamine() { return Math.clamp(tag.getInt("dopamine"), 0, 100); }
-    public void setDopamine(int value) { tag.putInt("dopamine", Math.clamp(value, 0, 100)); }
+    public int dopamine() { return Math.clamp(tag.getInt(DfKeys.DOPAMINE), 0, 100); }
+    public void setDopamine(int value) { tag.putInt(DfKeys.DOPAMINE, Math.clamp(value, 0, 100)); }
 
-    public int addiction() { return Math.clamp(tag.getInt("addiction"), 0, 100); }
-    public void setAddiction(int value) { tag.putInt("addiction", Math.clamp(value, 0, 100)); }
+    public int addiction() { return Math.clamp(tag.getInt(DfKeys.ADDICTION), 0, 100); }
+    public void setAddiction(int value) { tag.putInt(DfKeys.ADDICTION, Math.clamp(value, 0, 100)); }
 
-    public boolean freedom() { return tag.getBoolean("freedom"); }
-    public boolean diBargain() { return tag.getBoolean("diBargain"); }
-    public boolean happinessActive() { return tag.getInt("sugarVisionSeconds") > 0; }
+    public boolean freedom() { return tag.getBoolean(DfKeys.FREEDOM); }
+    public boolean diBargain() { return tag.getBoolean(DfKeys.DI_BARGAIN); }
+    public boolean happinessActive() { return tag.getInt(DfKeys.SUGAR_VISION_SECONDS) > 0; }
 }

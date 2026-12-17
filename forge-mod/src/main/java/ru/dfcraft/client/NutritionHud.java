@@ -67,11 +67,11 @@ public final class NutritionHud {
         pose.pushPose();
         pose.translate(width / 2.0, height / 2.0 - 22.0, 0.0);
         pose.scale(1.8f, 1.8f, 1.0f);
-        graphics.drawCenteredString(mc.font, Component.literal("ВЫСОКИЙ УРОВЕНЬ БЕЛКА"), 0, 0,
+        graphics.drawCenteredString(mc.font, Component.translatable("dfcraft.hud.high_protein"), 0, 0,
             bright ? 0xffffffff : 0xffffc7d0);
         pose.popPose();
         graphics.drawCenteredString(mc.font,
-            Component.literal("Подойдите к спутнице, посадите её палкой и нажмите G."),
+            Component.translatable("dfcraft.hud.pet_hint"),
             width / 2, height / 2 + 16, 0xffffffff);
     }
 }

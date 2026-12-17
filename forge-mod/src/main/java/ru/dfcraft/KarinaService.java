@@ -28,7 +28,7 @@ public final class KarinaService {
         BlockPos spawn = findSafePosition(level, target);
         if (spawn == null) return;
 
-        KarinaEntity karina = DFcraft.KARINA.get().create(level);
+        KarinaEntity karina = ModEntities.KARINA.get().create(level);
         if (karina == null) return;
         karina.setFollowTarget(target.getUUID());
         karina.moveTo(spawn.getX() + 0.5, spawn.getY(), spawn.getZ() + 0.5, target.getYRot(), 0.0f);

@@ -24,7 +24,7 @@ public final class TestCommands {
         var state = DFcraft.state(player);
         int result = Math.clamp((add ? state.getInt(key) : 0) + amount, 0, 100);
         state.putInt(key, result);
-        if (key.equals("dopamine") && result == 0) state.putInt("diProtection", 0);
+        if (key.equals("dopamine") && result == 0) state.putInt(DfKeys.DI_PROTECTION, 0);
         PhoneNetwork.sync(player);
         source.sendSuccess(() -> Component.literal(player.getGameProfile().getName() + ": " + key + " = " + result), false);
         return 1;
@@ -33,28 +33,24 @@ public final class TestCommands {
         var s = DFcraft.state(player);
         MomoTaxiService.TaxiView taxi = MomoTaxiService.view(player);
         String taxiStatus = taxi.active() ? ", Момо такси: X=" + taxi.x() + ", Z=" + taxi.z() : "";
-        int happinessSeconds = Math.clamp(s.getInt("sugarVisionSeconds"), 0, 300);
+        int happinessSeconds = Math.clamp(s.getInt(DfKeys.SUGAR_VISION_SECONDS), 0, 300);
         String happinessStatus = happinessSeconds > 0
             ? ", счастье " + Math.round(happinessSeconds / 3.0f) + "% (" + happinessSeconds + " с)"
             : ", счастье неактивно";
-        String mamoStatus = s.getBoolean("mamoTaskActive")
-            ? ", задание Мамо " + s.getInt("mamoTaskSeconds") + " с"
-            : s.getBoolean("mamoPunished") ? ", Мамо ждёт извинений" : "";
-        source.sendSuccess(() -> Component.literal(player.getGameProfile().getName() + ": дофамин " + s.getInt("dopamine") +
-            happinessStatus + ", голод " + player.getFoodData().getFoodLevel() + "/20, зависимость " + s.getInt("addiction") +
-            ", белок " + NutritionSystem.proteinGrams(s) + " г, K⁺ " + NutritionSystem.potassiumMg(s) +
-            " мг, просмотры " + s.getInt("views") + ", задержка телефона " + s.getInt("cooldown") + " с" +
-            mamoStatus + taxiStatus), false);
+        String mamoStatus = s.getBoolean(DfKeys.MAMO_TASK_ACTIVE)
+            ? ", задание Мамо " + s.getInt(DfKeys.MAMO_TASK_SECONDS) + " с"
+            : s.getBoolean(DfKeys.MAMO_PUNISHED) ? ", Мамо ждёт извинений" : "";
+        source.sendSuccess(() -> Component.translatable("dfcraft.auto.s_dofamin_ss_golod_s_20_zavisimo", player.getGameProfile().getName(), s.getInt(DfKeys.DOPAMINE), happinessStatus, player.getFoodData().getFoodLevel(), s.getInt(DfKeys.ADDICTION), NutritionSystem.proteinGrams(s), NutritionSystem.potassiumMg(s), s.getInt(DfKeys.VIEWS), s.getInt(DfKeys.COOLDOWN), mamoStatus, taxiStatus), false);
         return 1;
     }
     private static int help(CommandSourceStack source) {
         source.sendSuccess(() -> Component.literal("/dfcraft_admin dopamine set <0..100> [player]; /dfcraft_admin dopamine add <-100..100> [player]."), false);
         source.sendSuccess(() -> Component.literal("/dfcraft_admin addiction set <0..100> [player]; /dfcraft_admin addiction add <-100..100> [player]."), false);
         source.sendSuccess(() -> Component.literal("/dfcraft_admin views set <0..100> [player]; /dfcraft_admin views add <-100..100> [player]."), false);
-        source.sendSuccess(() -> Component.literal("Состояние: /dfcraft_admin status [player]; /dfcraft_admin reset_timers [player]; /dfcraft_admin phone."), false);
-        source.sendSuccess(() -> Component.literal("Выход/визуальный тест: /dfcraft_admin escape <player>; /dfcraft_admin lipstick_alert."), false);
-        source.sendSuccess(() -> Component.literal("Момо такси: /dfcraft_admin taxi <X> <Z>; /dfcraft_admin taxi_cancel."), false);
-        source.sendSuccess(() -> Component.literal("Быстрые проверки: /dfcraft_admin test help или /dfcraft_admin test all."), false);
+        source.sendSuccess(() -> Component.translatable("dfcraft.admin.status_help"), false);
+        source.sendSuccess(() -> Component.translatable("dfcraft.admin.exit_tests"), false);
+        source.sendSuccess(() -> Component.translatable("dfcraft.admin.taxi_help"), false);
+        source.sendSuccess(() -> Component.translatable("dfcraft.admin.quick_tests"), false);
         return 1;
     }
     static int resetTimers(CommandSourceStack source, ServerPlayer player) {
@@ -62,49 +58,49 @@ public final class TestCommands {
         for (String key : new String[]{"cooldown", "restCooldown", "foodCooldown", "craftCooldown", "walkCooldown",
                 "sugarCooldown", "sugarRecovery", "sugarConfirmTimer", "doubleWhopperCooldown", "octopusChatCooldown", "surgeCooldown"})
             s.putInt(key, 0);
-        s.remove("doubleWhopperMuteUntilMs");
-        s.remove("doubleWhopperSpamWindowStartMs");
-        s.remove("doubleWhopperSpamAttempts");
-        s.remove("doubleWhopperSpamTimesMs");
-        s.remove("sessions");
-        s.putString("session", ""); s.putInt("sessionTimer", 0);
-        s.putBoolean("spotifyActive", false); s.putBoolean("spotifyPaused", false);
-        s.putInt("spotifyLease", 0); s.putInt("lipstickLease", 0);
+        s.remove(DfKeys.DOUBLE_WHOPPER_MUTE_UNTIL_MS);
+        s.remove(DfKeys.DOUBLE_WHOPPER_SPAM_WINDOW_START_MS);
+        s.remove(DfKeys.DOUBLE_WHOPPER_SPAM_ATTEMPTS);
+        s.remove(DfKeys.DOUBLE_WHOPPER_SPAM_TIMES_MS);
+        s.remove(DfKeys.SESSIONS);
+        s.putString(DfKeys.SESSION, ""); s.putInt(DfKeys.SESSION_TIMER, 0);
+        s.putBoolean(DfKeys.SPOTIFY_ACTIVE, false); s.putBoolean(DfKeys.SPOTIFY_PAUSED, false);
+        s.putInt(DfKeys.SPOTIFY_LEASE, 0); s.putInt(DfKeys.LIPSTICK_LEASE, 0);
         PhoneNetwork.sync(player);
-        source.sendSuccess(() -> Component.literal("Таймеры сброшены: " + player.getGameProfile().getName()), false);
+        source.sendSuccess(() -> Component.translatable("dfcraft.auto.taymery_sbrosheny_s", player.getGameProfile().getName()), false);
         return 1;
     }
     private static int recoverPhone(CommandSourceStack source, ServerPlayer player) {
         var s = DFcraft.state(player);
-        if (s.getBoolean("freedom")) {
-            source.sendFailure(Component.literal("После «Свободы?» телефон больше не выдаётся."));
+        if (s.getBoolean(DfKeys.FREEDOM)) {
+            source.sendFailure(Component.translatable("dfcraft.phone.after_freedom"));
             return 0;
         }
-        if (s.contains("lockedPhoneRecovery")) {
-            source.sendFailure(Component.literal("Телефон уже ожидает возврата. Освободите ячейку инвентаря."));
+        if (s.contains(DfKeys.LOCKED_PHONE_RECOVERY)) {
+            source.sendFailure(Component.translatable("dfcraft.phone.pending_return"));
             return 0;
         }
         boolean hasPhone = player.getInventory().items.stream().anyMatch(stack -> stack.is(DFcraft.PHONE.get())) ||
             player.getOffhandItem().is(DFcraft.PHONE.get()) || player.containerMenu.getCarried().is(DFcraft.PHONE.get());
         if (hasPhone) {
-            source.sendFailure(Component.literal("Телефон уже находится у вас."));
+            source.sendFailure(Component.translatable("dfcraft.phone.already_have"));
             return 0;
         }
         if (!player.getInventory().add(new net.minecraft.world.item.ItemStack(DFcraft.PHONE.get()))) {
-            source.sendFailure(Component.literal("Освободите ячейку инвентаря для телефона."));
+            source.sendFailure(Component.translatable("dfcraft.phone.free_slot"));
             return 0;
         }
-        s.putBoolean("receivedPhone", true);
-        source.sendSuccess(() -> Component.literal("Телефон восстановлен."), false);
+        s.putBoolean(DfKeys.RECEIVED_PHONE, true);
+        source.sendSuccess(() -> Component.translatable("dfcraft.phone.restored"), false);
         return 1;
     }
 
     private static int testHelp(CommandSourceStack source) {
-        source.sendSuccess(() -> Component.literal("/dfcraft_admin test all — комплект, питание, семейный эпизод, спутники, Счастье и 10-секундный постэффект Ди."), false);
+        source.sendSuccess(() -> Component.translatable("dfcraft.admin.test_all"), false);
         source.sendSuccess(() -> Component.literal("test kit; test needs; test crafting; test family; test happiness; test aftermath."), false);
         source.sendSuccess(() -> Component.literal("test spawn <karina|momo|mamo|son>; test arena; test clear; test reset."), false);
-        source.sendSuccess(() -> Component.literal("test needs обнуляет голод, белок и калий; test reset возвращает их к исходным значениям. Эффект aftermath замедляет и постепенно затемняет медиа, а по окончании останавливает активные видео и музыку."), false);
-        source.sendSuccess(() -> Component.literal("Для еды, крафта и семейного события нужен режим Выживание. Такси и LIPSTICK: /dfcraft_admin taxi X Z, taxi_cancel, lipstick_alert. Допамин/зависимость/просмотры: команды set/add. Задания Мамо: /mamo task/status/refuse/apologize."), false);
+        source.sendSuccess(() -> Component.translatable("dfcraft.admin.test_help_extra"), false);
+        source.sendSuccess(() -> Component.translatable("dfcraft.admin.survival_hint"), false);
         return 1;
     }
 
@@ -122,15 +118,14 @@ public final class TestCommands {
         give(player, Items.COOKED_CHICKEN, 6);
         give(player, Items.STICK, 1);
         player.inventoryMenu.broadcastChanges();
-        source.sendSuccess(() -> Component.literal("Выдан комплект: " + items.size() +
-            " предмета DFcraft, ингредиенты шаурмы и материалы заданий Мамо."), false);
+        source.sendSuccess(() -> Component.translatable("dfcraft.auto.vydan_komplekt_s_predmeta_dfcraf", items.size()), false);
         return 1;
     }
 
     private static int testNeeds(CommandSourceStack source, ServerPlayer player) {
         var state = DFcraft.state(player);
-        state.putInt("nutritionProteinGrams", 0);
-        state.putInt("nutritionPotassiumMg", 0);
+        state.putInt(DfKeys.NUTRITION_PROTEIN_GRAMS, 0);
+        state.putInt(DfKeys.NUTRITION_POTASSIUM_MG, 0);
         player.getFoodData().setFoodLevel(0);
         player.getFoodData().setSaturation(0.0f);
         give(player, DFcraft.BANANA.get(), 2);
@@ -138,18 +133,18 @@ public final class TestCommands {
         give(player, Items.STONE, 1);
         player.inventoryMenu.broadcastChanges();
         PhoneNetwork.sync(player);
-        source.sendSuccess(() -> Component.literal("Тест питания подготовлен: голод, белок и калий обнулены; выданы бананы, шаурма и камень для проверки еды из блоков."), false);
+        source.sendSuccess(() -> Component.translatable("dfcraft.admin.needs_setup"), false);
         return 1;
     }
 
     private static int testCrafting(CommandSourceStack source, ServerPlayer player) {
         var state = DFcraft.state(player);
-        state.putInt("nutritionProteinGrams", 20);
+        state.putInt(DfKeys.NUTRITION_PROTEIN_GRAMS, 20);
         give(player, Items.CHICKEN, 1);
         give(player, Items.BREAD, 1);
         player.inventoryMenu.broadcastChanges();
         PhoneNetwork.sync(player);
-        source.sendSuccess(() -> Component.literal("Крафт шаурмы подготовлен: выданы курица и хлеб, белок установлен на 20 г. При успешном крафте ожидаются списание 20 г, Тьма и щит в главной руке на 80 тиков."), false);
+        source.sendSuccess(() -> Component.translatable("dfcraft.admin.shawarma_setup"), false);
         return 1;
     }
 
@@ -163,26 +158,26 @@ public final class TestCommands {
 
     private static int testFamily(CommandSourceStack source, ServerPlayer player) {
         if (prepareFamilyTest(player) == null) {
-            source.sendFailure(Component.literal("Не удалось создать Карину. Проверьте, что рядом есть безопасная поверхность."));
+            source.sendFailure(Component.translatable("dfcraft.karina.spawn_failed"));
             return 0;
         }
-        source.sendSuccess(() -> Component.literal("Семейный тест готов: покормите Карину одной шаурмой, затем съешьте вторую в течение минуты. Рождение сына ожидается через несколько секунд; тестовый сын сам исчезнет через 30 секунд."), false);
+        source.sendSuccess(() -> Component.translatable("dfcraft.admin.family_setup"), false);
         return 1;
     }
 
     private static int testHappiness(CommandSourceStack source, ServerPlayer player) {
         var state = DFcraft.state(player);
-        state.putInt("sugarVisionSeconds", 300);
-        state.putBoolean("happinessBarConverted", false);
+        state.putInt(DfKeys.SUGAR_VISION_SECONDS, 300);
+        state.putBoolean(DfKeys.HAPPINESS_BAR_CONVERTED, false);
         DFcraft.state(player);
         PhoneNetwork.sync(player);
-        source.sendSuccess(() -> Component.literal("Тест счастья включён на 300 секунд: шкала должна показать «Счастье 100%». Сброс: /dfcraft_admin test reset."), false);
+        source.sendSuccess(() -> Component.translatable("dfcraft.admin.happiness"), false);
         return 1;
     }
 
     private static int testAftermath(CommandSourceStack source, ServerPlayer player) {
         PhoneNetwork.startDiAftermath(player, 200);
-        source.sendSuccess(() -> Component.literal("Клиентский постэффект Ди запущен на 10 секунд."), false);
+        source.sendSuccess(() -> Component.translatable("dfcraft.admin.aftermath"), false);
         return 1;
     }
 
@@ -230,7 +225,7 @@ public final class TestCommands {
 
     private static KarinaEntity spawnTestKarina(ServerPlayer player) {
         if (!(player.level() instanceof ServerLevel level)) return null;
-        KarinaEntity entity = DFcraft.KARINA.get().create(level);
+        KarinaEntity entity = ModEntities.KARINA.get().create(level);
         if (entity == null) return null;
         entity.setFollowTarget(player.getUUID());
         return addTestMob(player, entity) ? entity : null;
@@ -238,7 +233,7 @@ public final class TestCommands {
 
     private static MomoEntity spawnTestMomo(ServerPlayer player) {
         if (!(player.level() instanceof ServerLevel level)) return null;
-        MomoEntity entity = DFcraft.MOMO.get().create(level);
+        MomoEntity entity = ModEntities.MOMO.get().create(level);
         if (entity == null) return null;
         entity.setFollowTarget(player.getUUID());
         return addTestMob(player, entity) ? entity : null;
@@ -246,7 +241,7 @@ public final class TestCommands {
 
     private static MamoEntity spawnTestMamo(ServerPlayer player) {
         if (!(player.level() instanceof ServerLevel level)) return null;
-        MamoEntity entity = DFcraft.MAMO.get().create(level);
+        MamoEntity entity = ModEntities.MAMO.get().create(level);
         if (entity == null) return null;
         entity.setTargetPlayer(player.getUUID());
         return addTestMob(player, entity) ? entity : null;
@@ -267,7 +262,7 @@ public final class TestCommands {
         }
         if (parent == null) parent = spawnTestKarina(player);
         if (parent == null) return false;
-        SonEntity son = DFcraft.SON.get().create(level);
+        SonEntity son = ModEntities.SON.get().create(level);
         if (son == null) return false;
         son.setParent(parent);
         return addTestMob(player, son);
@@ -275,7 +270,7 @@ public final class TestCommands {
 
     private static boolean spawnTestSquirrel(ServerPlayer player) {
         if (!(player.level() instanceof ServerLevel level)) return false;
-        SquirrelManEntity boss = DFcraft.SQUIRREL_MAN.get().create(level);
+        SquirrelManEntity boss = ModEntities.SQUIRREL_MAN.get().create(level);
         if (boss == null) return false;
         boss.setHallucinationTarget(player.getUUID());
         return addTestMob(player, boss);
@@ -291,10 +286,10 @@ public final class TestCommands {
             default -> false;
         };
         if (!spawned) {
-            source.sendFailure(Component.literal("Не удалось создать " + type + ". Проверьте, что рядом есть безопасная поверхность."));
+            source.sendFailure(Component.translatable("dfcraft.auto.ne_udalos_sozdat_s_proverte_chto", type));
             return 0;
         }
-        source.sendSuccess(() -> Component.literal("Тестовая сущность создана: " + type + ". Её можно удалить командой /dfcraft_admin test clear."), false);
+        source.sendSuccess(() -> Component.translatable("dfcraft.auto.testovaya_suschnost_sozdana_s_ee", type), false);
         return 1;
     }
 
@@ -303,18 +298,18 @@ public final class TestCommands {
         player.level().getEntitiesOfClass(Mob.class, player.getBoundingBox().inflate(64.0),
             mob -> mob.getPersistentData().getBoolean(DEBUG_SPAWN_KEY))
             .forEach(mob -> { mob.discard(); removed[0]++; });
-        source.sendSuccess(() -> Component.literal("Удалено тестовых сущностей поблизости: " + removed[0] + "."), false);
+        source.sendSuccess(() -> Component.translatable("dfcraft.auto.udaleno_testovyh_suschnostey_pob", removed[0]), false);
         return 1;
     }
 
     private static int resetTestState(CommandSourceStack source, ServerPlayer player) {
         var state = DFcraft.state(player);
-        state.putInt("sugarVisionSeconds", 0);
-        state.putBoolean("happinessBarConverted", false);
-        state.putInt("dopamine", 60);
-        state.putInt("dopamineDrainSeconds", 0);
-        state.putInt("nutritionProteinGrams", NutritionSystem.INITIAL_PROTEIN_GRAMS);
-        state.putInt("nutritionPotassiumMg", NutritionSystem.INITIAL_POTASSIUM_MG);
+        state.putInt(DfKeys.SUGAR_VISION_SECONDS, 0);
+        state.putBoolean(DfKeys.HAPPINESS_BAR_CONVERTED, false);
+        state.putInt(DfKeys.DOPAMINE, 60);
+        state.putInt(DfKeys.DOPAMINE_DRAIN_SECONDS, 0);
+        state.putInt(DfKeys.NUTRITION_PROTEIN_GRAMS, NutritionSystem.INITIAL_PROTEIN_GRAMS);
+        state.putInt(DfKeys.NUTRITION_POTASSIUM_MG, NutritionSystem.INITIAL_POTASSIUM_MG);
         player.getFoodData().setFoodLevel(20);
         player.getFoodData().setSaturation(5.0f);
         resetTimers(source, player);
@@ -323,18 +318,18 @@ public final class TestCommands {
         player.level().getEntitiesOfClass(Mob.class, player.getBoundingBox().inflate(64.0),
             mob -> mob.getPersistentData().getBoolean(DEBUG_SPAWN_KEY))
             .forEach(mob -> { mob.discard(); removed[0]++; });
-        source.sendSuccess(() -> Component.literal("Тестовый сброс выполнен: голод полон, шкалы восстановлены до исходных значений, тестовые сущности удалены (" + removed[0] + ")."), false);
+        source.sendSuccess(() -> Component.translatable("dfcraft.auto.testovyy_sbros_vypolnen_golod_po", removed[0]), false);
         return 1;
     }
 
     private static int testArena(CommandSourceStack source, ServerPlayer player) {
         int result = NazarArena.startForTesting(player);
         if (result != 1) {
-            source.sendFailure(Component.literal("Не удалось открыть арену. Проверьте, что вы живы, в обычном измерении и не участвуете в другом бою."));
+            source.sendFailure(Component.translatable("dfcraft.nazar.open_failed"));
             return 0;
         }
-        DFcraft.state(player).putBoolean("nazarFromMamo", false);
-        source.sendSuccess(() -> Component.literal("Тестовая арена запущена; требования зависимости и первого приглашения пропущены. Выход без награды: /dfcraft_admin escape wendis."), false);
+        DFcraft.state(player).putBoolean(DfKeys.NAZAR_FROM_MAMO, false);
+        source.sendSuccess(() -> Component.translatable("dfcraft.admin.arena_started"), false);
         return 1;
     }
 
@@ -347,20 +342,25 @@ public final class TestCommands {
         if (spawnTestMomo(player) != null) spawned++;
         if (spawnTestMamo(player) != null) spawned++;
         var state = DFcraft.state(player);
-        state.putInt("sugarVisionSeconds", 300);
-        state.putBoolean("happinessBarConverted", false);
+        state.putInt(DfKeys.SUGAR_VISION_SECONDS, 300);
+        state.putBoolean(DfKeys.HAPPINESS_BAR_CONVERTED, false);
         DFcraft.state(player);
         PhoneNetwork.sync(player);
         PhoneNetwork.startDiAftermath(player, 200);
         final int spawnedCount = spawned;
-        source.sendSuccess(() -> Component.literal("Smoke test готов: " + spawnedCount +
-            " тестовых сущностей; выданы предметы/еда, питание обнулено, Счастье 100% и запущен эффект Ди на 10 секунд. Для семейного события накормите Карину шаурмой, затем съешьте вторую порцию. /dfcraft_admin test arena запускает бой с Батёком."), false);
+        source.sendSuccess(() -> Component.translatable("dfcraft.auto.smoke_test_gotov_s_testovyh_susc", spawnedCount), false);
         return 1;
     }
 
     @SubscribeEvent public void register(RegisterCommandsEvent event) {
         var root = Commands.literal("dfcraft_admin").requires(OwnerAccess::allowed);
         root.then(Commands.literal("help").executes(c -> help(c.getSource())));
+        if (!ServerConfig.debugCommands()) {
+            // Test commands hand out items and spawn entities: they stay invisible unless the server
+            // owner turns them on in the config (debugCommands=true).
+            event.getDispatcher().register(root);
+            return;
+        }
         var test = Commands.literal("test").executes(c -> testHelp(c.getSource()));
         test.then(Commands.literal("help").executes(c -> testHelp(c.getSource())));
         test.then(Commands.literal("all").executes(c -> testAll(c.getSource(), c.getSource().getPlayerOrException())));
@@ -430,7 +430,7 @@ public final class TestCommands {
         root.then(Commands.literal("lipstick_alert").executes(c -> {
             ServerPlayer player = c.getSource().getPlayerOrException();
             PhoneNetwork.lipstickAlert(player, 60);
-            c.getSource().sendSuccess(() -> Component.literal("Тест полноэкранного предупреждения LIPSTICK запущен на 3 секунды."), false);
+            c.getSource().sendSuccess(() -> Component.translatable("dfcraft.admin.lipstick_alert"), false);
             return 1;
         }));
         root.then(Commands.literal("taxi")

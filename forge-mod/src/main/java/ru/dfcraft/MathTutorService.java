@@ -32,22 +32,22 @@ public final class MathTutorService {
         CompoundTag s = DFcraft.state(player);
         String reason = skipReason(player);
         if (reason != null) {
-            if (s.getBoolean("mathCallActive")) {
+            if (s.getBoolean(DfKeys.MATH_CALL_ACTIVE)) {
                 logSkip(player, reason);
-                s.putBoolean("mathCallActive", false);
-                s.putInt("mathCallTimeLeft", 0);
+                s.putBoolean(DfKeys.MATH_CALL_ACTIVE, false);
+                s.putInt(DfKeys.MATH_CALL_TIME_LEFT, 0);
             }
             return;
         }
-        if (s.getBoolean("freedom") || GreyWorld.inside(player) || NazarArena.inside(player)
+        if (s.getBoolean(DfKeys.FREEDOM) || GreyWorld.inside(player) || NazarArena.inside(player)
             || !DFcraft.hasPhone(player) || !PhoneBatteryService.hasPower(player)
             || player.isCreative() || player.isSpectator()) {
             return;
         }
 
-        if (s.getBoolean("mathCallActive")) {
-            int left = s.getInt("mathCallTimeLeft") - 1;
-            s.putInt("mathCallTimeLeft", Math.max(0, left));
+        if (s.getBoolean(DfKeys.MATH_CALL_ACTIVE)) {
+            int left = s.getInt(DfKeys.MATH_CALL_TIME_LEFT) - 1;
+            s.putInt(DfKeys.MATH_CALL_TIME_LEFT, Math.max(0, left));
             if (left % 5 == 0 && left > 0) {
                 PhoneAppsService.playRingtone(player, s, 1.15f);
             }
@@ -57,33 +57,32 @@ public final class MathTutorService {
             return;
         }
 
-        int timer = s.getInt("mathCallCooldown");
+        int timer = s.getInt(DfKeys.MATH_CALL_COOLDOWN);
         if (timer <= 0) {
-            if (s.contains("mathCallCooldown")) {
+            if (s.contains(DfKeys.MATH_CALL_COOLDOWN)) {
                 startCall(player, player.getRandom().nextInt(MathTutorCatalog.tutorCount()));
             }
             int base = ServerConfig.mathTutorCallIntervalSeconds();
-            s.putInt("mathCallCooldown", base + player.getRandom().nextInt(60));
+            s.putInt(DfKeys.MATH_CALL_COOLDOWN, base + player.getRandom().nextInt(60));
         } else {
-            s.putInt("mathCallCooldown", timer - 1);
+            s.putInt(DfKeys.MATH_CALL_COOLDOWN, timer - 1);
         }
     }
 
     public static void startCall(ServerPlayer player, int tutorIndex) {
         CompoundTag s = DFcraft.state(player);
-        if (s.getBoolean("mathCallActive")) return;
+        if (s.getBoolean(DfKeys.MATH_CALL_ACTIVE)) return;
         int safeTutor = Math.floorMod(tutorIndex, MathTutorCatalog.tutorCount());
         int questionIdx = player.getRandom().nextInt(MathTutorCatalog.TASKS.length);
-        s.putBoolean("mathCallActive", true);
-        s.putInt("mathTutorIndex", safeTutor);
-        s.putInt("mathQuestionIndex", questionIdx);
-        s.putInt("mathCallTimeLeft", 35);
+        s.putBoolean(DfKeys.MATH_CALL_ACTIVE, true);
+        s.putInt(DfKeys.MATH_TUTOR_INDEX, safeTutor);
+        s.putInt(DfKeys.MATH_QUESTION_INDEX, questionIdx);
+        s.putInt(DfKeys.MATH_CALL_TIME_LEFT, 35);
 
         // Receiving an annoying tutor call immediately drains a small amount of dopamine
-        s.putInt("dopamine", Math.max(0, s.getInt("dopamine") - 3));
+        s.putInt(DfKeys.DOPAMINE, Math.max(0, s.getInt(DfKeys.DOPAMINE) - 3));
         PhoneAppsService.playRingtone(player, s, 1.25f);
-        player.sendSystemMessage(Component.literal("📞 Звонит репик " + MathTutorCatalog.tutorName(safeTutor) +
-            ": «" + MathTutorCatalog.catchphrase(safeTutor) + "» (−3 дофамина. Откройте телефон!)")
+        player.sendSystemMessage(Component.translatable("dfcraft.auto.zvonit_repik_s_s_3_dofamina_otkr", MathTutorCatalog.tutorName(safeTutor), MathTutorCatalog.catchphrase(safeTutor))
             .withStyle(ChatFormatting.YELLOW));
 
         callsStarted++;
@@ -115,7 +114,7 @@ public final class MathTutorService {
                 }
             }
         }
-        MathTutorEntity npc = DFcraft.MATH_TUTOR.get().create(srv);
+        MathTutorEntity npc = ModEntities.MATH_TUTOR.get().create(srv);
         if (npc == null) return;
         npc.configure(tutorIndex, player);
         if (pos != null) {
@@ -143,7 +142,7 @@ public final class MathTutorService {
     /** Why the current tick cannot start/continue a call (null = allowed). */
     static String skipReason(ServerPlayer player) {
         CompoundTag s = DFcraft.state(player);
-        if (s.getBoolean("freedom")) return "freedom";
+        if (s.getBoolean(DfKeys.FREEDOM)) return "freedom";
         if (GreyWorld.inside(player)) return "grey";
         if (NazarArena.inside(player)) return "nazar";
         if (!DFcraft.hasPhone(player)) return "no_phone";
@@ -162,10 +161,10 @@ public final class MathTutorService {
     /** /dfcraft_admin test mathstatus — one-line service diagnostics. */
     static String diagnostics(ServerPlayer player) {
         CompoundTag s = DFcraft.state(player);
-        return "[MathTutor] active=" + s.getBoolean("mathCallActive")
-            + " left=" + s.getInt("mathCallTimeLeft")
-            + " cooldown=" + s.getInt("mathCallCooldown")
-            + " solved=" + s.getInt("mathSolvedTotal")
+        return "[MathTutor] active=" + s.getBoolean(DfKeys.MATH_CALL_ACTIVE)
+            + " left=" + s.getInt(DfKeys.MATH_CALL_TIME_LEFT)
+            + " cooldown=" + s.getInt(DfKeys.MATH_CALL_COOLDOWN)
+            + " solved=" + s.getInt(DfKeys.MATH_SOLVED_TOTAL)
             + " calls=" + callsStarted
             + " spawned=" + tutorsSpawned
             + " lastSkip=" + LAST_SKIP_REASON.getOrDefault(player.getUUID(), "-");
@@ -173,7 +172,7 @@ public final class MathTutorService {
 
     public static int handleAction(ServerPlayer player, String action, String text) {
         CompoundTag s = DFcraft.state(player);
-        if (!s.getBoolean("mathCallActive")) return 0;
+        if (!s.getBoolean(DfKeys.MATH_CALL_ACTIVE)) return 0;
         if (action.equals("math_ignore")) {
             endCallWithPenalty(player, s, "📵 Вы сбросили звонок репика!");
             return 1;
@@ -184,42 +183,41 @@ public final class MathTutorService {
         } catch (NumberFormatException e) {
             return 0;
         }
-        MathTutorCatalog.Task task = MathTutorCatalog.task(s.getInt("mathQuestionIndex"));
-        String tutorName = MathTutorCatalog.tutorName(s.getInt("mathTutorIndex"));
-        s.putBoolean("mathCallActive", false);
-        s.putInt("mathCallTimeLeft", 0);
+        MathTutorCatalog.Task task = MathTutorCatalog.task(s.getInt(DfKeys.MATH_QUESTION_INDEX));
+        String tutorName = MathTutorCatalog.tutorName(s.getInt(DfKeys.MATH_TUTOR_INDEX));
+        s.putBoolean(DfKeys.MATH_CALL_ACTIVE, false);
+        s.putInt(DfKeys.MATH_CALL_TIME_LEFT, 0);
 
         if (chosen == task.correctIndex()) {
             YouthSystems.addHypeCoins(player, 20);
-            if (!s.getBoolean("freedom") && !s.getBoolean("diBargain")) {
-                s.putInt("dopamine", Math.min(100, s.getInt("dopamine") + 2));
+            if (!s.getBoolean(DfKeys.FREEDOM) && !s.getBoolean(DfKeys.DI_BARGAIN)) {
+                s.putInt(DfKeys.DOPAMINE, Math.min(100, s.getInt(DfKeys.DOPAMINE) + 2));
             }
-            int solved = s.getInt("mathSolvedTotal") + 1;
-            s.putInt("mathSolvedTotal", solved);
+            int solved = s.getInt(DfKeys.MATH_SOLVED_TOTAL) + 1;
+            s.putInt(DfKeys.MATH_SOLVED_TOTAL, solved);
             if (solved >= 3) DFcraft.grantAdvancement(player, "math_survivor");
             player.playNotifySound(SoundEvents.PLAYER_LEVELUP, SoundSource.PLAYERS, 0.5f, 1.4f);
             DFcraft.message(player, "✓ Верно! " + tutorName + " доволен (+20 HC, +2 дофамина).");
-            player.sendSystemMessage(Component.literal("✓ Профмат решён! " + tutorName + ": «Молодец, +20 HC!»")
+            player.sendSystemMessage(Component.translatable("dfcraft.auto.profmat_reshen_s_molodec_20_hc", tutorName)
                 .withStyle(ChatFormatting.GREEN));
         } else {
             int penalty = ServerConfig.mathTutorDopaminePenalty();
-            s.putInt("dopamine", Math.max(0, s.getInt("dopamine") - penalty));
+            s.putInt(DfKeys.DOPAMINE, Math.max(0, s.getInt(DfKeys.DOPAMINE) - penalty));
             player.playNotifySound(SoundEvents.VILLAGER_NO, SoundSource.PLAYERS, 0.7f, 0.9f);
             DFcraft.message(player, "✗ Ошибка! " + tutorName + " разочарован (−" + penalty + " дофамина).");
-            player.sendSystemMessage(Component.literal("✗ " + tutorName + ": «Опять мимо! С таким подходом 100 баллов не будет! (−" +
-                penalty + " дофамина)»").withStyle(ChatFormatting.RED));
+            player.sendSystemMessage(Component.translatable("dfcraft.auto.s_opyat_mimo_s_takim_podhodom_10", tutorName, penalty).withStyle(ChatFormatting.RED));
         }
         return 1;
     }
 
     private static void endCallWithPenalty(ServerPlayer player, CompoundTag s, String reason) {
-        String tutorName = MathTutorCatalog.tutorName(s.getInt("mathTutorIndex"));
-        s.putBoolean("mathCallActive", false);
-        s.putInt("mathCallTimeLeft", 0);
+        String tutorName = MathTutorCatalog.tutorName(s.getInt(DfKeys.MATH_TUTOR_INDEX));
+        s.putBoolean(DfKeys.MATH_CALL_ACTIVE, false);
+        s.putInt(DfKeys.MATH_CALL_TIME_LEFT, 0);
         int penalty = ServerConfig.mathTutorDopaminePenalty();
-        s.putInt("dopamine", Math.max(0, s.getInt("dopamine") - penalty));
+        s.putInt(DfKeys.DOPAMINE, Math.max(0, s.getInt(DfKeys.DOPAMINE) - penalty));
         player.playNotifySound(SoundEvents.VILLAGER_NO, SoundSource.PLAYERS, 0.6f, 0.8f);
-        player.sendSystemMessage(Component.literal(reason + " " + tutorName + " жалуется родителям (−" + penalty + " дофамина).")
+        player.sendSystemMessage(Component.translatable("dfcraft.auto.s_s_zhaluetsya_roditelyam_s_dofa", reason, tutorName, penalty)
             .withStyle(ChatFormatting.RED));
         PhoneNetwork.sync(player);
     }

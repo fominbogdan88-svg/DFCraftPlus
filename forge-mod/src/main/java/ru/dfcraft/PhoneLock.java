@@ -38,15 +38,15 @@ public final class PhoneLock {
             player.setItemInHand(InteractionHand.OFF_HAND, ItemStack.EMPTY);
         if (player.containerMenu.getCarried().is(DFcraft.PHONE.get()))
             player.containerMenu.setCarried(ItemStack.EMPTY);
-        state.remove("lockedPhoneRecovery");
-        state.remove("lockedPhoneSlot");
+        state.remove(DfKeys.LOCKED_PHONE_RECOVERY);
+        state.remove(DfKeys.LOCKED_PHONE_SLOT);
         state.remove(HELD_PHONE_RECOVERY);
         state.remove(HELD_PHONE_SLOT);
         // Also clear the persistent growth lock here so legacy freedom saves cannot
         // revive a stale locked-slot state on the next player tick.
-        state.putInt("phoneGrowStage", 0);
-        state.putInt("phoneGrowTimer", 0);
-        state.putInt("phoneGrowDirection", 0);
+        state.putInt(DfKeys.PHONE_GROW_STAGE, 0);
+        state.putInt(DfKeys.PHONE_GROW_TIMER, 0);
+        state.putInt(DfKeys.PHONE_GROW_DIRECTION, 0);
         inventory.setChanged();
         player.containerMenu.broadcastFullState();
     }
@@ -85,7 +85,7 @@ public final class PhoneLock {
     @SubscribeEvent public void death(LivingDeathEvent event) {
         if (!(event.getEntity() instanceof ServerPlayer p)) return;
         CompoundTag s = DFcraft.state(p);
-        if (s.getBoolean("freedom") || s.contains(HELD_PHONE_RECOVERY) || s.contains("lockedPhoneRecovery")) return;
+        if (s.getBoolean(DfKeys.FREEDOM) || s.contains(HELD_PHONE_RECOVERY) || s.contains(DfKeys.LOCKED_PHONE_RECOVERY)) return;
 
         int selectedSlot = p.getInventory().selected;
         int phoneSlot = p.getInventory().getItem(selectedSlot).is(DFcraft.PHONE.get()) ? selectedSlot : -1;
@@ -114,11 +114,11 @@ public final class PhoneLock {
     }
 
     private static void migrateLegacyRecovery(ServerPlayer p, CompoundTag s) {
-        if (!s.getBoolean("freedom") && !s.contains(HELD_PHONE_RECOVERY) && s.contains("lockedPhoneRecovery")) {
-            s.put(HELD_PHONE_RECOVERY, s.get("lockedPhoneRecovery").copy());
+        if (!s.getBoolean(DfKeys.FREEDOM) && !s.contains(HELD_PHONE_RECOVERY) && s.contains(DfKeys.LOCKED_PHONE_RECOVERY)) {
+            s.put(HELD_PHONE_RECOVERY, s.get(DfKeys.LOCKED_PHONE_RECOVERY).copy());
             s.putInt(HELD_PHONE_SLOT, p.getInventory().selected);
-            s.remove("lockedPhoneRecovery");
-            s.remove("lockedPhoneSlot");
+            s.remove(DfKeys.LOCKED_PHONE_RECOVERY);
+            s.remove(DfKeys.LOCKED_PHONE_SLOT);
         }
     }
 
@@ -140,17 +140,17 @@ public final class PhoneLock {
             p.getInventory().setChanged();
             p.containerMenu.broadcastFullState();
         }
-        if (locked(p.getInventory().getItem(slot))) s.putInt("lockedPhoneSlot", slot);
-        else s.remove("lockedPhoneSlot");
+        if (locked(p.getInventory().getItem(slot))) s.putInt(DfKeys.LOCKED_PHONE_SLOT, slot);
+        else s.remove(DfKeys.LOCKED_PHONE_SLOT);
         selectHotbarSlot(p, slot);
     }
 
     private static void restoreHeldPhone(ServerPlayer p, CompoundTag s) {
-        if (s.getBoolean("freedom")) {
+        if (s.getBoolean(DfKeys.FREEDOM)) {
             s.remove(HELD_PHONE_RECOVERY);
             s.remove(HELD_PHONE_SLOT);
-            s.remove("lockedPhoneRecovery");
-            s.remove("lockedPhoneSlot");
+            s.remove(DfKeys.LOCKED_PHONE_RECOVERY);
+            s.remove(DfKeys.LOCKED_PHONE_SLOT);
             return;
         }
         if (!s.contains(HELD_PHONE_RECOVERY) || p.isDeadOrDying()) return;
@@ -163,13 +163,13 @@ public final class PhoneLock {
 
     private static void restore(ServerPlayer p, CompoundTag s) {
         int current = indexOfPhone(p);
-        if (!s.contains("lockedPhoneSlot")) {
-            if (current >= 0) s.putInt("lockedPhoneSlot", current);
+        if (!s.contains(DfKeys.LOCKED_PHONE_SLOT)) {
+            if (current >= 0) s.putInt(DfKeys.LOCKED_PHONE_SLOT, current);
             return;
         }
-        int bound = s.getInt("lockedPhoneSlot");
+        int bound = s.getInt(DfKeys.LOCKED_PHONE_SLOT);
         if (bound < 0 || bound >= p.getInventory().items.size()) {
-            if (current >= 0) s.putInt("lockedPhoneSlot", current);
+            if (current >= 0) s.putInt(DfKeys.LOCKED_PHONE_SLOT, current);
             return;
         }
         if (current == bound) return;
@@ -206,8 +206,8 @@ public final class PhoneLock {
         CompoundTag s = DFcraft.state(p);
         migrateLegacyRecovery(p, s);
         restoreHeldPhone(p, s);
-        if (s.getInt("phoneGrowStage") <= 0) {
-            s.remove("lockedPhoneSlot");
+        if (s.getInt(DfKeys.PHONE_GROW_STAGE) <= 0) {
+            s.remove(DfKeys.LOCKED_PHONE_SLOT);
         } else {
             restore(p, s);
         }
@@ -216,7 +216,7 @@ public final class PhoneLock {
         if (!(event.getPlayer() instanceof ServerPlayer p) || !locked(event.getEntity().getItem())) return;
         ItemStack returned = event.getEntity().getItem().copy();
         CompoundTag s = DFcraft.state(p);
-        int slot = s.contains("lockedPhoneSlot") ? s.getInt("lockedPhoneSlot") : -1;
+        int slot = s.contains(DfKeys.LOCKED_PHONE_SLOT) ? s.getInt(DfKeys.LOCKED_PHONE_SLOT) : -1;
         if (slot >= 0 && slot < p.getInventory().items.size() && p.getInventory().getItem(slot).isEmpty()) {
             p.getInventory().setItem(slot, returned);
             event.setCanceled(true);
@@ -227,7 +227,7 @@ public final class PhoneLock {
     @SubscribeEvent public void drops(LivingDropsEvent event) {
         if (!(event.getEntity() instanceof ServerPlayer p)) return;
         CompoundTag s = DFcraft.state(p);
-        if (s.getBoolean("freedom") || s.contains(HELD_PHONE_RECOVERY) || s.contains("lockedPhoneRecovery")) return;
+        if (s.getBoolean(DfKeys.FREEDOM) || s.contains(HELD_PHONE_RECOVERY) || s.contains(DfKeys.LOCKED_PHONE_RECOVERY)) return;
         int selectedSlot = p.getInventory().selected;
         Iterator<ItemEntity> iterator = event.getDrops().iterator();
         while (iterator.hasNext()) {

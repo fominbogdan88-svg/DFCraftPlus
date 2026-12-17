@@ -12,14 +12,14 @@ public final class MomoData extends SavedData {
 
     private static MomoData load(CompoundTag tag, HolderLookup.Provider registries) {
         MomoData data = new MomoData();
-        data.spawned = tag.getBoolean("spawned");
-        data.dead = tag.getBoolean("dead");
+        data.spawned = tag.getBoolean(DfKeys.SPAWNED);
+        data.dead = tag.getBoolean(DfKeys.DEAD);
         return data;
     }
 
     @Override public CompoundTag save(CompoundTag tag, HolderLookup.Provider registries) {
-        tag.putBoolean("spawned", spawned);
-        tag.putBoolean("dead", dead);
+        tag.putBoolean(DfKeys.SPAWNED, spawned);
+        tag.putBoolean(DfKeys.DEAD, dead);
         return tag;
     }
 

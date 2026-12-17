@@ -105,9 +105,9 @@ public final class LipstickDomain {
         var state = DFcraft.state(player);
         boolean hasPhone = player.getInventory().items.stream().anyMatch(stack -> stack.is(DFcraft.PHONE.get())) ||
             player.getOffhandItem().is(DFcraft.PHONE.get());
-        return hasPhone && !state.getBoolean("freedom") && !state.getBoolean("diBargain") &&
-            state.getBoolean("spotifyActive") && !state.getBoolean("spotifyPaused") &&
-            state.getInt("lipstickLease") > 0 && !GreyWorld.inside(player) && !NazarArena.inside(player);
+        return hasPhone && !state.getBoolean(DfKeys.FREEDOM) && !state.getBoolean(DfKeys.DI_BARGAIN) &&
+            state.getBoolean(DfKeys.SPOTIFY_ACTIVE) && !state.getBoolean(DfKeys.SPOTIFY_PAUSED) &&
+            state.getInt(DfKeys.LIPSTICK_LEASE) > 0 && !GreyWorld.inside(player) && !NazarArena.inside(player);
     }
 
     @SubscribeEvent

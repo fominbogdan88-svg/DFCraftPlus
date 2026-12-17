@@ -58,16 +58,16 @@ public final class PhoneBatteryService {
         int ch = s.getInt(CHARGING_TICKS_KEY);
         if (ch > 0) s.putInt(CHARGING_TICKS_KEY, ch - 1);
 
-        if (s.getBoolean("freedom") || !DFcraft.hasPhone(player) || player.isCreative() || player.isSpectator()) return;
+        if (s.getBoolean(DfKeys.FREEDOM) || !DFcraft.hasPhone(player) || player.isCreative() || player.isSpectator()) return;
 
         int battery = s.getInt(BATTERY_KEY);
         if (battery <= 0) return;
 
-        boolean usingMedia = s.getBoolean("tiktokFeedActive")
-            || s.getBoolean("youtubeActive")
-            || (s.getBoolean("spotifyActive") && !s.getBoolean("spotifyPaused"))
-            || s.getCompound("sessions").contains("dota")
-            || s.getBoolean("streamActive");
+        boolean usingMedia = s.getBoolean(DfKeys.TIKTOK_FEED_ACTIVE)
+            || s.getBoolean(DfKeys.YOUTUBE_ACTIVE)
+            || (s.getBoolean(DfKeys.SPOTIFY_ACTIVE) && !s.getBoolean(DfKeys.SPOTIFY_PAUSED))
+            || s.getCompound(DfKeys.SESSIONS).contains(DfKeys.DOTA)
+            || s.getBoolean(DfKeys.STREAM_ACTIVE);
         if (!usingMedia) return;
 
         int drainStep = Math.max(1, ServerConfig.batteryDrainSecondsPerPercent());
@@ -81,7 +81,7 @@ public final class PhoneBatteryService {
         s.putInt(BATTERY_KEY, next);
 
         if (next == 15) {
-            player.displayClientMessage(Component.literal("🪫 Заряд телефона 15%! Подключите док-станцию или Пауэрбанк.").withStyle(ChatFormatting.YELLOW), true);
+            player.displayClientMessage(Component.translatable("dfcraft.battery.low").withStyle(ChatFormatting.YELLOW), true);
             player.playNotifySound(SoundEvents.NOTE_BLOCK_BASS.value(), SoundSource.PLAYERS, 0.5f, 0.6f);
         } else if (next == 0) {
             onBatteryDepleted(player, s);
@@ -90,35 +90,34 @@ public final class PhoneBatteryService {
 
     public static void onBatteryDepleted(ServerPlayer player, CompoundTag s) {
         stopAllApps(player, s, "Телефон разрядился до 0%!");
-        int dop = s.getInt("dopamine");
-        int add = s.getInt("addiction");
-        s.putInt("dopamine", Math.max(0, dop - 50));
+        int dop = s.getInt(DfKeys.DOPAMINE);
+        int add = s.getInt(DfKeys.ADDICTION);
+        s.putInt(DfKeys.DOPAMINE, Math.max(0, dop - 50));
         int nextAddiction = Math.max(0, add - 35);
-        s.putInt("addiction", nextAddiction);
+        s.putInt(DfKeys.ADDICTION, nextAddiction);
         player.playNotifySound(SoundEvents.BEACON_DEACTIVATE, SoundSource.PLAYERS, 0.8f, 0.65f);
-        player.sendSystemMessage(Component.literal(
-            "🪫 Батарея 0%! Резкий провал дофамина (−50), НО цифровая зависимость снизилась (−35 п.п., осталось " + nextAddiction + "%).")
+        player.sendSystemMessage(Component.translatable("dfcraft.auto.batareya_0_rezkiy_proval_dofamin", nextAddiction)
             .withStyle(ChatFormatting.GOLD));
         DFcraft.grantAdvancement(player, "battery_zero");
     }
 
     public static void stopAllApps(ServerPlayer player, CompoundTag s, String notice) {
-        s.remove("sessions");
-        s.putString("session", "");
-        s.putInt("sessionTimer", 0);
-        s.putBoolean("spotifyActive", false);
-        s.putBoolean("spotifyPaused", false);
-        s.putInt("spotifyLease", 0);
-        s.putInt("lipstickLease", 0);
+        s.remove(DfKeys.SESSIONS);
+        s.putString(DfKeys.SESSION, "");
+        s.putInt(DfKeys.SESSION_TIMER, 0);
+        s.putBoolean(DfKeys.SPOTIFY_ACTIVE, false);
+        s.putBoolean(DfKeys.SPOTIFY_PAUSED, false);
+        s.putInt(DfKeys.SPOTIFY_LEASE, 0);
+        s.putInt(DfKeys.LIPSTICK_LEASE, 0);
         LipstickDomain.release(player);
-        s.putBoolean("tiktokFeedActive", false);
-        s.putBoolean("tiktokVideoInProgress", false);
-        s.putBoolean("youtubeActive", false);
-        s.putBoolean("youtubeVideoInProgress", false);
-        s.putBoolean("youtubePaused", false);
-        if (s.getBoolean("streamActive")) {
-            s.putBoolean("streamActive", false);
-            s.putInt("streamTimer", 0);
+        s.putBoolean(DfKeys.TIKTOK_FEED_ACTIVE, false);
+        s.putBoolean(DfKeys.TIKTOK_VIDEO_IN_PROGRESS, false);
+        s.putBoolean(DfKeys.YOUTUBE_ACTIVE, false);
+        s.putBoolean(DfKeys.YOUTUBE_VIDEO_IN_PROGRESS, false);
+        s.putBoolean(DfKeys.YOUTUBE_PAUSED, false);
+        if (s.getBoolean(DfKeys.STREAM_ACTIVE)) {
+            s.putBoolean(DfKeys.STREAM_ACTIVE, false);
+            s.putInt(DfKeys.STREAM_TIMER, 0);
         }
         if (notice != null && !notice.isEmpty()) DFcraft.message(player, notice);
     }

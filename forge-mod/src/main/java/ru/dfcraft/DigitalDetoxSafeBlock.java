@@ -71,19 +71,18 @@ public final class DigitalDetoxSafeBlock extends HorizontalDirectionalBlock {
         if (level.isClientSide) return InteractionResult.SUCCESS;
         if (!(player instanceof ServerPlayer sp)) return InteractionResult.PASS;
         CompoundTag s = DFcraft.state(sp);
-        if (s.getBoolean("freedom")) {
-            sp.displayClientMessage(Component.literal("Вы уже свободны от телефона.").withStyle(ChatFormatting.GREEN), true);
+        if (s.getBoolean(DfKeys.FREEDOM)) {
+            sp.displayClientMessage(Component.translatable("dfcraft.detox.already_free").withStyle(ChatFormatting.GREEN), true);
             return InteractionResult.CONSUME;
         }
         if (isLocked(s)) {
-            sp.displayClientMessage(Component.literal("🔒 Сейф закрыт: осталось " + lockSeconds(s) +
-                " с. Распад зависимости ускорен в " + ServerConfig.detoxSafeDecayMultiplier() + "×!").withStyle(ChatFormatting.YELLOW), true);
+            sp.displayClientMessage(Component.translatable("dfcraft.auto.seyf_zakryt_ostalos_s_s_raspad_z", lockSeconds(s), ServerConfig.detoxSafeDecayMultiplier()).withStyle(ChatFormatting.YELLOW), true);
             level.playSound(null, pos, SoundEvents.IRON_DOOR_CLOSE, SoundSource.BLOCKS, 0.6f, 0.65f);
             return InteractionResult.CONSUME;
         }
         ItemStack phone = takePhoneFromPlayer(sp);
         if (phone.isEmpty()) {
-            sp.displayClientMessage(Component.literal("Возьмите телефон в инвентарь, чтобы убрать его в сейф.").withStyle(ChatFormatting.GRAY), true);
+            sp.displayClientMessage(Component.translatable("dfcraft.detox.need_phone").withStyle(ChatFormatting.GRAY), true);
             return InteractionResult.CONSUME;
         }
         int duration = ServerConfig.detoxSafeDurationSeconds();
@@ -94,8 +93,7 @@ public final class DigitalDetoxSafeBlock extends HorizontalDirectionalBlock {
             srv.sendParticles(ParticleTypes.HAPPY_VILLAGER, pos.getX() + 0.5, pos.getY() + 0.9, pos.getZ() + 0.5, 16, 0.35, 0.35, 0.35, 0.05);
         }
         level.playSound(null, pos, SoundEvents.IRON_TRAPDOOR_CLOSE, SoundSource.BLOCKS, 0.8f, 0.85f);
-        sp.sendSystemMessage(Component.literal("🔒 Телефон заперт в сейфе на " + (duration / 60) +
-            " мин! Зависимость снижается в " + ServerConfig.detoxSafeDecayMultiplier() + " раза быстрее.")
+        sp.sendSystemMessage(Component.translatable("dfcraft.auto.telefon_zapert_v_seyfe_na_s_min", (duration / 60), ServerConfig.detoxSafeDecayMultiplier())
             .withStyle(ChatFormatting.AQUA));
         DFcraft.grantAdvancement(sp, "detox_safe");
         PhoneNetwork.sync(sp);
@@ -109,13 +107,13 @@ public final class DigitalDetoxSafeBlock extends HorizontalDirectionalBlock {
 
         // Triple addiction decay while locked in the detox safe.
         int mult = Math.max(1, ServerConfig.detoxSafeDecayMultiplier());
-        int tickCounter = s.getInt("detoxDecayTicker") + mult;
+        int tickCounter = s.getInt(DfKeys.DETOX_DECAY_TICKER) + mult;
         if (tickCounter >= 12) {
             tickCounter = 0;
-            int add = s.getInt("addiction");
-            if (add > 0) s.putInt("addiction", Math.max(0, add - 1));
+            int add = s.getInt(DfKeys.ADDICTION);
+            if (add > 0) s.putInt(DfKeys.ADDICTION, Math.max(0, add - 1));
         }
-        s.putInt("detoxDecayTicker", tickCounter);
+        s.putInt(DfKeys.DETOX_DECAY_TICKER, tickCounter);
 
         remaining--;
         s.putInt(LOCK_SECONDS_KEY, remaining);
@@ -126,12 +124,12 @@ public final class DigitalDetoxSafeBlock extends HorizontalDirectionalBlock {
             : new ItemStack(DFcraft.PHONE.get());
         if (stored.isEmpty()) stored = new ItemStack(DFcraft.PHONE.get());
         s.remove(STORED_PHONE_KEY);
-        s.putInt("detoxDecayTicker", 0);
+        s.putInt(DfKeys.DETOX_DECAY_TICKER, 0);
         if (!player.getInventory().add(stored)) player.drop(stored, false);
         player.getInventory().setChanged();
         player.inventoryMenu.broadcastChanges();
         player.playNotifySound(SoundEvents.PLAYER_LEVELUP, SoundSource.PLAYERS, 0.6f, 1.3f);
-        player.sendSystemMessage(Component.literal("🔓 Сейф детокса открылся! Телефон возвращён в инвентарь.")
+        player.sendSystemMessage(Component.translatable("dfcraft.detox.opened")
             .withStyle(ChatFormatting.GREEN));
     }
 

@@ -42,9 +42,9 @@ public final class VodkaHuskyItem extends Item {
     public ItemStack finishUsingItem(ItemStack stack, Level level, LivingEntity entity) {
         if (!level.isClientSide && entity instanceof ServerPlayer sp && level instanceof ServerLevel srv) {
             CompoundTag s = DFcraft.state(sp);
-            s.putInt("addiction", 0);
-            if (!s.getBoolean("freedom")) s.putInt("dopamine", 100);
-            s.putInt("vodkaTripTicks", 900); // 45 seconds psychedelic trip
+            s.putInt(DfKeys.ADDICTION, 0);
+            if (!s.getBoolean(DfKeys.FREEDOM)) s.putInt(DfKeys.DOPAMINE, 100);
+            s.putInt(DfKeys.VODKA_TRIP_TICKS, 900); // 45 seconds psychedelic trip
 
             sp.addEffect(new MobEffectInstance(MobEffects.CONFUSION, 12 * 20, 0, true, false, true));
             sp.addEffect(new MobEffectInstance(MobEffects.MOVEMENT_SPEED, 25 * 20, 1, true, false, true));
@@ -56,7 +56,7 @@ public final class VodkaHuskyItem extends Item {
             srv.playSound(null, sp.blockPosition(), SoundEvents.PLAYER_BURP, SoundSource.PLAYERS, 0.8f, 0.85f);
             srv.playSound(null, sp.blockPosition(), SoundEvents.GHAST_SCREAM, SoundSource.HOSTILE, 0.45f, 1.45f);
 
-            sp.sendSystemMessage(Component.literal("🍾 Водка «Хаски»: зависимость СНЯТА (0%), дофамин 100%! Осторожно — пришла БЕЛКА!")
+            sp.sendSystemMessage(Component.translatable("dfcraft.vodka.effect")
                 .withStyle(ChatFormatting.LIGHT_PURPLE, ChatFormatting.BOLD));
             DFcraft.grantAdvancement(sp, "husky_vodka");
             spawnSquirrelMan(srv, sp);
@@ -71,7 +71,7 @@ public final class VodkaHuskyItem extends Item {
             sp.getBlockZ() + (sp.getRandom().nextBoolean() ? 6 : -6), 4);
         if (pos == null) pos = sp.blockPosition().offset(3, 0, 3);
 
-        SquirrelManEntity boss = DFcraft.SQUIRREL_MAN.get().create(srv);
+        SquirrelManEntity boss = ModEntities.SQUIRREL_MAN.get().create(srv);
         if (boss == null) return;
         boss.setHallucinationTarget(sp.getUUID());
         boss.moveTo(pos.getX() + 0.5, pos.getY(), pos.getZ() + 0.5, sp.getYRot() + 180f, 0.0f);

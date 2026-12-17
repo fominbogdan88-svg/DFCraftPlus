@@ -46,10 +46,10 @@ public final class Surge {
         CustomData data = stack.get(DataComponents.CUSTOM_DATA);
         if (data == null) return false;
         CompoundTag tag = data.copyTag();
-        return tag.hasUUID("surgeOwner") && tag.getUUID("surgeOwner").equals(p.getUUID()) &&
-            tag.hasUUID("surgeToken") && state.hasUUID("surgeToken") &&
-            tag.getUUID("surgeToken").equals(state.getUUID("surgeToken")) &&
-            state.getInt("surgeRemaining") > 0 && state.getInt("dopamine") >= 70 && !GreyWorld.inside(p);
+        return tag.hasUUID(DfKeys.SURGE_OWNER) && tag.getUUID(DfKeys.SURGE_OWNER).equals(p.getUUID()) &&
+            tag.hasUUID(DfKeys.SURGE_TOKEN) && state.hasUUID(DfKeys.SURGE_TOKEN) &&
+            tag.getUUID(DfKeys.SURGE_TOKEN).equals(state.getUUID(DfKeys.SURGE_TOKEN)) &&
+            state.getInt(DfKeys.SURGE_REMAINING) > 0 && state.getInt(DfKeys.DOPAMINE) >= 70 && !GreyWorld.inside(p);
     }
 
     private static Component choice(String label, String action) {
@@ -57,7 +57,7 @@ public final class Surge {
             .withClickEvent(new ClickEvent(ClickEvent.Action.RUN_COMMAND, "/dfcraft surge_" + action)));
     }
     static void menu(ServerPlayer p) {
-        p.sendSystemMessage(Component.literal("Выберите до двух временных предметов: ")
+        p.sendSystemMessage(Component.translatable("dfcraft.surge.choose")
             .append(choice("Кирка", "pickaxe")).append(choice("Топор", "axe"))
             .append(choice("Лопата", "shovel")).append(choice("Меч", "sword")));
         say(p, "От 85 — алмазные, от 95 — незеритовые. Меч доступен от 90. Действуют 2 минуты или до снижения заряда ниже 70.");
@@ -65,39 +65,39 @@ public final class Surge {
     static void request(ServerPlayer p, int choice) {
         CompoundTag s = DFcraft.state(p);
         if (GreyWorld.inside(p)) { say(p, "В Сером мире инструменты недоступны."); return; }
-        int dopamine = s.getInt("dopamine");
+        int dopamine = s.getInt(DfKeys.DOPAMINE);
         if (dopamine < 85) { say(p, "Для получения нужен заряд не ниже 85."); return; }
         if (choice == 3 && dopamine < 90) { say(p, "Для меча нужен заряд не ниже 90."); return; }
         if (choice < 0 || choice > 3) return;
-        boolean starting = s.getInt("surgeRemaining") <= 0;
-        if (starting && s.getInt("surgeCooldown") > 0) { say(p, "Новый набор пока недоступен."); return; }
-        int mask = starting ? 0 : s.getInt("surgeIssued");
+        boolean starting = s.getInt(DfKeys.SURGE_REMAINING) <= 0;
+        if (starting && s.getInt(DfKeys.SURGE_COOLDOWN) > 0) { say(p, "Новый набор пока недоступен."); return; }
+        int mask = starting ? 0 : s.getInt(DfKeys.SURGE_ISSUED);
         int bit = 1 << choice;
         if ((mask & bit) != 0) { say(p, "Этот предмет уже выдан в текущем наборе."); return; }
         if (Integer.bitCount(mask) >= 2) { say(p, "В этом наборе уже выбрано два предмета."); return; }
         if (p.getInventory().getFreeSlot() < 0) { say(p, "Освободите слот: ваши вещи не будут заменены."); return; }
-        boolean netherite = starting ? dopamine >= 95 : s.getInt("surgeTier") == 2;
+        boolean netherite = starting ? dopamine >= 95 : s.getInt(DfKeys.SURGE_TIER) == 2;
         if (starting) {
-            s.putUUID("surgeToken", UUID.randomUUID());
-            s.putInt("surgeRemaining", 120);
-            s.putInt("surgeIssued", 0);
-            s.putInt("surgeTier", netherite ? 2 : 1);
+            s.putUUID(DfKeys.SURGE_TOKEN, UUID.randomUUID());
+            s.putInt(DfKeys.SURGE_REMAINING, 120);
+            s.putInt(DfKeys.SURGE_ISSUED, 0);
+            s.putInt(DfKeys.SURGE_TIER, netherite ? 2 : 1);
         }
         ItemStack stack = new ItemStack(selectedTool(choice, netherite));
         CompoundTag tag = new CompoundTag();
-        tag.putUUID("surgeOwner", p.getUUID());
-        tag.putUUID("surgeToken", s.getUUID("surgeToken"));
+        tag.putUUID(DfKeys.SURGE_OWNER, p.getUUID());
+        tag.putUUID(DfKeys.SURGE_TOKEN, s.getUUID(DfKeys.SURGE_TOKEN));
         stack.set(DataComponents.CUSTOM_DATA, CustomData.of(tag));
         var enchantments = p.level().registryAccess().registryOrThrow(Registries.ENCHANTMENT);
         stack.enchant(enchantments.getHolderOrThrow(Enchantments.UNBREAKING), 2);
         stack.enchant(enchantments.getHolderOrThrow(choice == 3 ? Enchantments.SHARPNESS : Enchantments.EFFICIENCY), netherite ? 3 : 2);
         if (!p.getInventory().add(stack)) {
-            if (starting) { s.putInt("surgeRemaining", 0); s.remove("surgeToken"); }
+            if (starting) { s.putInt(DfKeys.SURGE_REMAINING, 0); s.remove(DfKeys.SURGE_TOKEN); }
             say(p, "Не удалось выдать предмет. Освободите место и попробуйте снова.");
             return;
         }
-        if (starting) s.putInt("surgeCooldown", 240);
-        s.putInt("surgeIssued", mask | bit);
+        if (starting) s.putInt(DfKeys.SURGE_COOLDOWN, 240);
+        s.putInt(DfKeys.SURGE_ISSUED, mask | bit);
         say(p, "Предмет выдан. Он временный и исчезнет после окончания набора.");
     }
     private static Item selectedTool(int choice, boolean netherite) {
@@ -140,18 +140,18 @@ public final class Surge {
     @SubscribeEvent public void tick(TickEvent.PlayerTickEvent.Post event) {
         if (!(event.player instanceof ServerPlayer p)) return;
         CompoundTag s = DFcraft.state(p);
-        if (s.getInt("surgeRemaining") > 0 && (s.getInt("dopamine") < 70 || GreyWorld.inside(p))) {
-            s.putInt("surgeRemaining", 0);
+        if (s.getInt(DfKeys.SURGE_REMAINING) > 0 && (s.getInt(DfKeys.DOPAMINE) < 70 || GreyWorld.inside(p))) {
+            s.putInt(DfKeys.SURGE_REMAINING, 0);
             say(p, "Временный набор исчез: заряд упал или вы покинули обычный мир.");
         }
-        if (s.getInt("surgeRemaining") > 0 || p.tickCount % 5 == 0) {
+        if (s.getInt(DfKeys.SURGE_REMAINING) > 0 || p.tickCount % 5 == 0) {
             cleanInvalid(p);
         }
         if (p.tickCount % 20 != 0) return;
-        if (s.getInt("surgeCooldown") > 0) s.putInt("surgeCooldown", s.getInt("surgeCooldown") - 1);
-        if (s.getInt("surgeRemaining") > 0) {
+        if (s.getInt(DfKeys.SURGE_COOLDOWN) > 0) s.putInt(DfKeys.SURGE_COOLDOWN, s.getInt(DfKeys.SURGE_COOLDOWN) - 1);
+        if (s.getInt(DfKeys.SURGE_REMAINING) > 0) {
             benefit(p);
-            s.putInt("surgeRemaining", s.getInt("surgeRemaining") - 1);
+            s.putInt(DfKeys.SURGE_REMAINING, s.getInt(DfKeys.SURGE_REMAINING) - 1);
         }
     }
     @SubscribeEvent public void breakBlock(BlockEvent.BreakEvent event) {

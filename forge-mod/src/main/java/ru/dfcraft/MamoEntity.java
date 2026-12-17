@@ -62,7 +62,7 @@ public final class MamoEntity extends PathfinderMob {
         if (!(player instanceof ServerPlayer serverPlayer)) return InteractionResult.PASS;
         UUID target = targetPlayer();
         if (target != null && !target.equals(serverPlayer.getUUID())) {
-            serverPlayer.displayClientMessage(Component.literal("Мамо пришла поговорить с другим игроком."), true);
+            serverPlayer.displayClientMessage(Component.translatable("dfcraft.mamo.other_player"), true);
             return InteractionResult.CONSUME;
         }
         MamoService.interact(serverPlayer, this);

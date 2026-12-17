@@ -1,5 +1,6 @@
 package ru.dfcraft.client;
 
+import ru.dfcraft.DfKeys;
 import net.minecraft.client.Minecraft;
 import net.minecraft.resources.ResourceLocation;
 import ru.dfcraft.DFcraft;
@@ -44,14 +45,14 @@ final class BundledVideos {
             List<Clip> parsed = new java.util.ArrayList<>();
             for (var element : array) {
                 var object = element.getAsJsonObject();
-                int frames = object.get("frames").getAsInt();
-                int fps = Math.max(1, object.get("fps").getAsInt());
+                int frames = object.get(DfKeys.FRAMES).getAsInt();
+                int fps = Math.max(1, object.get(DfKeys.FPS).getAsInt());
                 parsed.add(new Clip(
-                    object.get("id").getAsString(),
-                    object.has("category") ? object.get("category").getAsString() : "other",
-                    object.has("title") ? object.get("title").getAsString() : object.get("id").getAsString(),
+                    object.get(DfKeys.ID).getAsString(),
+                    object.has("category") ? object.get(DfKeys.CATEGORY).getAsString() : "other",
+                    object.has("title") ? object.get(DfKeys.TITLE).getAsString() : object.get(DfKeys.ID).getAsString(),
                     frames, fps,
-                    object.has("durationMs") ? object.get("durationMs").getAsLong()
+                    object.has("durationMs") ? object.get(DfKeys.DURATION_MS).getAsLong()
                         : frames * 1000L / fps));
             }
             return parsed.isEmpty() ? FALLBACK_CLIPS : List.copyOf(parsed);

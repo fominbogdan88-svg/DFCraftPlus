@@ -60,16 +60,15 @@ public final class MathTutorEntity extends PathfinderMob {
         int safe = Math.floorMod(tutorIndex, MathTutorCatalog.tutorCount());
         entityData.set(TUTOR_TYPE, safe);
         targetPlayer = target.getUUID();
-        getPersistentData().putInt("tutorType", safe);
-        getPersistentData().putUUID("tutorTarget", target.getUUID());
-        setCustomName(Component.literal("Репик: " + MathTutorCatalog.tutorName(safe)));
+        getPersistentData().putInt(DfKeys.TUTOR_TYPE, safe);
+        getPersistentData().putUUID(DfKeys.TUTOR_TARGET, target.getUUID());
+        setCustomName(Component.translatable("dfcraft.auto.repik_s", MathTutorCatalog.tutorName(safe)));
     }
 
     @Override
     public InteractionResult mobInteract(Player player, InteractionHand hand) {
         if (!level().isClientSide && player instanceof ServerPlayer sp) {
-            sp.displayClientMessage(Component.literal("📚 " + MathTutorCatalog.tutorName(tutorType()) +
-                ": Ответь на звонок в телефоне!"), true);
+            sp.displayClientMessage(Component.translatable("dfcraft.auto.s_otvet_na_zvonok_v_telefone", MathTutorCatalog.tutorName(tutorType())), true);
         }
         return InteractionResult.sidedSuccess(level().isClientSide);
     }
@@ -77,7 +76,7 @@ public final class MathTutorEntity extends PathfinderMob {
     @Override
     public boolean hurt(DamageSource source, float amount) {
         if (!level().isClientSide && source.getEntity() instanceof ServerPlayer sp) {
-            sp.displayClientMessage(Component.literal("😠 От учителя не убежишь! Открой телефон и реши Профмат!"), true);
+            sp.displayClientMessage(Component.translatable("dfcraft.math.chase"), true);
         }
         return false;
     }
@@ -86,13 +85,13 @@ public final class MathTutorEntity extends PathfinderMob {
     public void tick() {
         super.tick();
         if (!(level() instanceof ServerLevel server)) return;
-        if (tickCount == 1 && getPersistentData().contains("tutorType")) {
-            int safe = Math.floorMod(getPersistentData().getInt("tutorType"), MathTutorCatalog.tutorCount());
+        if (tickCount == 1 && getPersistentData().contains(DfKeys.TUTOR_TYPE)) {
+            int safe = Math.floorMod(getPersistentData().getInt(DfKeys.TUTOR_TYPE), MathTutorCatalog.tutorCount());
             entityData.set(TUTOR_TYPE, safe);
-            setCustomName(Component.literal("Репик: " + MathTutorCatalog.tutorName(safe)));
+            setCustomName(Component.translatable("dfcraft.auto.repik_s", MathTutorCatalog.tutorName(safe)));
         }
-        if (targetPlayer == null && getPersistentData().hasUUID("tutorTarget")) {
-            targetPlayer = getPersistentData().getUUID("tutorTarget");
+        if (targetPlayer == null && getPersistentData().hasUUID(DfKeys.TUTOR_TARGET)) {
+            targetPlayer = getPersistentData().getUUID(DfKeys.TUTOR_TARGET);
         }
         if (tickCount > 20 * 65 || targetPlayer == null) {
             discard();
@@ -100,7 +99,7 @@ public final class MathTutorEntity extends PathfinderMob {
         }
         ServerPlayer target = server.getServer().getPlayerList().getPlayer(targetPlayer);
         if (target == null || !target.isAlive() || target.level() != level()
-            || !DFcraft.state(target).getBoolean("mathCallActive")) {
+            || !DFcraft.state(target).getBoolean(DfKeys.MATH_CALL_ACTIVE)) {
             discard();
             return;
         }

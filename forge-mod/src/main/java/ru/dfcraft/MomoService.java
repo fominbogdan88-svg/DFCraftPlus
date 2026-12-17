@@ -11,14 +11,14 @@ import net.minecraftforge.eventbus.api.SubscribeEvent;
 /** Unlocks one persistent Momo companion after the first successful Batyok victory. */
 public final class MomoService {
     static void unlockAfterVictory(ServerPlayer player) {
-        DFcraft.state(player).putBoolean("momoUnlocked", true);
+        DFcraft.state(player).putBoolean(DfKeys.MOMO_UNLOCKED, true);
         spawnIfReady(player);
     }
 
     @SubscribeEvent
     public void tick(TickEvent.PlayerTickEvent.Post event) {
         if (!(event.player instanceof ServerPlayer player) || player.tickCount % 20 != 0 ||
-            !DFcraft.state(player).getBoolean("momoUnlocked")) return;
+            !DFcraft.state(player).getBoolean(DfKeys.MOMO_UNLOCKED)) return;
         spawnIfReady(player);
     }
 
@@ -30,7 +30,7 @@ public final class MomoService {
 
         BlockPos spawn = KarinaService.findSafePosition(level, player);
         if (spawn == null) return;
-        MomoEntity momo = DFcraft.MOMO.get().create(level);
+        MomoEntity momo = ModEntities.MOMO.get().create(level);
         if (momo == null) return;
         momo.setFollowTarget(player.getUUID());
         momo.moveTo(spawn.getX() + 0.5, spawn.getY(), spawn.getZ() + 0.5, player.getYRot(), 0.0f);
@@ -43,8 +43,7 @@ public final class MomoService {
             return;
         }
         data.markSpawned();
-        player.sendSystemMessage(Component.literal(
-            "После победы над Батёком к вам присоединилась Момо. Её можно кормить, усаживать палкой и звать клавишей G при высоком белке."));
+        player.sendSystemMessage(Component.translatable("dfcraft.auto.posle_pobedy_nad_batekom_k_vam_p"));
     }
 
     @SubscribeEvent

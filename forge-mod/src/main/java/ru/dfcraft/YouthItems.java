@@ -42,8 +42,8 @@ public final class YouthItems {
 
         @Override public ItemStack finishUsingItem(ItemStack stack, Level level, LivingEntity entity) {
             if (!level.isClientSide && entity instanceof ServerPlayer sp) {
-                YouthSystems.drinkEnergy(sp);
-                if (!sp.getAbilities().instabuild) stack.shrink(1);
+                // Only spend the can when the drink was actually applied (cooldown may refuse it).
+                if (YouthSystems.drinkEnergy(sp) && !sp.getAbilities().instabuild) stack.shrink(1);
             }
             return stack;
         }
@@ -63,16 +63,16 @@ public final class YouthItems {
                 return InteractionResult.PASS;
             }
             if (GreyWorld.inside(sp) || NazarArena.inside(sp)) {
-                sp.displayClientMessage(Component.literal("Самокат здесь не работает."), true);
+                sp.displayClientMessage(Component.translatable("dfcraft.scooter.no_effect"), true);
                 return InteractionResult.FAIL;
             }
             BlockPos pos = ctx.getClickedPos().relative(ctx.getClickedFace());
-            CyberScooterEntity scooter = DFcraft.CYBER_SCOOTER.get().create(server);
+            CyberScooterEntity scooter = ModEntities.CYBER_SCOOTER.get().create(server);
             if (scooter == null) return InteractionResult.FAIL;
             scooter.moveTo(pos.getX() + 0.5, pos.getY(), pos.getZ() + 0.5, sp.getYRot(), 0.0F);
             if (!server.noCollision(scooter) || !server.addFreshEntity(scooter)) {
                 scooter.discard();
-                sp.displayClientMessage(Component.literal("Недостаточно места для самоката."), true);
+                sp.displayClientMessage(Component.translatable("dfcraft.scooter.no_space"), true);
                 return InteractionResult.FAIL;
             }
             server.playSound(null, pos, SoundEvents.ANVIL_PLACE, SoundSource.PLAYERS, 0.45f, 1.55f);
@@ -140,11 +140,11 @@ public final class YouthItems {
                 return InteractionResult.PASS;
             }
             if (GreyWorld.inside(sp) || NazarArena.inside(sp)) {
-                sp.displayClientMessage(Component.literal("Машина здесь не проедет."), true);
+                sp.displayClientMessage(Component.translatable("dfcraft.car.cannot_pass"), true);
                 return InteractionResult.FAIL;
             }
             BlockPos basePos = ctx.getClickedPos().relative(ctx.getClickedFace());
-            SportsCarEntity car = DFcraft.SPORTS_CAR.get().create(server);
+            SportsCarEntity car = ModEntities.SPORTS_CAR.get().create(server);
             if (car == null) return InteractionResult.FAIL;
             car.setPersistenceRequired();
             Vec3 ahead = sp.position().add(sp.getLookAngle().multiply(2.4, 0.0, 2.4));
@@ -163,7 +163,7 @@ public final class YouthItems {
             }
             if (!placed) {
                 car.discard();
-                sp.displayClientMessage(Component.literal("Недостаточно места для машины."), true);
+                sp.displayClientMessage(Component.translatable("dfcraft.car.no_space"), true);
                 return InteractionResult.FAIL;
             }
             server.playSound(null, basePos, SoundEvents.ANVIL_PLACE, SoundSource.PLAYERS, 0.55f, 1.15f);

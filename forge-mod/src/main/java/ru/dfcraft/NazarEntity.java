@@ -47,7 +47,7 @@ public final class NazarEntity extends Monster {
     private static final DustParticleOptions WARNING_RING = new DustParticleOptions(new Vector3f(0.95f, 0.12f, 0.72f), 1.6f);
     private static final DustParticleOptions SHIELD_TETHER = new DustParticleOptions(new Vector3f(0.55f, 0.15f, 1.0f), 1.2f);
 
-    private final ServerBossEvent bar = new ServerBossEvent(Component.literal("Батёк · Стадия I"),
+    private final ServerBossEvent bar = new ServerBossEvent(Component.translatable("dfcraft.boss.stage1"),
         BossEvent.BossBarColor.PURPLE, BossEvent.BossBarOverlay.PROGRESS);
 
     private int overclockBurstTicks;
@@ -55,7 +55,18 @@ public final class NazarEntity extends Monster {
     public NazarEntity(EntityType<? extends Monster> type, Level level) {
         super(type, level);
         setPersistenceRequired();
-        setCustomName(Component.literal("Батёк"));
+        setCustomName(Component.translatable("dfcraft.boss.name"));
+    }
+
+    /** Bosses are never dropped by a difficulty change or by distance; only a player kill ends them. */
+    @Override
+    public boolean shouldDespawnInPeaceful() {
+        return false;
+    }
+
+    @Override
+    public boolean removeWhenFarAway(double distance) {
+        return false;
     }
 
     public static AttributeSupplier.Builder attributes() {
@@ -87,11 +98,11 @@ public final class NazarEntity extends Monster {
             entity -> entity instanceof ServerPlayer player && (isDecoy() || participant(player))));
     }
 
-    public int screenMask() { return getPersistentData().getInt("nazarScreens"); }
-    public void setScreenMask(int mask) { getPersistentData().putInt("nazarScreens", mask); }
-    public boolean finalScreen() { return getPersistentData().getBoolean("nazarFinalScreen"); }
-    public void setFinalScreen() { getPersistentData().putBoolean("nazarFinalScreen", true); }
-    public boolean isDecoy() { return getPersistentData().getBoolean("nazarDecoy"); }
+    public int screenMask() { return getPersistentData().getInt(DfKeys.NAZAR_SCREENS); }
+    public void setScreenMask(int mask) { getPersistentData().putInt(DfKeys.NAZAR_SCREENS, mask); }
+    public boolean finalScreen() { return getPersistentData().getBoolean(DfKeys.NAZAR_FINAL_SCREEN); }
+    public void setFinalScreen() { getPersistentData().putBoolean(DfKeys.NAZAR_FINAL_SCREEN, true); }
+    public boolean isDecoy() { return getPersistentData().getBoolean(DfKeys.NAZAR_DECOY); }
     public boolean isOverclocked() { return entityData.get(PHASE) >= 2; }
     public boolean isTelegraphing() { return entityData.get(TELEGRAPH) != 0; }
 
@@ -139,10 +150,10 @@ public final class NazarEntity extends Monster {
                 BlockPos pos = new BlockPos(x, getBlockY(), z);
                 if (!server.isEmptyBlock(pos) || !server.isEmptyBlock(pos.above()) ||
                     !server.getBlockState(pos.below()).blocksMotion()) continue;
-                NazarEntity bot = DFcraft.NAZAR.get().create(server);
+                NazarEntity bot = ModEntities.NAZAR.get().create(server);
                 if (bot == null) return;
-                bot.getPersistentData().putBoolean("nazarDecoy", true);
-                bot.setCustomName(Component.literal("Бот Алгоритма"));
+                bot.getPersistentData().putBoolean(DfKeys.NAZAR_DECOY, true);
+                bot.setCustomName(Component.translatable("dfcraft.bot.name"));
                 AttributeInstance hp = bot.getAttribute(Attributes.MAX_HEALTH);
                 if (hp != null) hp.setBaseValue(12.0);
                 AttributeInstance spd = bot.getAttribute(Attributes.MOVEMENT_SPEED);
@@ -166,11 +177,11 @@ public final class NazarEntity extends Monster {
     private void onStageChange(byte stage) {
         switch (stage) {
             case 1 -> {
-                bar.setName(Component.literal("Батёк · Стадия II: Реле"));
+                bar.setName(Component.translatable("dfcraft.boss.stage2"));
                 bar.setColor(BossEvent.BossBarColor.YELLOW);
             }
             case 3 -> {
-                bar.setName(Component.literal("Батёк · Стадия IV: Ядро"));
+                bar.setName(Component.translatable("dfcraft.boss.stage4"));
                 announce("☠ Стадия IV! Батёк теряет контроль — миномёт бьёт по шести кругам!");
             }
             default -> { }
@@ -189,9 +200,9 @@ public final class NazarEntity extends Monster {
         }
         if (++shieldTicks < SHIELD_FAILSAFE_TICKS) return;
         shieldTicks = 0;
-        if (!getPersistentData().contains("nazarOriginX")) return;
-        int ox = getPersistentData().getInt("nazarOriginX");
-        int oz = getPersistentData().getInt("nazarOriginZ");
+        if (!getPersistentData().contains(DfKeys.NAZAR_ORIGIN_X)) return;
+        int ox = getPersistentData().getInt(DfKeys.NAZAR_ORIGIN_X);
+        int oz = getPersistentData().getInt(DfKeys.NAZAR_ORIGIN_Z);
         if (relayShield) {
             setScreenMask(7);
             for (int[] r : NazarDachaBuilder.RELAYS)
@@ -225,7 +236,7 @@ public final class NazarEntity extends Monster {
                 p.addEffect(new net.minecraft.world.effect.MobEffectInstance(
                     net.minecraft.world.effect.MobEffects.WEAKNESS, 60, severity > 0.5 ? 1 : 0, true, false, true));
                 if (severity > 0.5 && p.tickCount % 100 == 0)
-                    p.displayClientMessage(Component.literal("Батёк высасывает калий: вы отёкли и еле двигаетесь! Ешьте бананы и арбузы."), true);
+                    p.displayClientMessage(Component.translatable("dfcraft.boss.potassium_drain"), true);
             }
             if (tickCount % 100 == 0) PhoneNetwork.sync(p);
         }
@@ -233,8 +244,8 @@ public final class NazarEntity extends Monster {
 
     private boolean participant(ServerPlayer p) {
         var state = DFcraft.state(p);
-        return p.isAlive() && !p.isCreative() && !p.isSpectator() && state.getBoolean("nazarActive") &&
-            state.hasUUID("nazarBoss") && state.getUUID("nazarBoss").equals(getUUID());
+        return p.isAlive() && !p.isCreative() && !p.isSpectator() && state.getBoolean(DfKeys.NAZAR_ACTIVE) &&
+            state.hasUUID(DfKeys.NAZAR_BOSS) && state.getUUID(DfKeys.NAZAR_BOSS).equals(getUUID());
     }
 
     private static final class ParticipantFireball extends SmallFireball {
@@ -292,9 +303,9 @@ public final class NazarEntity extends Monster {
     }
 
     private void drawShieldTethers(ServerLevel server) {
-        if (!getPersistentData().contains("nazarOriginX")) return;
-        int ox = getPersistentData().getInt("nazarOriginX");
-        int oz = getPersistentData().getInt("nazarOriginZ");
+        if (!getPersistentData().contains(DfKeys.NAZAR_ORIGIN_X)) return;
+        int ox = getPersistentData().getInt(DfKeys.NAZAR_ORIGIN_X);
+        int oz = getPersistentData().getInt(DfKeys.NAZAR_ORIGIN_Z);
         Vec3 bossMid = new Vec3(getX(), getY() + 1.8, getZ());
         float hp = getHealth(), max = getMaxHealth();
         if (hp <= max * 2f / 3f && screenMask() != 7) {
@@ -330,7 +341,7 @@ public final class NazarEntity extends Monster {
             return;
         }
         if (getCustomName() == null || !getCustomName().getString().contains("Батёк"))
-            setCustomName(Component.literal("Батёк"));
+            setCustomName(Component.translatable("dfcraft.boss.name"));
         if (!(level() instanceof ServerLevel server)) return;
 
         if (overclockBurstTicks > 0) overclockBurstTicks--;
@@ -348,26 +359,26 @@ public final class NazarEntity extends Monster {
         tickShieldFailsafe(server, second, third);
         tickPotassiumDrain(server);
 
-        if (second && !getPersistentData().getBoolean("nazarWarnedSecond")) {
-            getPersistentData().putBoolean("nazarWarnedSecond", true);
+        if (second && !getPersistentData().getBoolean(DfKeys.NAZAR_WARNED_SECOND)) {
+            getPersistentData().putBoolean(DfKeys.NAZAR_WARNED_SECOND, true);
             setGlowingTag(true);
             announce("Батёк защищён экранами! Отключите три светящихся блока по краям зала.");
         }
-        if (overclock && !getPersistentData().getBoolean("nazarOverclocked")) {
-            getPersistentData().putBoolean("nazarOverclocked", true);
+        if (overclock && !getPersistentData().getBoolean(DfKeys.NAZAR_OVERCLOCKED)) {
+            getPersistentData().putBoolean(DfKeys.NAZAR_OVERCLOCKED, true);
             overclockBurstTicks = 20;
             AttributeInstance spd = getAttribute(Attributes.MOVEMENT_SPEED);
             if (spd != null) spd.setBaseValue(0.35);
             bar.setColor(BossEvent.BossBarColor.RED);
             bar.setOverlay(BossEvent.BossBarOverlay.NOTCHED_10);
-            bar.setName(Component.literal("Батёк · Стадия III: ПЕРЕГРУЗКА"));
+            bar.setName(Component.translatable("dfcraft.boss.stage3"));
             server.sendParticles(ParticleTypes.DRAGON_BREATH, getX(), getY() + 1.5, getZ(), 48, 2.2, 1.2, 2.2, 0.08);
             server.sendParticles(ParticleTypes.ELECTRIC_SPARK, getX(), getY() + 1.5, getZ(), 36, 1.8, 1.0, 1.8, 0.25);
             server.playSound(null, blockPosition(), SoundEvents.WITHER_SPAWN, SoundSource.HOSTILE, 0.75f, 1.15f);
             announce("⚡ БАТЁК ВОШЁЛ В РЕЖИМ ПЕРЕГРУЗКИ (50% HP)! Новые атаки: Теневой рывок и Ударная волна!");
         }
-        if (third && screenMask() == 7 && !getPersistentData().getBoolean("nazarWarnedThird")) {
-            getPersistentData().putBoolean("nazarWarnedThird", true);
+        if (third && screenMask() == 7 && !getPersistentData().getBoolean(DfKeys.NAZAR_WARNED_THIRD)) {
+            getPersistentData().putBoolean(DfKeys.NAZAR_WARNED_THIRD, true);
             announce("Последний щит! Отключите фиолетовый экран в центре зала.");
         }
 

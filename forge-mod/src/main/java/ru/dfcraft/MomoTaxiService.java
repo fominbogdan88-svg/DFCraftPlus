@@ -36,13 +36,13 @@ public final class MomoTaxiService {
         Matcher request = TELEGRAM_ROUTE.matcher(text);
         if (!request.matches()) return false;
         if (request.group(1) == null) {
-            DFcraft.taxiReply(player, "Откройте кнопку «Момо такси» в этой группе и заполните поля X и Z.");
+            ChatService.taxiReply(player, "Откройте кнопку «Момо такси» в этой группе и заполните поля X и Z.");
             return true;
         }
         try {
             request(player, Integer.parseInt(request.group(1)), Integer.parseInt(request.group(2)));
         } catch (NumberFormatException ignored) {
-            DFcraft.taxiReply(player, "Координаты X и Z должны быть целыми числами.");
+            ChatService.taxiReply(player, "Координаты X и Z должны быть целыми числами.");
         }
         return true;
     }
@@ -57,51 +57,51 @@ public final class MomoTaxiService {
     static int request(ServerPlayer player, String coordinates) {
         String[] parts = coordinates == null ? new String[0] : coordinates.strip().split("[,\\s]+", 3);
         if (parts.length != 2) {
-            DFcraft.taxiReply(player, "Укажите ровно две целые координаты: X и Z.");
+            ChatService.taxiReply(player, "Укажите ровно две целые координаты: X и Z.");
             return 0;
         }
         try {
             return request(player, Integer.parseInt(parts[0]), Integer.parseInt(parts[1]));
         } catch (NumberFormatException ex) {
-            DFcraft.taxiReply(player, "Координаты X и Z должны быть целыми числами.");
+            ChatService.taxiReply(player, "Координаты X и Z должны быть целыми числами.");
             return 0;
         }
     }
 
     static int request(ServerPlayer player, int x, int z) {
         if (GreyWorld.inside(player) || NazarArena.inside(player)) {
-            DFcraft.taxiReply(player, "Момо такси недоступно в Сером мире и на арене Батёка.");
+            ChatService.taxiReply(player, "Момо такси недоступно в Сером мире и на арене Батёка.");
             return 0;
         }
         if (!DFcraft.hasPhone(player)) {
-            DFcraft.taxiReply(player, "Для вызова Момо такси нужен телефон в инвентаре.");
+            ChatService.taxiReply(player, "Для вызова Момо такси нужен телефон в инвентаре.");
             return 0;
         }
         if (!player.isAlive() || player.isSpectator() || player.getVehicle() != null) {
-            DFcraft.taxiReply(player, "Нельзя вызвать такси сейчас: выйдите из другого транспорта и попробуйте снова.");
+            ChatService.taxiReply(player, "Нельзя вызвать такси сейчас: выйдите из другого транспорта и попробуйте снова.");
             return 0;
         }
         MomoTaxiEntity existing = ACTIVE.get(player.getUUID());
         if (existing != null && !existing.isRemoved() && existing.isDriving()) {
-            DFcraft.taxiReply(player, "Такси уже в пути. Откройте «Момо такси» и отмените текущую поездку.");
+            ChatService.taxiReply(player, "Такси уже в пути. Откройте «Момо такси» и отмените текущую поездку.");
             return 0;
         }
         ACTIVE.remove(player.getUUID());
         if (!(player.level() instanceof ServerLevel level)) return 0;
 
         if (Math.abs(x) > 29_999_984 || Math.abs(z) > 29_999_984) {
-            DFcraft.taxiReply(player, "Координаты выходят за безопасные границы мира.");
+            ChatService.taxiReply(player, "Координаты выходят за безопасные границы мира.");
             return 0;
         }
         BlockPos borderCheck = new BlockPos(x, level.getMinBuildHeight(), z);
         if (!level.getWorldBorder().isWithinBounds(borderCheck)) {
-            DFcraft.taxiReply(player, "Пункт назначения находится за границей мира.");
+            ChatService.taxiReply(player, "Пункт назначения находится за границей мира.");
             return 0;
         }
 
         BlockPos destination = findNonLavaLanding(level, x, z, 4);
         if (destination == null) {
-            DFcraft.taxiReply(player, "Не удалось найти точку высадки без лавы у X=" + x + ", Z=" + z +
+            ChatService.taxiReply(player, "Не удалось найти точку высадки без лавы у X=" + x + ", Z=" + z +
                 " и в радиусе 4 блоков. В лаву такси не высаживает.");
             return 0;
         }
@@ -113,30 +113,30 @@ public final class MomoTaxiService {
         int spawnZ = (int)Math.floor(player.getZ() + forwardZ * 4.0);
         BlockPos spawn = findSafeSurface(level, spawnX, spawnZ, 4);
         if (spawn == null || Math.abs(spawn.getY() - player.getY()) > 4.0) {
-            DFcraft.taxiReply(player, "Вызовите такси рядом с безопасной поверхностью, где может остановиться машина.");
+            ChatService.taxiReply(player, "Вызовите такси рядом с безопасной поверхностью, где может остановиться машина.");
             return 0;
         }
 
-        MomoTaxiEntity taxi = DFcraft.MOMO_TAXI.get().create(level);
+        MomoTaxiEntity taxi = ModEntities.MOMO_TAXI.get().create(level);
         if (taxi == null) {
-            DFcraft.taxiReply(player, "Не удалось вызвать Момо такси.");
+            ChatService.taxiReply(player, "Не удалось вызвать Момо такси.");
             return 0;
         }
         float yaw = (float)(Math.atan2(-forwardX, forwardZ) * 180.0 / Math.PI);
         taxi.moveTo(spawn.getX() + 0.5, spawn.getY(), spawn.getZ() + 0.5, yaw, 0.0f);
         if (!level.noCollision(taxi) || !level.addFreshEntity(taxi)) {
             taxi.discard();
-            DFcraft.taxiReply(player, "Такси не смогло безопасно остановиться рядом с вами.");
+            ChatService.taxiReply(player, "Такси не смогло безопасно остановиться рядом с вами.");
             return 0;
         }
         if (!player.startRiding(taxi, true)) {
             taxi.discard();
-            DFcraft.taxiReply(player, "Не удалось посадить вас в такси.");
+            ChatService.taxiReply(player, "Не удалось посадить вас в такси.");
             return 0;
         }
         taxi.beginTrip(player, destination);
         ACTIVE.put(player.getUUID(), taxi);
-        DFcraft.taxiReply(player, "Момо такси едет бесплатно к X=" + destination.getX() + ", Z=" + destination.getZ() + ". Высота выбрана автоматически; лимита расстояния нет.");
+        ChatService.taxiReply(player, "Момо такси едет бесплатно к X=" + destination.getX() + ", Z=" + destination.getZ() + ". Высота выбрана автоматически; лимита расстояния нет.");
         PhoneNetwork.sync(player);
         return 1;
     }
@@ -144,7 +144,7 @@ public final class MomoTaxiService {
     static int cancel(ServerPlayer player) {
         MomoTaxiEntity taxi = ACTIVE.get(player.getUUID());
         if (taxi == null || taxi.isRemoved() || !taxi.isDriving() || !taxi.belongsTo(player)) {
-            DFcraft.taxiReply(player, "Активной поездки Момо такси нет.");
+            ChatService.taxiReply(player, "Активной поездки Момо такси нет.");
             return 0;
         }
         taxi.cancelRide(player);

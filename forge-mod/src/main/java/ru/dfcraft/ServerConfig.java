@@ -23,6 +23,9 @@ public final class ServerConfig {
     public static final ForgeConfigSpec.IntValue MAMO_FAILS_FOR_BOSS;
     public static final ForgeConfigSpec.ConfigValue<List<? extends String>> ADMIN_UUIDS;
     public static final ForgeConfigSpec.IntValue NO_PHONE_DRAIN_TICKS;
+    public static final ForgeConfigSpec.IntValue CLICKER_COOLDOWN_MS;
+    public static final ForgeConfigSpec.IntValue CLICKER_HOURLY_HC_CAP;
+    public static final ForgeConfigSpec.BooleanValue DEBUG_COMMANDS;
 
     static {
         ForgeConfigSpec.Builder b = new ForgeConfigSpec.Builder();
@@ -47,6 +50,13 @@ public final class ServerConfig {
             .defineInRange("noPhoneDrainTicks", 10, 1, 200);
         b.pop();
 
+        b.push("clicker");
+        CLICKER_COOLDOWN_MS = b.comment("Minimum milliseconds between two rhythm-game taps (server side).")
+            .defineInRange("clickerCooldownMs", 90, 40, 2000);
+        CLICKER_HOURLY_HC_CAP = b.comment("Maximum HypeCoins the rhythm game can pay out in a sliding hour.")
+            .defineInRange("clickerHourlyHcCap", 600, 0, 20000);
+        b.pop();
+
         b.push("streams_and_tutors");
         STREAM_DAILY_LIMIT_TICKS = b.comment("Maximum livestream ticks allowed per Minecraft day (2000 = 2 in-game hours).")
             .defineInRange("streamDailyLimitTicks", 2000, 200, 24000);
@@ -68,6 +78,9 @@ public final class ServerConfig {
         b.pop();
 
         b.push("admin");
+        DEBUG_COMMANDS = b.comment("Expose the /dfcraft_admin test subtree (kit, all, spawn, arena, ...). "
+                + "Off by default: it hands out items and spawns entities.")
+            .define("debugCommands", false);
         ADMIN_UUIDS = b.comment("UUIDs (as strings) allowed to use /dfcraft_admin without being server operators.")
             .defineListAllowEmpty("adminUuids", List.of(), o -> o instanceof String);
         b.pop();
@@ -127,6 +140,18 @@ public final class ServerConfig {
 
     public static List<? extends String> adminUuids() {
         return SPEC.isLoaded() ? ADMIN_UUIDS.get() : List.of();
+    }
+
+    public static boolean debugCommands() {
+        return SPEC.isLoaded() && DEBUG_COMMANDS.get();
+    }
+
+    public static int clickerCooldownMs() {
+        return SPEC.isLoaded() ? CLICKER_COOLDOWN_MS.get() : 90;
+    }
+
+    public static int clickerHourlyHcCap() {
+        return SPEC.isLoaded() ? CLICKER_HOURLY_HC_CAP.get() : 600;
     }
 
     public static int noPhoneDrainTicks() {

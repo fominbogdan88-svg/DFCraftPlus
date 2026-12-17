@@ -424,6 +424,16 @@ public final class DotaVideoPlayer {
         clearLatestFrame();
         stopProcesses();
         Minecraft.getInstance().execute(VIDEO_AUDIO::stop);
+        DynamicTexture current = texture;
+        texture = null;
+        textureImage = null;
+        uploadedSequence = -1;
+        if (current != null) {
+            Minecraft.getInstance().execute(() -> {
+                Minecraft.getInstance().getTextureManager().release(TEXTURE_ID);
+                current.close();
+            });
+        }
     }
 
     public static void render(GuiGraphics graphics) {

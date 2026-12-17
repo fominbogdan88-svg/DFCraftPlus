@@ -158,7 +158,7 @@ public final class NutritionSystem {
         if (current < grams) return false;
         int remaining = current - grams;
         state.putInt(PROTEIN_KEY, remaining);
-        if (remaining < MAX_PROTEIN_GRAMS) state.putInt("proteinExcessTicks", 0);
+        if (remaining < MAX_PROTEIN_GRAMS) state.putInt(DfKeys.PROTEIN_EXCESS_TICKS, 0);
         return true;
     }
 
@@ -210,7 +210,7 @@ public final class NutritionSystem {
 
     /** Returns a clean non-overlapping nutrient profile for any edible item. */
     public static Profile profile(ItemStack stack) {
-        if (stack.is(Items.CAKE)) return VANILLA_PROFILES.get("cake");
+        if (stack.is(Items.CAKE)) return VANILLA_PROFILES.get(DfKeys.CAKE);
         FoodProperties food = stack.get(DataComponents.FOOD);
         if (food == null) {
             BlockMeal blockMeal = blockMeal(stack);
@@ -234,7 +234,7 @@ public final class NutritionSystem {
     }
 
     public static BlockMeal blockMeal(ItemStack stack) {
-        if (stack.is(Items.CAKE)) return new BlockMeal(2, 0.1f, VANILLA_PROFILES.get("cake"));
+        if (stack.is(Items.CAKE)) return new BlockMeal(2, 0.1f, VANILLA_PROFILES.get(DfKeys.CAKE));
         FoodProperties food = stack.get(DataComponents.FOOD);
         if (food != null) return new BlockMeal(food.nutrition(), food.saturation(), profile(stack));
         if (!(stack.getItem() instanceof BlockItem)) return null;
@@ -271,7 +271,7 @@ public final class NutritionSystem {
         int protein = Math.clamp(state.getInt(PROTEIN_KEY) + Math.max(0, profile.proteinGrams()),
             0, MAX_PROTEIN_GRAMS);
         state.putInt(PROTEIN_KEY, protein);
-        if (protein < MAX_PROTEIN_GRAMS) state.putInt("proteinExcessTicks", 0);
+        if (protein < MAX_PROTEIN_GRAMS) state.putInt(DfKeys.PROTEIN_EXCESS_TICKS, 0);
         int currentK = state.getInt(POTASSIUM_KEY);
         int change = profile.potassiumChangeMg();
         // Fat mode slows recovery; a healthy player gets the full listed value.

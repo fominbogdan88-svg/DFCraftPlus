@@ -26,7 +26,7 @@ public final class MultiplayerVibeService {
         if (!(source.level() instanceof ServerLevel srv)) return;
         CompoundTag srcTag = DFcraft.state(source);
         boolean holdingPhone = source.getMainHandItem().is(DFcraft.PHONE.get()) || source.getOffhandItem().is(DFcraft.PHONE.get());
-        boolean vaping = srcTag.getInt("vapeExhaleTicks") > 0;
+        boolean vaping = srcTag.getInt(DfKeys.VAPE_EXHALE_TICKS) > 0;
         boolean ridingScooter = source.getVehicle() instanceof CyberScooterEntity;
         if (!holdingPhone && !vaping && !ridingScooter) return;
 
@@ -41,14 +41,14 @@ public final class MultiplayerVibeService {
         for (ServerPlayer other : srv.getEntitiesOfClass(ServerPlayer.class, new AABB(origin, origin).inflate(r))) {
             if (other == sourceEntity || other.isCreative() || other.isSpectator()) continue;
             CompoundTag s = DFcraft.state(other);
-            if (s.getBoolean("freedom") || s.getInt("addiction") < 35) continue;
-            if (s.getLong("proximityCravingReadyAtMs") > now) continue;
+            if (s.getBoolean(DfKeys.FREEDOM) || s.getInt(DfKeys.ADDICTION) < 35) continue;
+            if (s.getLong(DfKeys.PROXIMITY_CRAVING_READY_AT_MS) > now) continue;
 
-            s.putLong("proximityCravingReadyAtMs", now + cdSec * 1000L);
-            s.putInt("dopamine", Math.max(0, s.getInt("dopamine") - 2));
+            s.putLong(DfKeys.PROXIMITY_CRAVING_READY_AT_MS, now + cdSec * 1000L);
+            s.putInt(DfKeys.DOPAMINE, Math.max(0, s.getInt(DfKeys.DOPAMINE) - 2));
             PhoneNetwork.sendHallucination(other, 3, 100);
             other.playNotifySound(SoundEvents.WARDEN_HEARTBEAT, SoundSource.PLAYERS, 0.5f, 1.15f);
-            other.displayClientMessage(Component.literal("⚡ Ломка! Рядом " + cause + " провоцирует тягу (−2 дофамина).")
+            other.displayClientMessage(Component.translatable("dfcraft.auto.lomka_ryadom_s_provociruet_tyagu", cause)
                 .withStyle(ChatFormatting.LIGHT_PURPLE), true);
             PhoneNetwork.sync(other);
         }
@@ -61,14 +61,14 @@ public final class MultiplayerVibeService {
         CompoundTag atk = DFcraft.state(attacker);
         CompoundTag vic = DFcraft.state(victim);
         long now = System.currentTimeMillis();
-        if (atk.getLong("pvpStealHitReadyMs") > now) return;
-        atk.putLong("pvpStealHitReadyMs", now + 3_000L);
+        if (atk.getLong(DfKeys.PVP_STEAL_HIT_READY_MS) > now) return;
+        atk.putLong(DfKeys.PVP_STEAL_HIT_READY_MS, now + 3_000L);
 
-        int stolen = Math.min(3, Math.max(0, vic.getInt("dopamine")));
+        int stolen = Math.min(3, Math.max(0, vic.getInt(DfKeys.DOPAMINE)));
         if (stolen > 0) {
-            vic.putInt("dopamine", vic.getInt("dopamine") - stolen);
-            if (!atk.getBoolean("freedom")) atk.putInt("dopamine", Math.min(100, atk.getInt("dopamine") + stolen));
-            attacker.displayClientMessage(Component.literal("💉 Украдено +" + stolen + " дофамина у " + victim.getGameProfile().getName() + "!").withStyle(ChatFormatting.LIGHT_PURPLE), true);
+            vic.putInt(DfKeys.DOPAMINE, vic.getInt(DfKeys.DOPAMINE) - stolen);
+            if (!atk.getBoolean(DfKeys.FREEDOM)) atk.putInt(DfKeys.DOPAMINE, Math.min(100, atk.getInt(DfKeys.DOPAMINE) + stolen));
+            attacker.displayClientMessage(Component.translatable("dfcraft.auto.ukradeno_s_dofamina_u_s", stolen, victim.getGameProfile().getName()).withStyle(ChatFormatting.LIGHT_PURPLE), true);
             PhoneNetwork.sync(attacker);
             PhoneNetwork.sync(victim);
         }
@@ -80,15 +80,14 @@ public final class MultiplayerVibeService {
         if (!(event.getSource().getEntity() instanceof ServerPlayer killer) || killer == victim) return;
         CompoundTag vic = DFcraft.state(victim);
         CompoundTag kil = DFcraft.state(killer);
-        int stealAmt = Math.min(ServerConfig.pvpDopamineStealAmount(), Math.max(0, vic.getInt("dopamine")));
-        vic.putInt("dopamine", Math.max(0, vic.getInt("dopamine") - stealAmt));
-        if (!kil.getBoolean("freedom")) kil.putInt("dopamine", Math.min(100, kil.getInt("dopamine") + stealAmt));
+        int stealAmt = Math.min(ServerConfig.pvpDopamineStealAmount(), Math.max(0, vic.getInt(DfKeys.DOPAMINE)));
+        vic.putInt(DfKeys.DOPAMINE, Math.max(0, vic.getInt(DfKeys.DOPAMINE) - stealAmt));
+        if (!kil.getBoolean(DfKeys.FREEDOM)) kil.putInt(DfKeys.DOPAMINE, Math.min(100, kil.getInt(DfKeys.DOPAMINE) + stealAmt));
         YouthSystems.addHypeCoins(killer, 50);
         if (killer.level() instanceof ServerLevel srv) {
             srv.sendParticles(ParticleTypes.WITCH, victim.getX(), victim.getY() + 1.0, victim.getZ(), 24, 0.4, 0.5, 0.4, 0.08);
         }
-        killer.sendSystemMessage(Component.literal("⚡ КРАЖА ДОФАМИНА! Вы забрали +" + stealAmt +
-            " дофамина и +50 HC у " + victim.getGameProfile().getName() + "!")
+        killer.sendSystemMessage(Component.translatable("dfcraft.auto.krazha_dofamina_vy_zabrali_s_dof", stealAmt, victim.getGameProfile().getName())
             .withStyle(ChatFormatting.LIGHT_PURPLE, ChatFormatting.BOLD));
         PhoneNetwork.sync(killer);
         PhoneNetwork.sync(victim);

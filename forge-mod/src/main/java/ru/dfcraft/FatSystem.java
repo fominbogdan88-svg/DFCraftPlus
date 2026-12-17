@@ -36,7 +36,7 @@ public final class FatSystem {
     /** Custom model data id that swaps a chestplate sheet for its fat-fit item model. */
     public static final int FAT_MODEL_ID = 7421;
     private static final Component FAT_FIT_LORE =
-        Component.literal("Для толстяков: налезает на пузо").withStyle(ChatFormatting.GOLD);
+        Component.translatable("dfcraft.fat.fits_belly").withStyle(ChatFormatting.GOLD);
     private static final int CHOKE_TICKS = 60;
     private static final int CHOKE_DAMAGE_INTERVAL = 20;
     private static final int SADNESS_INTERVAL_TICKS = 2_400;
@@ -58,8 +58,7 @@ public final class FatSystem {
         if (!NutritionSystem.isFat(NutritionSystem.potassiumMg(DFcraft.state(player)))) return;
         event.setCanceled(true);
         event.setCancellationResult(InteractionResult.FAIL);
-        player.displayClientMessage(Component.literal(
-            "Пузо не даёт надеть броню — её нужно перековать на наковальне.")
+        player.displayClientMessage(Component.translatable("dfcraft.auto.puzo_ne_daet_nadet_bronyu_ee_nuz")
             .withStyle(ChatFormatting.RED), true);
     }
 
@@ -118,11 +117,11 @@ public final class FatSystem {
         if (player.isSpectator()) return;
         CompoundTag state = DFcraft.state(player);
         boolean fat = NutritionSystem.isFat(NutritionSystem.potassiumMg(state));
-        boolean wasFat = state.getBoolean("fatWasFat");
-        state.putBoolean("fatWasFat", fat);
+        boolean wasFat = state.getBoolean(DfKeys.FAT_WAS_FAT);
+        state.putBoolean(DfKeys.FAT_WAS_FAT, fat);
         if (!fat) {
             cancelChoke(state);
-            state.putInt("fatSadTicks", 0);
+            state.putInt(DfKeys.FAT_SAD_TICKS, 0);
             return;
         }
         tickArmor(player, state, wasFat);
@@ -138,7 +137,7 @@ public final class FatSystem {
             cancelChoke(state);
             return;
         }
-        if (state.getInt("fatChokeTicks") > 0) {
+        if (state.getInt(DfKeys.FAT_CHOKE_TICKS) > 0) {
             continueChoke(player, state);
         } else if (!wasFat) {
             // Became fat while already wearing it: the belly starts to tear it apart.
@@ -150,32 +149,31 @@ public final class FatSystem {
     }
 
     private static void cancelChoke(CompoundTag state) {
-        if (state.getInt("fatChokeTicks") <= 0 && state.getInt("fatChokeDamageTicks") <= 0) return;
-        state.putInt("fatChokeTicks", 0);
-        state.putInt("fatChokeDamageTicks", 0);
+        if (state.getInt(DfKeys.FAT_CHOKE_TICKS) <= 0 && state.getInt(DfKeys.FAT_CHOKE_DAMAGE_TICKS) <= 0) return;
+        state.putInt(DfKeys.FAT_CHOKE_TICKS, 0);
+        state.putInt(DfKeys.FAT_CHOKE_DAMAGE_TICKS, 0);
     }
 
     private static void startChoke(ServerPlayer player, CompoundTag state) {
-        state.putInt("fatChokeTicks", CHOKE_TICKS);
-        state.putInt("fatChokeDamageTicks", 0);
+        state.putInt(DfKeys.FAT_CHOKE_TICKS, CHOKE_TICKS);
+        state.putInt(DfKeys.FAT_CHOKE_DAMAGE_TICKS, 0);
         addDopamine(player, -5);
-        player.displayClientMessage(Component.literal(
-            "Пузо распирает грудную броню изнутри — она вот-вот треснет!")
+        player.displayClientMessage(Component.translatable("dfcraft.auto.puzo_raspiraet_grudnuyu_bronyu_i")
             .withStyle(ChatFormatting.RED), false);
     }
 
     private void continueChoke(ServerPlayer player, CompoundTag state) {
-        int remaining = state.getInt("fatChokeTicks") - 1;
-        state.putInt("fatChokeTicks", remaining);
+        int remaining = state.getInt(DfKeys.FAT_CHOKE_TICKS) - 1;
+        state.putInt(DfKeys.FAT_CHOKE_TICKS, remaining);
         player.addEffect(new MobEffectInstance(MobEffects.CONFUSION, 60, 0, false, false));
         player.addEffect(new MobEffectInstance(MobEffects.MOVEMENT_SLOWDOWN, 40, 0, false, false));
         player.setAirSupply(Math.min(player.getAirSupply(), 40));
-        int damageTicks = state.getInt("fatChokeDamageTicks") + 1;
+        int damageTicks = state.getInt(DfKeys.FAT_CHOKE_DAMAGE_TICKS) + 1;
         if (damageTicks >= CHOKE_DAMAGE_INTERVAL) {
             damageTicks = 0;
             player.hurt(player.damageSources().drown(), 1.0f);
         }
-        state.putInt("fatChokeDamageTicks", damageTicks);
+        state.putInt(DfKeys.FAT_CHOKE_DAMAGE_TICKS, damageTicks);
         if (remaining <= 0) tearChestplate(player, state);
     }
 
@@ -188,7 +186,7 @@ public final class FatSystem {
         player.playNotifySound(SoundEvents.ITEM_BREAK, SoundSource.PLAYERS, 1.0f, 0.8f);
         player.containerMenu.broadcastChanges();
         addDopamine(player, -10);
-        player.displayClientMessage(Component.literal("Грудная броня треснула по швам!")
+        player.displayClientMessage(Component.translatable("dfcraft.fat.armor_crack")
             .withStyle(ChatFormatting.RED), false);
     }
 
@@ -201,27 +199,28 @@ public final class FatSystem {
         player.playNotifySound(SoundEvents.ARMOR_EQUIP_GENERIC.value(), SoundSource.PLAYERS, 0.6f, 0.7f);
         player.containerMenu.broadcastChanges();
         addDopamine(player, -dopaminePenalty);
-        player.displayClientMessage(Component.literal(
-            slot == EquipmentSlot.LEGS ? "Штаны больше не налезают на пузо." : "Броня соскользнула с пуза.")
+        player.displayClientMessage(slot == EquipmentSlot.LEGS
+            ? Component.translatable("dfcraft.auto.armor_pants_belly")
+            : Component.translatable("dfcraft.auto.armor_slipped_belly")
             .withStyle(ChatFormatting.YELLOW), true);
     }
 
     private static void tickSadness(ServerPlayer player, CompoundTag state) {
-        int ticks = state.getInt("fatSadTicks") + 1;
+        int ticks = state.getInt(DfKeys.FAT_SAD_TICKS) + 1;
         if (ticks < SADNESS_INTERVAL_TICKS) {
-            state.putInt("fatSadTicks", ticks);
+            state.putInt(DfKeys.FAT_SAD_TICKS, ticks);
             return;
         }
-        state.putInt("fatSadTicks", 0);
+        state.putInt(DfKeys.FAT_SAD_TICKS, 0);
         // Sugar vision keeps the mood artificially high, so the sad message is skipped.
-        if (state.getInt("sugarVisionSeconds") > 0) return;
+        if (state.getInt(DfKeys.SUGAR_VISION_SECONDS) > 0) return;
         String line = SADNESS_LINES[player.getRandom().nextInt(SADNESS_LINES.length)];
         player.sendSystemMessage(Component.literal(line).withStyle(ChatFormatting.GRAY));
     }
 
     private static void addDopamine(ServerPlayer player, int delta) {
         CompoundTag state = DFcraft.state(player);
-        state.putInt("dopamine", Math.clamp(state.getInt("dopamine") + delta, 0, 100));
+        state.putInt(DfKeys.DOPAMINE, Math.clamp(state.getInt(DfKeys.DOPAMINE) + delta, 0, 100));
     }
 
     /** Normal armor of the given slot that has not been re-fitted for a fat belly yet. */

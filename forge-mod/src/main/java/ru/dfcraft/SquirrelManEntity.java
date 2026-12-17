@@ -38,7 +38,7 @@ import java.util.UUID;
 /** Hostile "Man in a Squirrel Suit" hallucination mini-boss spawned after drinking Vodka Husky. */
 public final class SquirrelManEntity extends Monster {
     private final ServerBossEvent bossBar = new ServerBossEvent(
-        Component.literal("Белка · Горячка"), BossEvent.BossBarColor.RED, BossEvent.BossBarOverlay.NOTCHED_6);
+        Component.translatable("dfcraft.squirrel.name"), BossEvent.BossBarColor.RED, BossEvent.BossBarOverlay.NOTCHED_6);
 
     private UUID targetOwner;
 
@@ -47,6 +47,17 @@ public final class SquirrelManEntity extends Monster {
         setPersistenceRequired();
         setCustomName(Component.translatable("entity.dfcraft.squirrel_man"));
         setCustomNameVisible(true);
+    }
+
+    /** Bosses are never dropped by a difficulty change or by distance; only a player kill ends them. */
+    @Override
+    public boolean shouldDespawnInPeaceful() {
+        return false;
+    }
+
+    @Override
+    public boolean removeWhenFarAway(double distance) {
+        return false;
     }
 
     public static AttributeSupplier.Builder attributes() {
@@ -60,7 +71,7 @@ public final class SquirrelManEntity extends Monster {
 
     public void setHallucinationTarget(UUID uuid) {
         targetOwner = uuid;
-        getPersistentData().putUUID("squirrelOwner", uuid);
+        getPersistentData().putUUID(DfKeys.SQUIRREL_OWNER, uuid);
     }
 
     @Override
@@ -107,7 +118,7 @@ public final class SquirrelManEntity extends Monster {
                 if (!killer.getInventory().add(drop)) killer.drop(drop, false);
             }
             DFcraft.grantAdvancement(killer, "caught_squirrel");
-            killer.sendSystemMessage(Component.literal("🐿 Белочка побеждена! +250 HC, Пауэрбанк, 2 Алмаза и 4 Золотые моркови!")
+            killer.sendSystemMessage(Component.translatable("dfcraft.squirrel.defeated")
                 .withStyle(ChatFormatting.GOLD, ChatFormatting.BOLD));
             PhoneNetwork.sync(killer);
         }

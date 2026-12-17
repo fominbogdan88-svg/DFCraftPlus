@@ -362,8 +362,22 @@ public final class VideoFeed {
             clearLatestFrame();
             stopCurrentProcesses();
             stopCurrentAudio();
+            releaseTexture();
             if (Minecraft.getInstance().player != null && Minecraft.getInstance().level != null)
                 PhoneNetwork.send(mode == FeedMode.TIKTOK ? "tiktok_video_stop" : "youtube_video_stop", "");
+        }
+
+        /** A DynamicTexture holds a GL texture and a NativeImage: both must be freed when the feed ends. */
+        private void releaseTexture() {
+            DynamicTexture current = texture;
+            texture = null;
+            textureImage = null;
+            uploadedSequence = -1L;
+            if (current == null) return;
+            Minecraft.getInstance().execute(() -> {
+                Minecraft.getInstance().getTextureManager().release(textureId);
+                current.close();
+            });
         }
 
         private List<Path> findVideos(Path folder) throws IOException {

@@ -27,6 +27,7 @@ import net.minecraftforge.event.TickEvent;
 import net.minecraftforge.event.entity.living.LivingDeathEvent;
 import net.minecraftforge.event.entity.player.PlayerInteractEvent;
 import net.minecraftforge.event.level.BlockEvent;
+import net.minecraftforge.eventbus.api.Event;
 import net.minecraftforge.eventbus.api.SubscribeEvent;
 
 import java.util.Set;
@@ -41,8 +42,8 @@ public final class GreyWorld {
 
     static boolean inside(Player player) { return player.level().dimension().equals(DIMENSION) || player.level().dimension().equals(LEGACY); }
     private static void say(ServerPlayer p, String text) { p.sendSystemMessage(Component.literal(text)); }
-    private static int originX(UUID id) { return ((int)(id.getMostSignificantBits() & 0x3ffffL) - 131072) * 64; }
-    private static int originZ(UUID id) { return ((int)(id.getLeastSignificantBits() & 0x3ffffL) - 131072) * 64; }
+    private static int originX(UUID id) { return PlotAllocator.originX(id); }
+    private static int originZ(UUID id) { return PlotAllocator.originZ(id); }
     private static BlockPos pos(ServerPlayer p, int x, int y, int z) {
         return new BlockPos(originX(p.getUUID()) + x, y, originZ(p.getUUID()) + z);
     }
@@ -89,13 +90,13 @@ public final class GreyWorld {
         for (int i = 0; i < 3; i++) {
             int j = i + player.getRandom().nextInt(pool.length - i);
             int tmp = pool[i]; pool[i] = pool[j]; pool[j] = tmp;
-            s.putInt("greyQuestion" + i, pool[i]);
+            s.putInt(DfKeys.GREY_QUESTION + i, pool[i]);
         }
-        s.putInt("greySolved", 0);
-        s.putInt("greySelected", -1);
-        s.putInt("greyStage", 0);
-        s.putInt("greyBuildVersion", 3);
-        s.putInt("greyDiTimer", 0);
+        s.putInt(DfKeys.GREY_SOLVED, 0);
+        s.putInt(DfKeys.GREY_SELECTED, -1);
+        s.putInt(DfKeys.GREY_STAGE, 0);
+        s.putInt(DfKeys.GREY_BUILD_VERSION, 3);
+        s.putInt(DfKeys.GREY_DI_TIMER, 0);
         village(level, player, s);
     }
     /** Three small abandoned grey houses and a bare tree, clear of all three lecterns. */
@@ -119,12 +120,12 @@ public final class GreyWorld {
         for (int y = 65; y <= 71; y++) level.setBlockAndUpdate(pos(p, 15, y, -3), Blocks.DEEPSLATE_TILES.defaultBlockState());
         for (int dx = -2; dx <= 2; dx++) level.setBlockAndUpdate(pos(p, 15 + dx, 70, -3), Blocks.DEEPSLATE_TILES.defaultBlockState());
         for (int dz = -2; dz <= 2; dz++) level.setBlockAndUpdate(pos(p, 15, 71, -3 + dz), Blocks.DEEPSLATE_TILES.defaultBlockState());
-        s.putInt("greyVillageVersion", 1);
+        s.putInt(DfKeys.GREY_VILLAGE_VERSION, 1);
     }
     private static void title(ServerPlayer player) {
         player.connection.send(new ClientboundSetTitlesAnimationPacket(10, 80, 20));
-        player.connection.send(new ClientboundSetSubtitleTextPacket(Component.literal("Решите три задания, чтобы вернуться")));
-        player.connection.send(new ClientboundSetTitleTextPacket(Component.literal("ДОФАМИНОВАЯ ЯМА")));
+        player.connection.send(new ClientboundSetSubtitleTextPacket(Component.translatable("dfcraft.grey.task_hint")));
+        player.connection.send(new ClientboundSetTitleTextPacket(Component.translatable("dfcraft.grey.title")));
     }
     private static boolean apparition(ServerPlayer p, int stage) {
         // Prefer a visible location at the intended distance; if the terrain blocks it,
@@ -146,7 +147,7 @@ public final class GreyWorld {
                     if (!level.hasChunkAt(spawn) || !level.getWorldBorder().isWithinBounds(spawn) ||
                         !level.isEmptyBlock(spawn) || !level.isEmptyBlock(spawn.above()) ||
                         !level.getBlockState(spawn.below()).blocksMotion()) continue;
-                    DiEntity di = DFcraft.DI.get().create(level);
+                    DiEntity di = ModEntities.DI.get().create(level);
                     if (di == null) return false;
                     di.configure(p, stage);
                     float yaw = (float)(Math.atan2(p.getZ() - (z + .5), p.getX() - (x + .5)) * 180.0 / Math.PI) - 90;
@@ -164,38 +165,39 @@ public final class GreyWorld {
     }
 
     private static void enter(ServerPlayer p, CompoundTag state) {
+        PlotAllocator.note(p.getUUID());
         ServerLevel grey = p.getServer().getLevel(DIMENSION);
         if (grey == null) return;
-        state.putString("returnDimension", p.level().dimension().location().toString());
-        state.putDouble("returnX", p.getX());
-        state.putDouble("returnY", p.getY());
-        state.putDouble("returnZ", p.getZ());
-        state.putFloat("returnYaw", p.getYRot());
-        state.putFloat("returnPitch", p.getXRot());
-        state.putBoolean("greyActive", true);
-        state.putInt("diCountdown", 0);
-        state.putInt("diProtection", 0);
+        state.putString(DfKeys.RETURN_DIMENSION, p.level().dimension().location().toString());
+        state.putDouble(DfKeys.RETURN_X, p.getX());
+        state.putDouble(DfKeys.RETURN_Y, p.getY());
+        state.putDouble(DfKeys.RETURN_Z, p.getZ());
+        state.putFloat(DfKeys.RETURN_YAW, p.getYRot());
+        state.putFloat(DfKeys.RETURN_PITCH, p.getXRot());
+        state.putBoolean(DfKeys.GREY_ACTIVE, true);
+        state.putInt(DfKeys.DI_COUNTDOWN, 0);
+        state.putInt(DfKeys.DI_PROTECTION, 0);
         prepare(grey, p, state);
-        state.putString("session", "");
-        state.putInt("sessionTimer", 0);
-        state.remove("sessions");
-        state.putBoolean("spotifyActive", false);
-        state.putBoolean("spotifyPaused", false);
-        state.putInt("spotifyLease", 0);
-        state.putInt("lipstickLease", 0);
+        state.putString(DfKeys.SESSION, "");
+        state.putInt(DfKeys.SESSION_TIMER, 0);
+        state.remove(DfKeys.SESSIONS);
+        state.putBoolean(DfKeys.SPOTIFY_ACTIVE, false);
+        state.putBoolean(DfKeys.SPOTIFY_PAUSED, false);
+        state.putInt(DfKeys.SPOTIFY_LEASE, 0);
+        state.putInt(DfKeys.LIPSTICK_LEASE, 0);
         boolean moved = teleportToSpawn(p, grey);
-        if (!moved) state.putBoolean("greyActive", false);
+        if (!moved) state.putBoolean(DfKeys.GREY_ACTIVE, false);
         else {
-            state.putBoolean("addictionBarUnlocked", true);
+            state.putBoolean(DfKeys.ADDICTION_BAR_UNLOCKED, true);
             title(p);
             say(p, "Решите задания — или ударьте Ди, чтобы немедленно вернуться. Удар навсегда лишит мир красок и музыки; привычные приложения больше не принесут дофамин.");
         }
     }
     private static boolean relocate(ServerPlayer p, CompoundTag s) {
-        ResourceLocation id = ResourceLocation.tryParse(s.getString("returnDimension"));
+        ResourceLocation id = ResourceLocation.tryParse(s.getString(DfKeys.RETURN_DIMENSION));
         ServerLevel target = id == null ? null : p.getServer().getLevel(ResourceKey.create(Registries.DIMENSION, id));
         BlockPos safe = target == null ? null : SafeReturn.find(target,
-            s.getDouble("returnX"), s.getDouble("returnY"), s.getDouble("returnZ"), 6);
+            s.getDouble(DfKeys.RETURN_X), s.getDouble(DfKeys.RETURN_Y), s.getDouble(DfKeys.RETURN_Z), 6);
         if (safe == null) {
             target = p.getServer().overworld();
             BlockPos spawn = target.getSharedSpawnPos();
@@ -203,48 +205,48 @@ public final class GreyWorld {
         }
         if (target == null || safe == null || !p.teleportTo(target,
                 safe.getX() + .5, safe.getY(), safe.getZ() + .5, Set.of(),
-                s.getFloat("returnYaw"), s.getFloat("returnPitch"))) {
+                s.getFloat(DfKeys.RETURN_YAW), s.getFloat(DfKeys.RETURN_PITCH))) {
             say(p, "Не удалось найти безопасное место для возвращения. Попробуйте ещё раз.");
             return false;
         }
         return true;
     }
     private static void exit(ServerPlayer p, CompoundTag s) {
-        if (!p.level().dimension().equals(DIMENSION) || !s.getBoolean("greyActive") || s.getInt("greySolved") != 7) return;
+        if (!p.level().dimension().equals(DIMENSION) || !s.getBoolean(DfKeys.GREY_ACTIVE) || s.getInt(DfKeys.GREY_SOLVED) != 7) return;
         if (!relocate(p, s)) return;
-        s.putInt("phoneGrowStage", 0);
-        s.putInt("phoneGrowTimer", 0);
-        s.putInt("dopamine", 60);
-        s.putInt("sugarRecovery", 0);
-        s.putInt("diProtection", 300);
-        s.putBoolean("greyActive", false);
+        s.putInt(DfKeys.PHONE_GROW_STAGE, 0);
+        s.putInt(DfKeys.PHONE_GROW_TIMER, 0);
+        s.putInt(DfKeys.DOPAMINE, 60);
+        s.putInt(DfKeys.SUGAR_RECOVERY, 0);
+        s.putInt(DfKeys.DI_PROTECTION, 300);
+        s.putBoolean(DfKeys.GREY_ACTIVE, false);
         DFcraft.grantFreedom(p);
         p.playNotifySound(SoundEvents.PLAYER_LEVELUP, SoundSource.AMBIENT, .4f, 1.0f);
         say(p, "Вы вернулись. Ди больше не удерживает вас.");
-        DFcraft.storyOctopus(p, "Мы заметили, что ты больше не нуждаешься в наших услугах. Будем скучать.");
+        ChatService.storyOctopus(p, "Мы заметили, что ты больше не нуждаешься в наших услугах. Будем скучать.");
     }
 
     static boolean strikeDi(ServerPlayer p) {
         CompoundTag s = DFcraft.state(p);
-        if (!inside(p) || !s.getBoolean("greyActive") || !relocate(p, s)) return false;
-        s.putBoolean("greyActive", false);
-        s.putBoolean("diBargain", true);
+        if (!inside(p) || !s.getBoolean(DfKeys.GREY_ACTIVE) || !relocate(p, s)) return false;
+        s.putBoolean(DfKeys.GREY_ACTIVE, false);
+        s.putBoolean(DfKeys.DI_BARGAIN, true);
         p.playNotifySound(SoundEvents.ENDERMAN_TELEPORT, SoundSource.AMBIENT, .5f, .7f);
-        s.putInt("octopusMessageTimer", 10);
-        s.putInt("dopamine", 60);
-        s.putInt("dopamineDrainSeconds", 0);
-        s.putInt("diCountdown", 0);
-        s.putString("session", "");
-        s.remove("sessions");
-        s.putBoolean("spotifyActive", false);
-        s.putBoolean("spotifyPaused", false);
-        s.putInt("spotifyLease", 0);
-        s.putInt("lipstickLease", 0);
+        s.putInt(DfKeys.OCTOPUS_MESSAGE_TIMER, 10);
+        s.putInt(DfKeys.DOPAMINE, 60);
+        s.putInt(DfKeys.DOPAMINE_DRAIN_SECONDS, 0);
+        s.putInt(DfKeys.DI_COUNTDOWN, 0);
+        s.putString(DfKeys.SESSION, "");
+        s.remove(DfKeys.SESSIONS);
+        s.putBoolean(DfKeys.SPOTIFY_ACTIVE, false);
+        s.putBoolean(DfKeys.SPOTIFY_PAUSED, false);
+        s.putInt(DfKeys.SPOTIFY_LEASE, 0);
+        s.putInt(DfKeys.LIPSTICK_LEASE, 0);
         closeTrialForBargain(p);
         PhoneNetwork.sync(p);
         PhoneNetwork.startDiAftermath(p, 200);
         say(p, "Вы ударили Ди и вернулись. Мир навсегда серый и без музыки; дофамин дают товары и заряд OCTOPUS, а также сообщения в группе «дабл воперр».");
-        DFcraft.storyOctopus(p, "Мы видели, что произошло. Теперь вокруг всё кажется пустым? Не переживай. У нас есть то, что тебе нужно.");
+        ChatService.storyOctopus(p, "Мы видели, что произошло. Теперь вокруг всё кажется пустым? Не переживай. У нас есть то, что тебе нужно.");
         return true;
     }
 
@@ -252,12 +254,12 @@ public final class GreyWorld {
 
     static int emergencyEscape(ServerPlayer p) {
         CompoundTag s = DFcraft.state(p);
-        if (!s.getBoolean("greyActive")) return 0;
+        if (!s.getBoolean(DfKeys.GREY_ACTIVE)) return 0;
         if (!relocate(p, s)) return 0;
-        int solved = s.getInt("greySolved");
-        s.putBoolean("greyActive", false);
-        s.putInt("greySit", 0);
-        s.putInt("diProtection", 300);
+        int solved = s.getInt(DfKeys.GREY_SOLVED);
+        s.putBoolean(DfKeys.GREY_ACTIVE, false);
+        s.putInt(DfKeys.GREY_SIT, 0);
+        s.putInt(DfKeys.DI_PROTECTION, 300);
         if (solved != 7) PhoneNetwork.startDiAftermath(p, 200);
         say(p, "Администратор вернул вас из Серого мира. Зависимость не изменена.");
         return 1;
@@ -265,20 +267,20 @@ public final class GreyWorld {
 
     static int answer(ServerPlayer p, String choice) {
         CompoundTag s = DFcraft.state(p);
-        int selected = s.getInt("greySelected");
-        if (!p.level().dimension().equals(DIMENSION) || !s.getBoolean("greyActive") ||
-            selected < 0 || selected >= 3 || (s.getInt("greySolved") & (1 << selected)) != 0 ||
+        int selected = s.getInt(DfKeys.GREY_SELECTED);
+        if (!p.level().dimension().equals(DIMENSION) || !s.getBoolean(DfKeys.GREY_ACTIVE) ||
+            selected < 0 || selected >= 3 || (s.getInt(DfKeys.GREY_SOLVED) & (1 << selected)) != 0 ||
             !near(p, pos(p, LECTERN_X[selected], 65, 4))) {
             PhoneNetwork.closeTrial(p); return 0;
         }
-        int question = s.getInt("greyQuestion" + selected);
+        int question = s.getInt(DfKeys.GREY_QUESTION + selected);
         if (!RussianTrial.correct(question, choice)) {
             PhoneNetwork.openTrial(p, RussianTrial.options(question), "Ответ неверный. Попробуйте ещё раз.");
             return 0;
         }
-        int solved = s.getInt("greySolved") | (1 << selected);
-        s.putInt("greySolved", solved);
-        s.putInt("greySelected", -1);
+        int solved = s.getInt(DfKeys.GREY_SOLVED) | (1 << selected);
+        s.putInt(DfKeys.GREY_SOLVED, solved);
+        s.putInt(DfKeys.GREY_SELECTED, -1);
         PhoneNetwork.closeTrial(p);
         say(p, "Решено заданий: " + Integer.bitCount(solved) + "/3.");
         if (solved == 7) {
@@ -304,90 +306,95 @@ public final class GreyWorld {
         if (!(event.player instanceof ServerPlayer p)) return;
         CompoundTag s = DFcraft.state(p);
         if (NazarArena.inside(p)) return;
-        if (s.getBoolean("greyActive") && !p.level().dimension().equals(DIMENSION)) {
+        if (s.getBoolean(DfKeys.GREY_ACTIVE) && !p.level().dimension().equals(DIMENSION)) {
             ServerLevel grey = p.getServer().getLevel(DIMENSION);
             if (grey != null) {
-                if (s.getInt("greyBuildVersion") < 3) prepare(grey, p, s);
+                if (s.getInt(DfKeys.GREY_BUILD_VERSION) < 3) prepare(grey, p, s);
                 if (teleportToSpawn(p, grey)) title(p);
             }
             return;
         }
         if (!inside(p)) {
             if (p.tickCount % 20 != 0) return;
-            int protection = s.getInt("diProtection");
-            if (protection > 0) s.putInt("diProtection", protection - 1);
+            int protection = s.getInt(DfKeys.DI_PROTECTION);
+            if (protection > 0) s.putInt(DfKeys.DI_PROTECTION, protection - 1);
             // Hitting Di is an irreversible ending; never start another transfer for this player.
-            if (s.getBoolean("freedom") || s.getBoolean("diBargain")) {
-                s.putInt("diGlimpse", 0); s.putInt("diCountdown", 0); return;
+            if (s.getBoolean(DfKeys.FREEDOM) || s.getBoolean(DfKeys.DI_BARGAIN)) {
+                s.putInt(DfKeys.DI_GLIMPSE, 0); s.putInt(DfKeys.DI_COUNTDOWN, 0); return;
             }
-            int dopamine = s.getInt("dopamine");
+            int dopamine = s.getInt(DfKeys.DOPAMINE);
             if (dopamine <= 15) {
-                int glimpse = s.getInt("diGlimpse");
+                int glimpse = s.getInt(DfKeys.DI_GLIMPSE);
                 if (glimpse <= 0) {
-                    int stage = Math.clamp(s.getInt("diApproachStage"), 0, 2);
+                    int stage = Math.clamp(s.getInt(DfKeys.DI_APPROACH_STAGE), 0, 2);
                     boolean seen = apparition(p, stage);
                     if (seen) {
-                        s.putInt("diApproachStage", Math.min(2, stage + 1));
-                        if (!s.getBoolean("storyDiSeen")) {
-                            s.putBoolean("storyDiSeen", true);
+                        s.putInt(DfKeys.DI_APPROACH_STAGE, Math.min(2, stage + 1));
+                        if (!s.getBoolean(DfKeys.STORY_DI_SEEN)) {
+                            s.putBoolean(DfKeys.STORY_DI_SEEN, true);
                             say(p, "Кажется, кто-то наблюдает за вами издалека...");
                         }
                     }
                     // Retry promptly if terrain or unloaded chunks prevented a sighting.
-                    s.putInt("diGlimpse", seen ? 4 : 1);
+                    s.putInt(DfKeys.DI_GLIMPSE, seen ? 4 : 1);
                 } else {
                     if (glimpse == 1) p.playNotifySound(SoundEvents.WARDEN_STEP, SoundSource.AMBIENT, .18f, 1.3f);
-                    s.putInt("diGlimpse", glimpse - 1);
+                    s.putInt(DfKeys.DI_GLIMPSE, glimpse - 1);
                 }
             } else {
-                s.putInt("diGlimpse", 0);
-                s.putInt("diApproachStage", 0);
+                s.putInt(DfKeys.DI_GLIMPSE, 0);
+                s.putInt(DfKeys.DI_APPROACH_STAGE, 0);
             }
-            if (dopamine > 0 || protection > 0 || s.getBoolean("greyActive")) {
-                s.putInt("diCountdown", 0);
+            if (dopamine > 0 || protection > 0 || s.getBoolean(DfKeys.GREY_ACTIVE)) {
+                s.putInt(DfKeys.DI_COUNTDOWN, 0);
                 return;
             }
-            int countdown = s.getInt("diCountdown");
+            int countdown = s.getInt(DfKeys.DI_COUNTDOWN);
             if (countdown <= 0) {
                 // Allow time for the distant and closer sightings when zero is reached suddenly;
                 // do not wait forever if the surroundings cannot fit an entity.
-                s.putInt("diCountdown", s.getInt("diApproachStage") < 2 ? 12 : 3);
+                s.putInt(DfKeys.DI_COUNTDOWN, s.getInt(DfKeys.DI_APPROACH_STAGE) < 2 ? 12 : 3);
                 return;
             }
-            if (countdown > 1) s.putInt("diCountdown", countdown - 1);
-            else { s.putInt("diCountdown", 0); enter(p, s); }
+            if (countdown > 1) s.putInt(DfKeys.DI_COUNTDOWN, countdown - 1);
+            else { s.putInt(DfKeys.DI_COUNTDOWN, 0); enter(p, s); }
             return;
         }
-        if (!s.getBoolean("greyActive")) return;
-        if (s.getInt("greyVillageVersion") < 1) village((ServerLevel)p.level(), p, s);
+        if (!s.getBoolean(DfKeys.GREY_ACTIVE)) return;
+        if (s.getInt(DfKeys.GREY_VILLAGE_VERSION) < 1) village((ServerLevel)p.level(), p, s);
         DFcraft.applyGreySlowness(p);
         if (p.getY() < 60) {
             teleportToSpawn(p, (ServerLevel) p.level());
         }
         if (p.tickCount % 20 == 0) {
-            int timer = s.getInt("greyDiTimer");
+            int timer = s.getInt(DfKeys.GREY_DI_TIMER);
             if (timer <= 0) {
                 boolean seen = apparition(p, 1);
-                s.putInt("greyDiTimer", seen ? 10 : 2);
-            } else s.putInt("greyDiTimer", timer - 1);
+                s.putInt(DfKeys.GREY_DI_TIMER, seen ? 10 : 2);
+            } else s.putInt(DfKeys.GREY_DI_TIMER, timer - 1);
         }
     }
 
     @SubscribeEvent public void use(PlayerInteractEvent.RightClickBlock event) {
-        if (!(event.getEntity() instanceof ServerPlayer p) || !inside(p) || event.getHand() != InteractionHand.MAIN_HAND) return;
-        event.setCanceled(true);
+        Player player = event.getEntity();
+        if (!inside(player) || event.getHand() != InteractionHand.MAIN_HAND) return;
+        // Deny only the block. Cancelling the whole event also blocked the held item, so the phone
+        // could not be opened while looking at a block, and the client predicted the vanilla click.
+        event.setUseBlock(Event.Result.DENY);
+        event.setUseItem(Event.Result.ALLOW);
+        if (!(player instanceof ServerPlayer p)) return;
         CompoundTag s = DFcraft.state(p);
-        if (!s.getBoolean("greyActive") || !p.level().dimension().equals(DIMENSION)) return;
+        if (!s.getBoolean(DfKeys.GREY_ACTIVE) || !p.level().dimension().equals(DIMENSION)) return;
         for (int i = 0; i < LECTERN_X.length; i++) {
             BlockPos lectern = pos(p, LECTERN_X[i], 65, 4);
             if (!event.getPos().equals(lectern) || !near(p, lectern)) continue;
-            if (s.getInt("greySolved") == 7) { exit(p, s); return; }
-            if ((s.getInt("greySolved") & (1 << i)) != 0) {
+            if (s.getInt(DfKeys.GREY_SOLVED) == 7) { exit(p, s); return; }
+            if ((s.getInt(DfKeys.GREY_SOLVED) & (1 << i)) != 0) {
                 say(p, "Это задание уже решено. Найдите оставшиеся кафедры.");
                 return;
             }
-            s.putInt("greySelected", i);
-            PhoneNetwork.openTrial(p, RussianTrial.options(s.getInt("greyQuestion" + i)), "");
+            s.putInt(DfKeys.GREY_SELECTED, i);
+            PhoneNetwork.openTrial(p, RussianTrial.options(s.getInt(DfKeys.GREY_QUESTION + i)), "");
             return;
         }
     }
@@ -399,7 +406,7 @@ public final class GreyWorld {
         if (e.getEntity() instanceof ServerPlayer p && inside(p)) e.setCanceled(true);
     }
     @SubscribeEvent public void preventDeath(LivingDeathEvent e) {
-        if (!(e.getEntity() instanceof ServerPlayer p) || !inside(p) || !DFcraft.state(p).getBoolean("greyActive")) return;
+        if (!(e.getEntity() instanceof ServerPlayer p) || !inside(p) || !DFcraft.state(p).getBoolean(DfKeys.GREY_ACTIVE)) return;
         e.setCanceled(true);
         p.setHealth(p.getMaxHealth());
         p.getFoodData().setFoodLevel(20);

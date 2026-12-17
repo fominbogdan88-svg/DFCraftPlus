@@ -51,8 +51,8 @@ public final class DanilaService {
     }
 
     public static void sendContactCard(ServerPlayer player) {
-        player.displayClientMessage(Component.literal("☎ Данил").withStyle(ChatFormatting.GOLD), false);
-        player.displayClientMessage(Component.literal("Написал в чат контакта Данила — вызывайте через /podik danila."), false);
+        player.displayClientMessage(Component.translatable("dfcraft.danila.contact").withStyle(ChatFormatting.GOLD), false);
+        player.displayClientMessage(Component.translatable("dfcraft.danila.wrote"), false);
     }
 
     public static boolean hasActiveDanilaPod(ServerPlayer player) {
@@ -79,7 +79,7 @@ public final class DanilaService {
         }
         s.putBoolean(OWNER_TAG, false);
         s.putLong(EXPIRY_STATE, 0);
-        s.putBoolean("danilaPodSmoked", false);
+        s.putBoolean(DfKeys.DANILA_POD_SMOKED, false);
         DFcraft.message(player, "«Подик Данила» испарился — как и обещал Данил.");
         DFcraft.message(player, "Сегодня сварено: " + brewedToday(s, now) + "/" + MAX_PODS_PER_DAY + ".");
     }
@@ -125,7 +125,7 @@ public final class DanilaService {
             return true;
         }
         // Take the vodka only if the pod was really issued.
-        if (DFcraft.requestDanilaPod(sp) != 1) return true;
+        if (PodikService.requestDanilaPod(sp) != 1) return true;
         vodka.shrink(1);
         if (vodka.isEmpty()) {
             sp.getInventory().setItem(sp.getInventory().selected, ItemStack.EMPTY);
@@ -137,7 +137,7 @@ public final class DanilaService {
         return true;
     }
 
-    /** Daily brew limit bookkeeping shared with {@link DFcraft#requestDanilaPod}. */
+    /** Daily brew limit bookkeeping shared with {@link PodikService#requestDanilaPod}. */
     static boolean tryRegisterBrew(ServerPlayer player) {
         CompoundTag s = DFcraft.state(player);
         int brewed = brewedToday(s, player.level().getGameTime());
@@ -216,7 +216,7 @@ public final class DanilaService {
             DFcraft.message(player, "Поблизости нет места для Данила — освободите площадку.");
             return;
         }
-        DanilaEntity danila = DFcraft.DANILA.get().spawn(lvl, safe, MobSpawnType.TRIGGERED);
+        DanilaEntity danila = ModEntities.DANILA.get().spawn(lvl, safe, MobSpawnType.TRIGGERED);
         if (danila == null) {
             DFcraft.message(player, "Данил не смог подъехать — освободите дорогу.");
             return;

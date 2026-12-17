@@ -85,7 +85,7 @@ public final class MomoTaxiEntity extends AbstractCarEntity {
 
     private void updateRideSpeed(ServerPlayer passenger) {
         var state = DFcraft.state(passenger);
-        double dopamine = Math.clamp(state.getInt("dopamine"), 0, 100) / 100.0;
+        double dopamine = Math.clamp(state.getInt(DfKeys.DOPAMINE), 0, 100) / 100.0;
         double dopamineBoost = 1.0 + 3.0 * dopamine * dopamine;
         double potassiumPenalty = 1.0 - 0.75 * NutritionSystem.lowPotassiumSeverity(
             NutritionSystem.potassiumMg(state));
@@ -267,9 +267,8 @@ public final class MomoTaxiEntity extends AbstractCarEntity {
         passenger.teleportTo(server, landing.getX() + 0.5, landing.getY(), landing.getZ() + 0.5,
             java.util.Set.of(), passenger.getYRot(), passenger.getXRot());
         passenger.resetFallDistance();
-        passenger.sendSystemMessage(Component.literal(
-            "Момо такси бесплатно доставило вас к X=" + landing.getX() + ", Z=" + landing.getZ() + "."));
-        DFcraft.taxiReply(passenger, "Доставили бесплатно к X=" + landing.getX() + ", Z=" + landing.getZ() + ".");
+        passenger.sendSystemMessage(Component.translatable("dfcraft.auto.momo_taksi_besplatno_dostavilo_v", landing.getX(), landing.getZ()));
+        ChatService.taxiReply(passenger, "Доставили бесплатно к X=" + landing.getX() + ", Z=" + landing.getZ() + ".");
         MomoTaxiService.forget(this);
         entityData.set(PHASE, PARKED);
         setNoGravity(false);
@@ -289,14 +288,14 @@ public final class MomoTaxiEntity extends AbstractCarEntity {
             java.util.Set.of(), passenger.getYRot(), passenger.getXRot());
         passenger.resetFallDistance();
         passenger.addEffect(new MobEffectInstance(MobEffects.SLOW_FALLING, 80, 0, true, false, false));
-        DFcraft.taxiReply(passenger, reason);
+        ChatService.taxiReply(passenger, reason);
         dismiss(null);
     }
 
     private void notifyLavaBlocked(ServerPlayer passenger) {
         if (tickCount - lastLavaNoticeTick < 40) return;
         lastLavaNoticeTick = tickCount;
-        DFcraft.taxiReply(passenger,
+        ChatService.taxiReply(passenger,
             "Вокруг точки высадки лава. Момо не высадит вас туда и продолжит искать место без лавы.");
     }
 
@@ -324,7 +323,7 @@ public final class MomoTaxiEntity extends AbstractCarEntity {
         passenger.hurtMarked = true;
         passenger.resetFallDistance();
         passenger.addEffect(new MobEffectInstance(MobEffects.SLOW_FALLING, 80, 0, true, false, false));
-        DFcraft.taxiReply(passenger, "Поездка отменена. Момо такси исчезло с облаком.");
+        ChatService.taxiReply(passenger, "Поездка отменена. Момо такси исчезло с облаком.");
         MomoTaxiService.forget(this);
         dismiss(null);
     }
@@ -334,7 +333,7 @@ public final class MomoTaxiEntity extends AbstractCarEntity {
         getNavigation().stop();
         if (notice != null && owner != null && level() instanceof ServerLevel server) {
             ServerPlayer passenger = server.getServer().getPlayerList().getPlayer(owner);
-            if (passenger != null) DFcraft.taxiReply(passenger, notice);
+            if (passenger != null) ChatService.taxiReply(passenger, notice);
         }
         if (level() instanceof ServerLevel server) {
             server.sendParticles(ParticleTypes.CLOUD, getX(), getY() + 0.5, getZ(), 14, 0.3, 0.25, 0.3, 0.02);

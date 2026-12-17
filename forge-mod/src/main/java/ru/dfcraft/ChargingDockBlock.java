@@ -37,7 +37,7 @@ public final class ChargingDockBlock extends Block {
         if (level.isClientSide) return InteractionResult.SUCCESS;
         if (!(player instanceof ServerPlayer sp)) return InteractionResult.PASS;
         if (!DFcraft.hasPhone(sp)) {
-            sp.displayClientMessage(Component.literal("Подойдите с телефоном в инвентаре.").withStyle(ChatFormatting.GRAY), true);
+            sp.displayClientMessage(Component.translatable("dfcraft.dock.need_phone").withStyle(ChatFormatting.GRAY), true);
             return InteractionResult.CONSUME;
         }
         int next = PhoneBatteryService.charge(sp, 25);
@@ -45,7 +45,7 @@ public final class ChargingDockBlock extends Block {
             srv.sendParticles(ParticleTypes.ELECTRIC_SPARK, pos.getX() + 0.5, pos.getY() + 0.5, pos.getZ() + 0.5, 10, 0.2, 0.2, 0.2, 0.05);
         }
         level.playSound(null, pos, SoundEvents.EXPERIENCE_ORB_PICKUP, SoundSource.BLOCKS, 0.5f, 1.6f);
-        sp.displayClientMessage(Component.literal("⚡ Док-станция: заряд телефона " + next + "%").withStyle(ChatFormatting.AQUA), true);
+        sp.displayClientMessage(Component.translatable("dfcraft.auto.dok_stanciya_zaryad_telefona_s", next).withStyle(ChatFormatting.AQUA), true);
         PhoneNetwork.sync(sp);
         return InteractionResult.CONSUME;
     }

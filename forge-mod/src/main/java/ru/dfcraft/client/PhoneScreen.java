@@ -406,7 +406,7 @@ public final class PhoneScreen extends Screen {
                 }
                 case "octopus" -> {
                     button("Магазин наркоты", x + 14, y + 118, 190, () -> { send("shop"); go("shop"); });
-                    input = new EditBox(font, x + 14, y + 144, 128, 20, Component.literal("Сообщение OCTOPUS"));
+                    input = new EditBox(font, x + 14, y + 144, 128, 20, Component.translatable("dfcraft.phone.octopus_message"));
                     input.setMaxLength(160); addRenderableWidget(input);
                     button("→", x + 146, y + 144, 58, () -> {
                         if (input != null && !input.getValue().isBlank()) {
@@ -424,7 +424,7 @@ public final class PhoneScreen extends Screen {
                     button("Отмена", x + 112, y + 104, 92, () -> { send("order_no"); go("shop"); });
                 }
                 case "group" -> {
-                    input = new EditBox(font, x + 14, y + 132, 128, 20, Component.literal("Написать сообщение"));
+                    input = new EditBox(font, x + 14, y + 132, 128, 20, Component.translatable("dfcraft.chat.write"));
                     input.setMaxLength(160); addRenderableWidget(input);
                     input.setFocused(true);
                     button("→", x + 146, y + 132, 58, this::sendGroupMessage);
@@ -616,7 +616,7 @@ public final class PhoneScreen extends Screen {
             g.fill(x + PHONE_W / 2 - 22, y + 72, x + PHONE_W / 2 + 22, y + 112, pulse ? 0xffff3856 : 0xff701628);
             g.fill(x + PHONE_W / 2 - 19, y + 75, x + PHONE_W / 2 + 19, y + 109, 0xff120a10);
             g.drawCenteredString(font, "🪫 0%", x + PHONE_W / 2, y + 88, 0xffff6b81);
-            g.drawWordWrap(font, Component.literal("Батарея разряжена!\nИспользуйте Пауэрбанк (ПКМ) или Док-станцию для зарядки."),
+            g.drawWordWrap(font, Component.translatable("dfcraft.battery.drained"),
                 x + 20, y + 128, PHONE_W - 40, 0xffffdce4);
             super.render(g, mx, my, partial);
             return;
@@ -729,7 +729,7 @@ public final class PhoneScreen extends Screen {
         if (page.equals("clicker")) {
             drawClickerRhythm(g, x, y);
         } else if (page.equals("vault")) {
-            g.drawCenteredString(font, Component.literal("Сейф: " + ex.vault() + " / " + PhoneVault.VAULT_CAP)
+            g.drawCenteredString(font, Component.translatable("dfcraft.auto.seyf_s_s", ex.vault(), PhoneVault.VAULT_CAP)
                     .withStyle(ChatFormatting.BOLD), x + PHONE_W / 2, y + 42, 0xfff5c542);
             g.drawString(font, "1 дофамин = " + PhoneVault.VALUE_PER_DOPAMINE + " ценности",
                     x + 14, y + 56, 0xffa9c7dd, false);

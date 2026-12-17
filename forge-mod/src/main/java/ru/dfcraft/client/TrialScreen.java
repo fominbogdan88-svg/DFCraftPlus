@@ -13,7 +13,7 @@ public final class TrialScreen extends Screen {
     private final boolean[] selected = new boolean[5];
     private final String feedback;
     private TrialScreen(String[] options, String feedback) {
-        super(Component.literal("Испытание Ди"));
+        super(Component.translatable("dfcraft.trial.title"));
         this.options = options.clone(); this.feedback = feedback;
     }
     public static void receive(PhoneNetwork.Trial trial) {
@@ -30,12 +30,12 @@ public final class TrialScreen extends Screen {
             }).bounds(x + 10, y + 54 + i * 25, 320, 20).build();
             addRenderableWidget(button);
         }
-        addRenderableWidget(Button.builder(Component.literal("Проверить"), b -> {
+        addRenderableWidget(Button.builder(Component.translatable("dfcraft.ui.check"), b -> {
             StringBuilder answer = new StringBuilder();
             for (int i = 0; i < selected.length; i++) if (selected[i]) answer.append(i + 1);
             PhoneNetwork.send("trial_answer", answer.toString());
         }).bounds(x + 10, y + 185, 155, 20).build());
-        addRenderableWidget(Button.builder(Component.literal("Закрыть"), b -> onClose())
+        addRenderableWidget(Button.builder(Component.translatable("dfcraft.ui.close"), b -> onClose())
             .bounds(x + 175, y + 185, 155, 20).build());
     }
     private Component label(int i) {
@@ -46,7 +46,7 @@ public final class TrialScreen extends Screen {
         int x = width / 2 - 170, y = height / 2 - 105;
         g.fill(x, y, x + 340, y + 210, 0xee171a26);
         g.drawCenteredString(font, title, width / 2, y + 7, 0xffb8e8e6);
-        g.drawWordWrap(font, Component.literal("Отметьте все ряды, где пропущена одна и та же буква."), x + 10, y + 22, 320, 0xffffffff);
+        g.drawWordWrap(font, Component.translatable("dfcraft.trial.task"), x + 10, y + 22, 320, 0xffffffff);
         if (!feedback.isEmpty()) g.drawCenteredString(font, feedback, width / 2, y + 174, 0xffff7777);
         super.render(g, mx, my, partial);
     }

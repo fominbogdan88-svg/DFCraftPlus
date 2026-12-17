@@ -1,6 +1,7 @@
 package ru.dfcraft;
 
 import net.minecraft.nbt.CompoundTag;
+import net.minecraft.network.chat.Component;
 import net.minecraft.network.protocol.Packet;
 import net.minecraft.network.protocol.game.ClientGamePacketListener;
 import net.minecraft.network.syncher.EntityDataAccessor;
@@ -74,16 +75,16 @@ public abstract class AbstractCarEntity extends PathfinderMob {
     @Override
     public void addAdditionalSaveData(CompoundTag tag) {
         super.addAdditionalSaveData(tag);
-        tag.putBoolean("carHeadlights", headlightsOn());
-        tag.putInt("carRadioTrack", radioTrack());
+        tag.putBoolean(DfKeys.CAR_HEADLIGHTS, headlightsOn());
+        tag.putInt(DfKeys.CAR_RADIO_TRACK, radioTrack());
     }
 
     @Override
     public void readAdditionalSaveData(CompoundTag tag) {
         super.readAdditionalSaveData(tag);
         setPersistenceRequired();
-        if (tag.contains("carHeadlights")) entityData.set(HEADLIGHTS, tag.getBoolean("carHeadlights"));
-        if (tag.contains("carRadioTrack")) entityData.set(RADIO_TRACK, tag.getInt("carRadioTrack"));
+        if (tag.contains(DfKeys.CAR_HEADLIGHTS)) entityData.set(HEADLIGHTS, tag.getBoolean(DfKeys.CAR_HEADLIGHTS));
+        if (tag.contains(DfKeys.CAR_RADIO_TRACK)) entityData.set(RADIO_TRACK, tag.getInt(DfKeys.CAR_RADIO_TRACK));
     }
 
     public boolean isTaxiVariant() { return false; }
@@ -178,8 +179,10 @@ public abstract class AbstractCarEntity extends PathfinderMob {
         if (false && msg.toggleRadio()) {
             int next = (car.radioTrack() + 2) % 5 - 1; // cycles -1 (off), 0, 1, 2, 3
             car.entityData.set(RADIO_TRACK, next);
-            player.displayClientMessage(net.minecraft.network.chat.Component.literal(
-                next < 0 ? "📻 Радио: выкл" : "📻 Радио: станция #" + (next + 1)), true);
+            Component radio = next < 0
+                ? Component.translatable("dfcraft.auto.radio_off")
+                : Component.translatable("dfcraft.auto.radio_station", next + 1);
+            player.displayClientMessage(radio, true);
         }
         if (driver && msg.turnSignal() >= -1 && msg.turnSignal() <= 2) {
             car.entityData.set(TURN_SIGNAL, msg.turnSignal());
