@@ -37,12 +37,14 @@ public final class LipstickAlert {
         if (remainingTicks <= 0) return;
         Minecraft minecraft = Minecraft.getInstance();
         int age = durationTicks - remainingTicks;
-        boolean bright = (age / 6 & 1) == 0;
+        // Accessibility: with reduceFlashes the alert keeps a steady tint instead of blinking at ~3 Hz.
+        boolean steady = ru.dfcraft.ClientConfig.SPEC.isLoaded() && ru.dfcraft.ClientConfig.REDUCE_FLASHES.get();
+        boolean bright = !steady && (age / 6 & 1) == 0;
         int width = minecraft.getWindow().getGuiScaledWidth();
         int height = minecraft.getWindow().getGuiScaledHeight();
 
         // Pulse a visible red tint across the entire HUD while keeping the world legible.
-        graphics.fill(0, 0, width, height, bright ? 0x60ff0018 : 0x24a00012);
+        graphics.fill(0, 0, width, height, steady ? 0x30a00012 : bright ? 0x60ff0018 : 0x24a00012);
         var pose = graphics.pose();
         pose.pushPose();
         pose.translate(width / 2.0, height / 2.0 - 13.0, 0.0);

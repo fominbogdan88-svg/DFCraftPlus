@@ -4,8 +4,11 @@ license="All Rights Reserved"
 [[mods]]
 modId="dfcraft"
 version="${mod_version}"
-displayName="DFcraft"
-description='''DFcraft prototype.'''
+displayName="${mod_name}"
+authors="${mod_authors}"
+logoFile="logo.png"
+issueTrackerURL="https://github.com/fominbogdan88-svg/DFCraftPlus/issues"
+description='''${mod_description}'''
 [[dependencies.dfcraft]]
 modId="forge"
 mandatory=true
