@@ -149,7 +149,7 @@ public final class PhoneAppsService {
                     DFcraft.message(player, "Нет ровного места рядом для самоката.");
                     return 0;
                 }
-                CyberScooterEntity scooter = DFcraft.CYBER_SCOOTER.get().create(srv);
+                CyberScooterEntity scooter = ModEntities.CYBER_SCOOTER.get().create(srv);
                 if (scooter == null) return 0;
                 scooter.moveTo(pos.getX() + 0.5, pos.getY(), pos.getZ() + 0.5, player.getYRot(), 0.0f);
                 if (!srv.noCollision(scooter) || !srv.addFreshEntity(scooter)) {

@@ -147,7 +147,7 @@ public final class GreyWorld {
                     if (!level.hasChunkAt(spawn) || !level.getWorldBorder().isWithinBounds(spawn) ||
                         !level.isEmptyBlock(spawn) || !level.isEmptyBlock(spawn.above()) ||
                         !level.getBlockState(spawn.below()).blocksMotion()) continue;
-                    DiEntity di = DFcraft.DI.get().create(level);
+                    DiEntity di = ModEntities.DI.get().create(level);
                     if (di == null) return false;
                     di.configure(p, stage);
                     float yaw = (float)(Math.atan2(p.getZ() - (z + .5), p.getX() - (x + .5)) * 180.0 / Math.PI) - 90;

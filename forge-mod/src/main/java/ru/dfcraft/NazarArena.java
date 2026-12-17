@@ -112,7 +112,7 @@ public final class NazarArena {
         // Do not overwrite an ongoing fight belonging to this host.
         if (!arena.getEntitiesOfClass(NazarEntity.class,bounds).isEmpty()) { say(p, "Встреча уже идёт."); return 0; }
         build(arena,host);
-        NazarEntity n = DFcraft.NAZAR.get().create(arena);
+        NazarEntity n = ModEntities.NAZAR.get().create(arena);
         if (n == null) { say(p, "Не удалось подготовить встречу."); return 0; }
         BlockPos bossSpawn = pos(host, NazarDachaBuilder.BOSS_SPAWN[0], NazarDachaBuilder.BOSS_SPAWN[1], NazarDachaBuilder.BOSS_SPAWN[2]);
         n.getPersistentData().putInt(DfKeys.NAZAR_ORIGIN_X, ox(host));
@@ -406,7 +406,7 @@ public final class NazarArena {
         UUID host = s.getUUID(DfKeys.NAZAR_HOST);
         AABB bounds = new AABB(pos(host, 24, 65, 24)).inflate(48);
         if (!arena.getEntitiesOfClass(NazarEntity.class, bounds).isEmpty()) return;
-        NazarEntity n = DFcraft.NAZAR.get().create(arena);
+        NazarEntity n = ModEntities.NAZAR.get().create(arena);
         if (n == null) return;
         BlockPos spawn = pos(host, NazarDachaBuilder.BOSS_SPAWN[0], NazarDachaBuilder.BOSS_SPAWN[1],
             NazarDachaBuilder.BOSS_SPAWN[2]);

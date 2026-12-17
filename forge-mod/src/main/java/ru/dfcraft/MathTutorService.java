@@ -114,7 +114,7 @@ public final class MathTutorService {
                 }
             }
         }
-        MathTutorEntity npc = DFcraft.MATH_TUTOR.get().create(srv);
+        MathTutorEntity npc = ModEntities.MATH_TUTOR.get().create(srv);
         if (npc == null) return;
         npc.configure(tutorIndex, player);
         if (pos != null) {

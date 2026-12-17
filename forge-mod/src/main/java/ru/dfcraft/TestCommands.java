@@ -225,7 +225,7 @@ public final class TestCommands {
 
     private static KarinaEntity spawnTestKarina(ServerPlayer player) {
         if (!(player.level() instanceof ServerLevel level)) return null;
-        KarinaEntity entity = DFcraft.KARINA.get().create(level);
+        KarinaEntity entity = ModEntities.KARINA.get().create(level);
         if (entity == null) return null;
         entity.setFollowTarget(player.getUUID());
         return addTestMob(player, entity) ? entity : null;
@@ -233,7 +233,7 @@ public final class TestCommands {
 
     private static MomoEntity spawnTestMomo(ServerPlayer player) {
         if (!(player.level() instanceof ServerLevel level)) return null;
-        MomoEntity entity = DFcraft.MOMO.get().create(level);
+        MomoEntity entity = ModEntities.MOMO.get().create(level);
         if (entity == null) return null;
         entity.setFollowTarget(player.getUUID());
         return addTestMob(player, entity) ? entity : null;
@@ -241,7 +241,7 @@ public final class TestCommands {
 
     private static MamoEntity spawnTestMamo(ServerPlayer player) {
         if (!(player.level() instanceof ServerLevel level)) return null;
-        MamoEntity entity = DFcraft.MAMO.get().create(level);
+        MamoEntity entity = ModEntities.MAMO.get().create(level);
         if (entity == null) return null;
         entity.setTargetPlayer(player.getUUID());
         return addTestMob(player, entity) ? entity : null;
@@ -262,7 +262,7 @@ public final class TestCommands {
         }
         if (parent == null) parent = spawnTestKarina(player);
         if (parent == null) return false;
-        SonEntity son = DFcraft.SON.get().create(level);
+        SonEntity son = ModEntities.SON.get().create(level);
         if (son == null) return false;
         son.setParent(parent);
         return addTestMob(player, son);
@@ -270,7 +270,7 @@ public final class TestCommands {
 
     private static boolean spawnTestSquirrel(ServerPlayer player) {
         if (!(player.level() instanceof ServerLevel level)) return false;
-        SquirrelManEntity boss = DFcraft.SQUIRREL_MAN.get().create(level);
+        SquirrelManEntity boss = ModEntities.SQUIRREL_MAN.get().create(level);
         if (boss == null) return false;
         boss.setHallucinationTarget(player.getUUID());
         return addTestMob(player, boss);

@@ -67,7 +67,7 @@ public final class YouthItems {
                 return InteractionResult.FAIL;
             }
             BlockPos pos = ctx.getClickedPos().relative(ctx.getClickedFace());
-            CyberScooterEntity scooter = DFcraft.CYBER_SCOOTER.get().create(server);
+            CyberScooterEntity scooter = ModEntities.CYBER_SCOOTER.get().create(server);
             if (scooter == null) return InteractionResult.FAIL;
             scooter.moveTo(pos.getX() + 0.5, pos.getY(), pos.getZ() + 0.5, sp.getYRot(), 0.0F);
             if (!server.noCollision(scooter) || !server.addFreshEntity(scooter)) {
@@ -144,7 +144,7 @@ public final class YouthItems {
                 return InteractionResult.FAIL;
             }
             BlockPos basePos = ctx.getClickedPos().relative(ctx.getClickedFace());
-            SportsCarEntity car = DFcraft.SPORTS_CAR.get().create(server);
+            SportsCarEntity car = ModEntities.SPORTS_CAR.get().create(server);
             if (car == null) return InteractionResult.FAIL;
             car.setPersistenceRequired();
             Vec3 ahead = sp.position().add(sp.getLookAngle().multiply(2.4, 0.0, 2.4));

@@ -124,7 +124,7 @@ public final class MamoService {
         if (!(player.level() instanceof ServerLevel level)) return false;
         BlockPos spawn = KarinaService.findSafePosition(level, player);
         if (spawn == null) return false;
-        MamoEntity mamo = DFcraft.MAMO.get().create(level);
+        MamoEntity mamo = ModEntities.MAMO.get().create(level);
         if (mamo == null) return false;
         mamo.setTargetPlayer(player.getUUID());
         mamo.moveTo(spawn.getX() + 0.5, spawn.getY(), spawn.getZ() + 0.5, player.getYRot(), 0.0f);

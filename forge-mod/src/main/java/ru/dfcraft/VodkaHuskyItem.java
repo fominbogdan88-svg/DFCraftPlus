@@ -71,7 +71,7 @@ public final class VodkaHuskyItem extends Item {
             sp.getBlockZ() + (sp.getRandom().nextBoolean() ? 6 : -6), 4);
         if (pos == null) pos = sp.blockPosition().offset(3, 0, 3);
 
-        SquirrelManEntity boss = DFcraft.SQUIRREL_MAN.get().create(srv);
+        SquirrelManEntity boss = ModEntities.SQUIRREL_MAN.get().create(srv);
         if (boss == null) return;
         boss.setHallucinationTarget(sp.getUUID());
         boss.moveTo(pos.getX() + 0.5, pos.getY(), pos.getZ() + 0.5, sp.getYRot() + 180f, 0.0f);

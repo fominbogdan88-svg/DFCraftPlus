@@ -30,7 +30,7 @@ public final class MomoService {
 
         BlockPos spawn = KarinaService.findSafePosition(level, player);
         if (spawn == null) return;
-        MomoEntity momo = DFcraft.MOMO.get().create(level);
+        MomoEntity momo = ModEntities.MOMO.get().create(level);
         if (momo == null) return;
         momo.setFollowTarget(player.getUUID());
         momo.moveTo(spawn.getX() + 0.5, spawn.getY(), spawn.getZ() + 0.5, player.getYRot(), 0.0f);

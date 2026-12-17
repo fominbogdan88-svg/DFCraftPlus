@@ -150,7 +150,7 @@ public final class NazarEntity extends Monster {
                 BlockPos pos = new BlockPos(x, getBlockY(), z);
                 if (!server.isEmptyBlock(pos) || !server.isEmptyBlock(pos.above()) ||
                     !server.getBlockState(pos.below()).blocksMotion()) continue;
-                NazarEntity bot = DFcraft.NAZAR.get().create(server);
+                NazarEntity bot = ModEntities.NAZAR.get().create(server);
                 if (bot == null) return;
                 bot.getPersistentData().putBoolean(DfKeys.NAZAR_DECOY, true);
                 bot.setCustomName(Component.translatable("dfcraft.bot.name"));

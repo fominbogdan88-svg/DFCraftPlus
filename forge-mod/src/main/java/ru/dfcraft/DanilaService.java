@@ -216,7 +216,7 @@ public final class DanilaService {
             DFcraft.message(player, "Поблизости нет места для Данила — освободите площадку.");
             return;
         }
-        DanilaEntity danila = DFcraft.DANILA.get().spawn(lvl, safe, MobSpawnType.TRIGGERED);
+        DanilaEntity danila = ModEntities.DANILA.get().spawn(lvl, safe, MobSpawnType.TRIGGERED);
         if (danila == null) {
             DFcraft.message(player, "Данил не смог подъехать — освободите дорогу.");
             return;

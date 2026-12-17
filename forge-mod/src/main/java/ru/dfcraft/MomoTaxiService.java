@@ -117,7 +117,7 @@ public final class MomoTaxiService {
             return 0;
         }
 
-        MomoTaxiEntity taxi = DFcraft.MOMO_TAXI.get().create(level);
+        MomoTaxiEntity taxi = ModEntities.MOMO_TAXI.get().create(level);
         if (taxi == null) {
             ChatService.taxiReply(player, "Не удалось вызвать Момо такси.");
             return 0;

@@ -116,7 +116,7 @@ public final class FamilyService {
     }
 
     private static boolean spawnSon(KarinaEntity parent, ServerLevel level) {
-        SonEntity son = DFcraft.SON.get().create(level);
+        SonEntity son = ModEntities.SON.get().create(level);
         if (son == null) return false;
         son.setParent(parent);
         if (findChildSpawn(level, parent.blockPosition(), son, parent.getYRot()) == null ||
