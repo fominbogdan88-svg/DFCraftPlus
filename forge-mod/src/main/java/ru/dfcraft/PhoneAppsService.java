@@ -246,7 +246,24 @@ public final class PhoneAppsService {
         if (s.getLong("clickerReadyAtMs") > now) {
             return 0;
         }
-        s.putLong("clickerReadyAtMs", now + 90L);
+        s.putLong("clickerReadyAtMs", now + ServerConfig.clickerCooldownMs());
+        // Sliding one-hour window: without it the rhythm game prints HypeCoins faster than any shop price.
+        long windowStart = s.getLong("clickerWindowStartMs");
+        int windowCoins = s.getInt("clickerWindowCoins");
+        if (windowStart <= 0L || now - windowStart >= 3_600_000L) {
+            windowStart = now;
+            windowCoins = 0;
+        }
+        int cap = ServerConfig.clickerHourlyHcCap();
+        if (windowCoins >= cap) {
+            s.putLong("clickerWindowStartMs", windowStart);
+            s.putInt("clickerWindowCoins", windowCoins);
+            if (s.getInt("clickerTiredAtMs") == 0 || now - s.getLong("clickerTiredAtMs") > 60_000L) {
+                s.putLong("clickerTiredAtMs", now);
+                player.displayClientMessage(Component.translatable("dfcraft.clicker.tired", cap), true);
+            }
+            return 0;
+        }
         long phase = Math.floorMod(now, BEAT_MS);
         long offBeat = Math.min(phase, BEAT_MS - phase);
         String grade;
@@ -269,8 +286,11 @@ public final class PhoneAppsService {
         s.putInt("clickerMaxCombo", Math.max(combo, s.getInt("clickerMaxCombo")));
         s.putString("clickerGrade", grade);
         s.putInt("clickerGradeTicks", 40);
-        int coins = multiplier + combo / 10;
-        YouthSystems.addHypeCoins(player, coins);
+        int coins = Math.min(multiplier + combo / 10, Math.max(0, cap - windowCoins));
+        windowCoins += coins;
+        s.putLong("clickerWindowStartMs", windowStart);
+        s.putInt("clickerWindowCoins", windowCoins);
+        if (coins > 0) YouthSystems.addHypeCoins(player, coins);
         String bonus = "";
         if (multiplier == 3 && combo % 5 == 0 && combo > 0 && !s.getBoolean("freedom") && !s.getBoolean("diBargain")) {
             DFcraft.grantPhoneDopamine(player, "clicker", 1);
@@ -279,8 +299,9 @@ public final class PhoneAppsService {
         }
         player.playNotifySound(SoundEvents.NOTE_BLOCK_BIT.value(), SoundSource.PLAYERS,
                 0.4f, multiplier == 3 ? 1.7f : multiplier == 2 ? 1.3f : 0.7f);
-        DFcraft.message(player, "🥁 " + grade + " · комбо " + combo + "/" + MAX_COMBO
-                + " · +" + coins + " HC" + bonus);
+        // Action bar, not chat: one tap per beat would flood the chat for everyone else.
+        player.displayClientMessage(Component.translatable("dfcraft.clicker.tap",
+                grade, combo, MAX_COMBO, coins, bonus), true);
         return 1;
     }
 

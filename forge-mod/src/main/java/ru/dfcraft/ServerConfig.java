@@ -23,6 +23,8 @@ public final class ServerConfig {
     public static final ForgeConfigSpec.IntValue MAMO_FAILS_FOR_BOSS;
     public static final ForgeConfigSpec.ConfigValue<List<? extends String>> ADMIN_UUIDS;
     public static final ForgeConfigSpec.IntValue NO_PHONE_DRAIN_TICKS;
+    public static final ForgeConfigSpec.IntValue CLICKER_COOLDOWN_MS;
+    public static final ForgeConfigSpec.IntValue CLICKER_HOURLY_HC_CAP;
 
     static {
         ForgeConfigSpec.Builder b = new ForgeConfigSpec.Builder();
@@ -45,6 +47,13 @@ public final class ServerConfig {
             .defineInRange("detoxSafeDecayMultiplier", 3, 1, 20);
         NO_PHONE_DRAIN_TICKS = b.comment("Server ticks per 1 dopamine point lost while the player has no phone (20 ticks = 1 s).")
             .defineInRange("noPhoneDrainTicks", 10, 1, 200);
+        b.pop();
+
+        b.push("clicker");
+        CLICKER_COOLDOWN_MS = b.comment("Minimum milliseconds between two rhythm-game taps (server side).")
+            .defineInRange("clickerCooldownMs", 90, 40, 2000);
+        CLICKER_HOURLY_HC_CAP = b.comment("Maximum HypeCoins the rhythm game can pay out in a sliding hour.")
+            .defineInRange("clickerHourlyHcCap", 600, 0, 20000);
         b.pop();
 
         b.push("streams_and_tutors");
@@ -127,6 +136,14 @@ public final class ServerConfig {
 
     public static List<? extends String> adminUuids() {
         return SPEC.isLoaded() ? ADMIN_UUIDS.get() : List.of();
+    }
+
+    public static int clickerCooldownMs() {
+        return SPEC.isLoaded() ? CLICKER_COOLDOWN_MS.get() : 90;
+    }
+
+    public static int clickerHourlyHcCap() {
+        return SPEC.isLoaded() ? CLICKER_HOURLY_HC_CAP.get() : 600;
     }
 
     public static int noPhoneDrainTicks() {
