@@ -91,7 +91,7 @@ public final class DFcraft {
     /** Fixed-point scale for config multipliers (2.5x -> 250 / 100). */
     private static final int RATE_SCALE = 100;
     static final int SUGAR_EFFECT_DURATION_MULTIPLIER = 5;
-    private static final ResourceLocation LOW_POTASSIUM_SCALE_MODIFIER =
+    static final ResourceLocation LOW_POTASSIUM_SCALE_MODIFIER =
         ResourceLocation.fromNamespaceAndPath(ID, "low_potassium_player_scale");
     private static final int PODIK_RECOVERY_PENALTY_SECONDS = 300;
     static final int NAZAR_POD_DOPAMINE_BASE = 10;
@@ -114,7 +114,7 @@ public final class DFcraft {
     private static final long TIKTOK_MAX_VIDEO_MS = 86_400_000L;
     private static final long TIKTOK_COMPLETION_GRACE_MS = 4_000L;
     private static final long TIKTOK_COMPLETION_MAX_EXTRA_MS = 60_000L;
-    private static final String[] SECOND_TIMERS = {
+    static final String[] SECOND_TIMERS = {
         "cooldown", "restCooldown", "foodCooldown", "craftCooldown", "walkCooldown",
         "sugarCooldown", "sugarRecovery", "sugarConfirmTimer", "sparkEffectSeconds",
         "waveEffectSeconds", "blackEffectSeconds", "nazarPodSeconds", "doubleWhopperCooldown",
@@ -255,9 +255,9 @@ public final class DFcraft {
             .displayItems((parameters, output) -> {
                 for (Item item : userFacingCustomItems()) output.accept(item);
             }).build());
-    private static final Map<UUID, ServerBossEvent> bars = new HashMap<>();
+    static final Map<UUID, ServerBossEvent> bars = new HashMap<>();
     private static final Map<UUID, ServerBossEvent> addictionBars = new HashMap<>();
-    private final Map<UUID, WalkSample> walking = new HashMap<>();
+    static final Map<UUID, WalkSample> walking = new HashMap<>();
 
     private record WalkSample(Level level, double x, double z) {}
 
@@ -502,7 +502,7 @@ public final class DFcraft {
         if (!session.equals("dota")) message(p, "Приложение открыто. Осталось: " + duration + " с.");
     }
 
-    private static void advanceSession(ServerPlayer p, CompoundTag s) {
+    static void advanceSession(ServerPlayer p, CompoundTag s) {
         if (NazarArena.inside(p)) {
             boolean active = s.getBoolean(DfKeys.SPOTIFY_ACTIVE) || s.getBoolean(DfKeys.TIKTOK_FEED_ACTIVE) ||
                 s.getBoolean(DfKeys.YOUTUBE_ACTIVE) || !s.getCompound(DfKeys.SESSIONS).getAllKeys().isEmpty();
@@ -1368,7 +1368,7 @@ public final class DFcraft {
         p.playNotifySound(SoundEvents.EXPERIENCE_ORB_PICKUP, SoundSource.PLAYERS, .2f, .8f);
     }
 
-    private static void updateAddictionBar(ServerPlayer p, CompoundTag s) {
+    static void updateAddictionBar(ServerPlayer p, CompoundTag s) {
         UUID id = p.getUUID();
         ServerBossEvent dependency = addictionBars.get(id);
         if (s.getBoolean(DfKeys.FREEDOM)) {
@@ -1916,7 +1916,7 @@ public final class DFcraft {
         player.inventoryMenu.broadcastChanges();
     }
 
-    private static void emitShawarmaParticles(ServerPlayer player) {
+    static void emitShawarmaParticles(ServerPlayer player) {
         if (player.tickCount % 9 != 0) return;
         boolean mainHand = player.getMainHandItem().is(SHAWARMA.get());
         boolean offHand = player.getOffhandItem().is(SHAWARMA.get());
@@ -1939,7 +1939,7 @@ public final class DFcraft {
             1, 0.08, 0.12, 0.08, 0.006);
     }
 
-    private void trackWalking(ServerPlayer p, CompoundTag s) {
+    static void trackWalking(ServerPlayer p, CompoundTag s) {
         WalkSample previous = walking.put(p.getUUID(), new WalkSample(p.level(), p.getX(), p.getZ()));
         if (previous == null || previous.level() != p.level() || !p.onGround() || p.isPassenger()
                 || p.getAbilities().flying || p.isCreative() || p.isSpectator()) return;
@@ -1959,7 +1959,7 @@ public final class DFcraft {
     }
 
     /** Cosmetic particles only; no exploding rockets, block damage, or dropped items. */
-    private static void lipstickFireworks(ServerPlayer p) {
+    static void lipstickFireworks(ServerPlayer p) {
         var level = (net.minecraft.server.level.ServerLevel)p.level();
         double x = p.getX(), y = p.getY() + 2.5, z = p.getZ();
         level.sendParticles(ParticleTypes.FIREWORK, x, y, z, 24, 1.5, 0.8, 1.5, 0.08);
@@ -1977,9 +1977,9 @@ public final class DFcraft {
     private static final Map<ServerPlayer, Map<Holder<MobEffect>, MobEffectInstance>> nazarPodEffects = new java.util.WeakHashMap<>();
     private static final Map<ServerPlayer, Map<Holder<MobEffect>, MobEffectInstance>> danilaPodEffects = new java.util.WeakHashMap<>();
     private static final Map<ServerPlayer, Map<Holder<MobEffect>, MobEffectInstance>> greyEffects = new java.util.WeakHashMap<>();
-    private static final Map<ServerPlayer, Map<Holder<MobEffect>, MobEffectInstance>> lipstickEffects = new java.util.WeakHashMap<>();
+    static final Map<ServerPlayer, Map<Holder<MobEffect>, MobEffectInstance>> lipstickEffects = new java.util.WeakHashMap<>();
 
-    private static void maintainEffect(Map<ServerPlayer, Map<Holder<MobEffect>, MobEffectInstance>> owned,
+    static void maintainEffect(Map<ServerPlayer, Map<Holder<MobEffect>, MobEffectInstance>> owned,
             ServerPlayer p, Holder<MobEffect> effect, int duration, int amplifier) {
         Map<Holder<MobEffect>, MobEffectInstance> effects = owned.computeIfAbsent(p, ignored -> new HashMap<>());
         MobEffectInstance current = p.getEffect(effect);
@@ -2085,7 +2085,7 @@ public final class DFcraft {
         }
     }
 
-    private static void applyDopamineEffects(ServerPlayer player, int dopamine) {
+    static void applyDopamineEffects(ServerPlayer player, int dopamine) {
         CompoundTag s = state(player);
         boolean enabled = !s.getBoolean(DfKeys.FREEDOM) && !GreyWorld.inside(player) && !player.isCreative() && !player.isSpectator();
         int mask = !enabled ? 0 : (dopamine >= 70 ? 1 : 0) | (dopamine >= 85 ? 2 : 0) |
@@ -2118,175 +2118,7 @@ public final class DFcraft {
     }
 
     @SubscribeEvent public void tick(TickEvent.PlayerTickEvent.Post event) {
-        if (!(event.player instanceof ServerPlayer p)) return;
-        CompoundTag s = state(p);
-        if (tickProteinOverload(p, s)) return;
-        tickTemporaryShawarmaShield(p, s);
-        emitShawarmaParticles(p);
-        // Fat mode replaced the old uniform low-potassium scale with a separate belly; drop it once from old saves.
-        if (!s.getBoolean(DfKeys.POTASSIUM_SCALE_CLEARED)) {
-            s.putBoolean(DfKeys.POTASSIUM_SCALE_CLEARED, true);
-            var legacyScale = p.getAttribute(Attributes.SCALE);
-            if (legacyScale != null && legacyScale.getModifier(LOW_POTASSIUM_SCALE_MODIFIER) != null) {
-                legacyScale.removeModifier(LOW_POTASSIUM_SCALE_MODIFIER);
-            }
-        }
-        applyPotassiumWidth(p, s);
-        ProteinSystem.tick(p, s);
-        expireDanilaPod(p, s, true);
-        int vodkaTrip = s.getInt(DfKeys.VODKA_TRIP_TICKS);
-        if (vodkaTrip > 0) s.putInt(DfKeys.VODKA_TRIP_TICKS, vodkaTrip - 1);
-        int ffCrash = s.getInt(DfKeys.FAST_FOOD_CRASH_TICKS);
-        if (ffCrash > 0) {
-            ffCrash--;
-            s.putInt(DfKeys.FAST_FOOD_CRASH_TICKS, ffCrash);
-            if (ffCrash == 0 && !s.getBoolean(DfKeys.FREEDOM)) {
-                s.putInt(DfKeys.DOPAMINE, Math.max(0, s.getInt(DfKeys.DOPAMINE) - 6));
-                p.addEffect(new MobEffectInstance(MobEffects.MOVEMENT_SLOWDOWN, 160, 0, true, false, true));
-                p.addEffect(new MobEffectInstance(MobEffects.HUNGER, 160, 0, true, false, true));
-                p.displayClientMessage(Component.translatable("dfcraft.fastfood.crash").withStyle(ChatFormatting.YELLOW), true);
-            }
-        }
-        applyHappinessEffects(p, s);
-        applyNazarPodEffects(p, s);
-        applyDanilaPodEffects(p, s);
-        if (!GreyWorld.inside(p)) trackWalking(p, s);
-        else walking.remove(p.getUUID());
-        int happiness = Math.clamp(s.getInt(DfKeys.SUGAR_VISION_SECONDS), 0, HAPPINESS_BAR_MAX_SECONDS);
-        boolean showHappinessBar = happiness > 0;
-        if (showHappinessBar) mirrorHappinessToDopamine(s);
-        else s.putBoolean(DfKeys.HAPPINESS_BAR_CONVERTED, false);
-        ServerBossEvent bar = bars.get(p.getUUID());
-        // Freedom removes all phone scales; temporary sugar bars are disabled after the ending.
-        if (bar == null && !s.getBoolean(DfKeys.FREEDOM)) {
-            bar = new ServerBossEvent(Component.translatable("dfcraft.hud.dopamine"), BossEvent.BossBarColor.PURPLE, BossEvent.BossBarOverlay.PROGRESS);
-            bar.addPlayer(p);
-            bars.put(p.getUUID(), bar);
-        }
-        if (bar != null && s.getBoolean(DfKeys.FREEDOM)) {
-            bar.removeAllPlayers();
-            bars.remove(p.getUUID());
-        } else if (bar != null) {
-            if (!bar.getPlayers().contains(p)) bar.addPlayer(p);
-            bar.setName(showHappinessBar ? Component.translatable("dfcraft.auto.bar_happiness") : Component.translatable("dfcraft.auto.bar_dopamine"));
-            bar.setColor(showHappinessBar ? BossEvent.BossBarColor.YELLOW : BossEvent.BossBarColor.PURPLE);
-            bar.setProgress(showHappinessBar
-                ? happiness / (float)HAPPINESS_BAR_MAX_SECONDS
-                : Math.clamp(s.getInt(DfKeys.DOPAMINE) / 100f, 0f, 1f));
-        }
-        updateAddictionBar(p, s);
-        int vapeExhale = s.getInt(DfKeys.VAPE_EXHALE_TICKS);
-        if (vapeExhale > 0) {
-            s.putInt(DfKeys.VAPE_EXHALE_TICKS, vapeExhale - 1);
-            if ((vapeExhale & 1) == 0 && p.level() instanceof ServerLevel srv) {
-                emitVaporBillow(srv, p, s.getBoolean(DfKeys.VAPE_EXHALE_DANILA));
-            }
-        }
-        int ticks = s.getInt(DfKeys.TICKS) + 1;
-        s.putInt(DfKeys.TICKS, ticks);
-        if (s.getBoolean(DfKeys.SPOTIFY_ACTIVE) && !s.getBoolean(DfKeys.SPOTIFY_PAUSED) && s.getInt(DfKeys.LIPSTICK_LEASE) > 0 && !GreyWorld.inside(p) && !NazarArena.inside(p)) {
-            // Refresh continuously while playing; the short remaining duration expires on pause.
-            maintainEffect(lipstickEffects, p, MobEffects.MOVEMENT_SPEED, 6, 1);
-            maintainEffect(lipstickEffects, p, MobEffects.DAMAGE_BOOST, 6, 0);
-            maintainEffect(lipstickEffects, p, MobEffects.DAMAGE_RESISTANCE, 6, 0);
-            if (p.tickCount % 30 == 0 && p.onGround() && !p.isShiftKeyDown() && !p.isPassenger() && !p.isInWater() && !p.isInLava() && !p.getAbilities().flying && p.level().isEmptyBlock(p.blockPosition().above(2))) {
-                var motion = p.getDeltaMovement();
-                p.setDeltaMovement(motion.x, 0.42, motion.z);
-                p.hurtMarked = true;
-            }
-            if (p.tickCount % 60 == 0) lipstickFireworks(p);
-        }
-        if (!s.getBoolean(DfKeys.FREEDOM) && !showHappinessBar && !p.isCreative() && !p.isSpectator()
-            && !hasPhone(p) && !DigitalDetoxSafeBlock.isLocked(s)) {
-            // Twenty server ticks per second: lose one point every two ticks (0.1 s)
-            // while the phone is absent, unless safely locked in the Digital Detox Safe.
-            if (ticks % Math.max(1, ServerConfig.noPhoneDrainTicks()) == 0) s.putInt(DfKeys.DOPAMINE, Math.max(0, s.getInt(DfKeys.DOPAMINE) - 1));
-        }
-        if (ticks % 20 != 0) return;
-        PhoneBatteryService.tickSecond(p, s);
-        PhoneAppsService.tickSecond(p, s);
-        DigitalDetoxSafeBlock.tickSecond(p, s);
-        if (s.getInt(DfKeys.HEALTHY_CALM_SECONDS) > 0) s.putInt(DfKeys.HEALTHY_CALM_SECONDS, s.getInt(DfKeys.HEALTHY_CALM_SECONDS) - 1);
-        applyDopamineEffects(p, s.getInt(DfKeys.DOPAMINE));
-        for (String timer : SECOND_TIMERS)
-            if (s.getInt(timer) > 0) s.putInt(timer, s.getInt(timer) - 1);
-        if (!s.getBoolean(DfKeys.FREEDOM) && !s.getBoolean(DfKeys.DI_BARGAIN) && !GreyWorld.inside(p) &&
-            !NazarArena.inside(p) && hasPhone(p) && s.getInt(DfKeys.ADDICTION) >= 25 && !s.getBoolean(DfKeys.STORY_ADDICTION_NOTICE)) {
-            s.putBoolean(DfKeys.STORY_ADDICTION_NOTICE, true);
-            storyOctopus(p, "Обычные впечатления начинают надоедать? Мы всегда рядом, когда захочется чего-то нового.");
-        }
-        if (s.getBoolean(DfKeys.DI_BARGAIN) && !GreyWorld.inside(p) && !NazarArena.inside(p)) {
-            int timer = s.getInt(DfKeys.OCTOPUS_MESSAGE_TIMER);
-            if (timer <= 0 && hasPhone(p)) {
-                String[] messages = {
-                    "Мы знаем, что мир поблек. В нашем магазине есть то, что вернёт ему краски.",
-                    "Наш особый состав уже ждёт вас. Закажите его в переписке с нами.",
-                    "Немного цвета никогда не помешает. Загляните в наш магазин."
-                };
-                String text = messages[Math.floorMod(s.getInt(DfKeys.OCTOPUS_MESSAGE_INDEX), messages.length)];
-                s.putInt(DfKeys.OCTOPUS_MESSAGE_INDEX, s.getInt(DfKeys.OCTOPUS_MESSAGE_INDEX) + 1);
-                storyOctopus(p, text);
-                s.putInt(DfKeys.OCTOPUS_MESSAGE_TIMER, 300);
-            } else if (timer > 0) s.putInt(DfKeys.OCTOPUS_MESSAGE_TIMER, timer - 1);
-        }
-        if (s.getBoolean(DfKeys.FREEDOM) && !s.getBoolean(DfKeys.STORY_EPILOGUE_DONE) && !GreyWorld.inside(p) && !NazarArena.inside(p)) {
-            int elapsed = s.getInt(DfKeys.STORY_EPILOGUE_SECONDS) + 1;
-            s.putInt(DfKeys.STORY_EPILOGUE_SECONDS, elapsed);
-            if (elapsed >= 60) {
-                s.putBoolean(DfKeys.STORY_EPILOGUE_DONE, true);
-                p.sendSystemMessage(Component.translatable("dfcraft.freedom.epilogue"));
-                p.sendSystemMessage(Component.translatable("dfcraft.freedom.title"));
-                p.playNotifySound(SoundEvents.PLAYER_LEVELUP, SoundSource.AMBIENT, .3f, 1.2f);
-            }
-        }
-        if (s.getInt(DfKeys.SUGAR_VISION_SECONDS) > 0) s.putInt(DfKeys.SUGAR_VISION_SECONDS, s.getInt(DfKeys.SUGAR_VISION_SECONDS) - 1);
-        deliverOrder(p, s);
-        advanceSession(p, s);
-        // Player-local online clock: rewards expire individually after a sliding 60-second window.
-        s.putLong(DfKeys.NATURAL_CLOCK, s.getLong(DfKeys.NATURAL_CLOCK) + 1);
-        int seconds = s.getInt(DfKeys.SECONDS) + 1;
-        if (seconds >= 30) seconds = 0;
-        s.putInt(DfKeys.SECONDS, seconds);
-        if (GreyWorld.inside(p)) { PhoneNetwork.sync(p); return; }
-        boolean spotifyPlaying = s.getBoolean(DfKeys.SPOTIFY_ACTIVE) &&
-            !s.getBoolean(DfKeys.SPOTIFY_PAUSED) && s.getInt(DfKeys.SPOTIFY_LEASE) > 0 && !NazarArena.inside(p);
-        boolean phonePresent = hasPhone(p);
-        if (s.getBoolean(DfKeys.FREEDOM)) {
-            if (!showHappinessBar) s.putInt(DfKeys.DOPAMINE, 60);
-        } else if (showHappinessBar) {
-            // Happiness temporarily replaces dopamine one-for-one, so normal decay is paused.
-            s.putInt(DfKeys.DOPAMINE_DRAIN_SECONDS, 0);
-        } else if (!phonePresent) {
-            // The rapid tick-based drain above replaces the normal phone-present decay.
-            s.putInt(DfKeys.DOPAMINE_DRAIN_SECONDS, 0);
-        } else if (!spotifyPlaying && !DigitalDetoxSafeBlock.isLocked(s)) {
-            // With the phone present, decay remains scaled by addiction and ServerConfig, slowed by healthy food.
-            int addiction = Math.clamp(s.getInt(DfKeys.ADDICTION), 0, 100);
-            int originalInterval = s.getBoolean(DfKeys.DI_BARGAIN) ? 12 : 12 - 9 * addiction / 100;
-            double mult = Math.max(0.25, ServerConfig.dopamineDecayMultiplier());
-            if (s.getInt(DfKeys.HEALTHY_CALM_SECONDS) > 0) mult *= 0.5;
-            mult *= NutritionSystem.fatDopamineDecayMultiplier(NutritionSystem.potassiumMg(s));
-            int interval = Math.max(1, (int) Math.round(originalInterval / mult));
-            int elapsed = s.getInt(DfKeys.DOPAMINE_DRAIN_SECONDS) + 1;
-            if (elapsed >= interval) {
-                s.putInt(DfKeys.DOPAMINE, Math.max(0, s.getInt(DfKeys.DOPAMINE) - 1));
-                elapsed = 0;
-            }
-            s.putInt(DfKeys.DOPAMINE_DRAIN_SECONDS, elapsed);
-        }
-        if (!s.getBoolean(DfKeys.FREEDOM) && !showHappinessBar) {
-            int dopamine = s.getInt(DfKeys.DOPAMINE);
-            int band = dopamine < 9 ? 2 : dopamine <= 25 ? 1 : 0;
-            int previousBand = s.getInt(DfKeys.DOPAMINE_WARNING_BAND);
-            if (band > previousBand) p.sendSystemMessage(band == 2
-                ? Component.translatable("dfcraft.auto.dopamine_critical", dopamine)
-                : Component.translatable("dfcraft.auto.dopamine_low", dopamine));
-            s.putInt(DfKeys.DOPAMINE_WARNING_BAND, band);
-        } else if (showHappinessBar) {
-            s.putInt(DfKeys.DOPAMINE_WARNING_BAND, 0);
-        }
-        PhoneNetwork.sync(p);
-        if (ticks >= 1200) s.putInt(DfKeys.TICKS, 0);
+        PlayerTickService.tick(event);
     }
 
     static int sugarPrice(int type, CompoundTag s) {
@@ -2327,7 +2159,7 @@ public final class DFcraft {
         storyOctopus(p, reply);
     }
 
-    private static void deliverOrder(ServerPlayer p, CompoundTag s) {
+    static void deliverOrder(ServerPlayer p, CompoundTag s) {
         int type = s.getInt(DfKeys.ORDER);
         if (type == 0) return;
         int time = s.getInt(DfKeys.DELIVERY_TIMER);
@@ -2494,7 +2326,7 @@ public final class DFcraft {
         player.playNotifySound(SoundEvents.FIRE_EXTINGUISH, SoundSource.PLAYERS, 0.12f, 1.8f);
     }
 
-    private static void emitVaporBillow(ServerLevel level, ServerPlayer player, boolean danilaFlavor) {
+    static void emitVaporBillow(ServerLevel level, ServerPlayer player, boolean danilaFlavor) {
         Vec3 look = player.getLookAngle();
         Vec3 origin = player.getEyePosition().add(look.scale(0.45)).subtract(0, 0.12, 0);
         level.sendParticles(ParticleTypes.WHITE_SMOKE, origin.x, origin.y, origin.z, 6, 0.16, 0.12, 0.16, 0.025);
