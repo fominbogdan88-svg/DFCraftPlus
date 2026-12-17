@@ -4,7 +4,8 @@
 
 | Слой | Пакет/файл | Ответственность |
 |---|---|---|
-| Регистрация | `ru.dfcraft.DFcraft` | предметы, блоки, сущности, эффекты, вкладка, команды, тик игрока — исторически всё в одном классе (~2700 строк, см. F23) |
+| Регистрация | `DFcraft`, `ModItems`, `ModBlocks`, `ModEntities` | предметы и вкладка (`DFcraft`), предметы-классы (`ModItems`), блоки с BlockItem-ами (`ModBlocks`), типы сущностей (`ModEntities`) |
+| Сервисы игрока | `PlayerTickService`, `PodikService`, `ChatService`, `DfCommands` | тик игрока, подики и дым, чаты телефона, регистрация команд; `DFcraft` держит только `@SubscribeEvent`-обёртки |
 | Состояние игрока | `DFcraft.state(player)` → NBT-тег `DFcraftState` | сотни строковых ключей; версия схемы в `StateSchema` (F12) |
 | Сеть | `PhoneNetwork` | канал `dfcraft:phone`: `Action` (клиент→сервер), `State`/`ExtraState` (сервер→клиент); rate-limit и белый список действий, dirty-sync |
 | Телефон-UI | `client.PhoneScreen`, `client.PhoneAppsService` | экраны и обработчики приложений |
@@ -19,15 +20,21 @@
 - Серверные классы не импортируют `net.minecraft.client.*`; клиентский код — только в `ru.dfcraft.client`
   и подключается через `DistExecutor`/`@EventBusSubscriber(Dist.CLIENT)`.
 - Все числа баланса — в `ServerConfig` с `defineInRange` (минимум 1 для тиков/секунд).
-- Тексты — `Component.translatable` с ключами в `ru_ru.json` и `en_us.json` (перевод начат, см. F14).
+- Тексты для игрока — `Component.translatable` с ключами в `ru_ru.json` и `en_us.json` (F14: все
+  клиентские `Component.literal` с русским текстом переведены). Строки, которые сервер кладёт в
+  состояние как обычный текст (`message()`, `putString`), намеренно не переводятся: `getString()`
+  резолвит язык сервера, и все игроки получили бы английский.
 - Идентификаторы предметов/блоков/сущностей и ключи NBT не переименовываются без миграции
   (`StateSchema`).
 
 ## Известные долги
 
-- F23: `DFcraft.java` — «божественный класс»; план разбиения: `ModItems`, `ModBlocks`, `ModEntities`,
-  `ModEffects`, `PlayerTickService`, `PodikService`, `ChatService`, `DfCommands`, шаг = перенос без
-  изменения логики + зелёная сборка.
+- F23 сделано: `DFcraft.java` 2715 → 1964 строк. Вынесены `ModItems`, `ModBlocks`, `ModEntities`,
+  `PlayerTickService`, `PodikService`, `ChatService`, `DfCommands`. Отдельного `ModEffects` не нужно:
+  единственный реестр эффектов — `SandevistanService.EFFECTS`, он уже вне `DFcraft`. Осталось
+  (не блокирует): сами `@SubscribeEvent`-обработчики (`login`, `logout`, `respawn`, `food`, `crafted`
+  и т.п.) по-прежнему в `DFcraft` — их перенос требует смены регистрации подписчика, делать отдельным
+  шагом с проверкой.
 - F12: имена ключей состояния — строки; вынос в `DfKeys` не сделан.
 - F13: участки арены/Серого мира не удаляются автоматически (генерация блоков требует отдельного
   дизайна).
