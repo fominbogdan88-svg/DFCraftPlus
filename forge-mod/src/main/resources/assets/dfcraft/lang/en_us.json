@@ -81,5 +81,9 @@
   "effect.dfcraft.sandevistan": "Sandevistan",
   "key.dfcraft.sandevistan": "Toggle Sandevistan",
   "entity.dfcraft.danila": "Danila",
-  "dfcraft.net.too_many_packets": "DFCraft: too many packets from this client — connection closed."
+  "dfcraft.net.too_many_packets": "DFCraft: too many packets from this client — connection closed.",
+  "dfcraft.time.seconds": "%ss",
+  "dfcraft.time.minutes": "%s min",
+  "dfcraft.time.hours_minutes": "%sh %s min",
+  "dfcraft.podik.danila_notice": "Danila's Podik: Resistance I and Night Vision for another %s. %s"
 }

@@ -457,8 +457,12 @@ public final class DFcraft {
     }
 
     private static void podikNotice(ServerPlayer player, String text) {
-        message(player, text);
-        player.sendSystemMessage(Component.literal(text).withStyle(ChatFormatting.LIGHT_PURPLE));
+        podikNotice(player, Component.literal(text));
+    }
+
+    private static void podikNotice(ServerPlayer player, Component text) {
+        player.displayClientMessage(text, false);
+        player.sendSystemMessage(text.copy().withStyle(ChatFormatting.LIGHT_PURPLE));
     }
 
     private static void reward(ServerPlayer p, int dopamine, int addiction, int cooldown, boolean octopus, String source) {
@@ -2675,9 +2679,9 @@ public final class DFcraft {
             s.putBoolean("danilaPodSmoked", true);
             applyDanilaPodEffects(p, s);
             smokePod(p, true);
-            long remaining = Math.max(1L, (s.getLong(DANILA_POD_EXPIRY_STATE) - now + 999L) / 1000L);
-            String notice = "Подик Данила: сопротивление I и ночное зрение ещё " + remaining + " с. " + podikRewardText(reward);
-            podikNotice(p, notice);
+            long remainingTicks = s.getLong(DANILA_POD_EXPIRY_STATE) - now;
+            podikNotice(p, Component.translatable("dfcraft.podik.danila_notice",
+                TimeText.describe(remainingTicks), podikRewardText(reward)));
             PhoneNetwork.sync(p);
             return InteractionResultHolder.consume(stack);
         }
