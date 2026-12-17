@@ -156,7 +156,8 @@ public final class YouthSystems {
             player.displayClientMessage(Component.literal("Прямой эфир уже идёт! Осталось " + s.getInt("streamTimer") + " с."), true);
             return;
         }
-        long currentDay = player.level().getDayTime() / 24_000L;
+        // gameTime is monotonic and ignores /time set and sleeping, unlike dayTime.
+        long currentDay = player.level().getGameTime() / 24_000L;
         if (s.getLong("streamDayIndex") != currentDay) {
             s.putLong("streamDayIndex", currentDay);
             s.putInt("streamDailyTicksUsed", 0);
@@ -374,7 +375,8 @@ public final class YouthSystems {
         }
 
         if (s.getBoolean("streamActive")) {
-            long currentDay = player.level().getDayTime() / 24_000L;
+            // gameTime is monotonic and ignores /time set and sleeping, unlike dayTime.
+            long currentDay = player.level().getGameTime() / 24_000L;
             if (s.getLong("streamDayIndex") != currentDay) {
                 s.putLong("streamDayIndex", currentDay);
                 s.putInt("streamDailyTicksUsed", 0);
