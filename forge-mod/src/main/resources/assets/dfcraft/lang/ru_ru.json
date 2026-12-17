@@ -79,5 +79,6 @@
   "item.dfcraft.sandevistan.tooltip3": "Перезарядка 45 с. Поле времени замедляет всё рядом.",
   "effect.dfcraft.sandevistan": "Сандевистан",
   "key.dfcraft.sandevistan": "Сандевистан (вкл/выкл)",
-  "entity.dfcraft.danila": "Данил"
+  "entity.dfcraft.danila": "Данил",
+  "dfcraft.net.too_many_packets": "DFCraft: слишком много пакетов от клиента — соединение закрыто."
 }

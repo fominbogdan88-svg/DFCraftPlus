@@ -80,5 +80,6 @@
   "item.dfcraft.sandevistan.tooltip3": "45 s cooldown. The time field slows everything nearby.",
   "effect.dfcraft.sandevistan": "Sandevistan",
   "key.dfcraft.sandevistan": "Toggle Sandevistan",
-  "entity.dfcraft.danila": "Danila"
+  "entity.dfcraft.danila": "Danila",
+  "dfcraft.net.too_many_packets": "DFCraft: too many packets from this client — connection closed."
 }

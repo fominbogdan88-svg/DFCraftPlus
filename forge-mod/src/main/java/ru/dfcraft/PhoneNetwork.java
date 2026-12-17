@@ -66,6 +66,92 @@ public final class PhoneNetwork {
         return value.substring(0, Math.max(0, max - 1)) + "\u2026";
     }
 
+    private static final java.util.Set<String> ACTIONS = java.util.Set.of(
+            "add", "admin", "admin_reset", "adult", "air_jump", "app", "apple", "baked_potato", "banana",
+            "beetroot", "beetroot_soup", "buy_black", "buy_spark", "buy_wave", "cake", "cancel", "carrot",
+            "clicker", "clicker_open", "clicker_tap", "cooked_cod", "cooked_salmon", "cookie", "crypto",
+            "crypto_buy", "crypto_sell", "crypto_tap", "crypto_upgrade", "delivery", "delivery_banana",
+            "delivery_energy", "delivery_healthy", "delivery_powerbank", "delivery_shawarma", "delivery_vodka",
+            "dismiss_status", "dopamine", "dota", "dota_archer", "dota_buy_aghs", "dota_buy_blink",
+            "dota_buy_midas", "dota_fight_backdoor", "dota_fight_save", "dota_fight_ult", "dota_lane_farm",
+            "dota_lane_gank", "dota_lane_stack", "dota_mag", "dota_new", "dota_ogrmag", "dota_other",
+            "dota_pick_invoker", "dota_pick_ogrmag", "dota_pick_pudge", "dota_pick_sf", "dota_replay",
+            "dried_kelp", "energy", "ffmpeg", "format", "glow_berries", "golden_apple", "golden_carrot",
+            "group", "group_message", "healthy", "home", "honey_block", "honey_bottle", "hype_shop", "karina",
+            "karina_signal", "lipstick_heartbeat", "lipstick_resume", "lipstick_start", "mamo", "math_answer",
+            "math_ignore", "melon_slice", "menu", "momo", "mushroom_stew", "nazar", "nazar_start", "netherite",
+            "no", "notif_block", "notif_ignore", "notif_reply", "octo_message", "octopus", "order", "order_no",
+            "order_yes", "perks", "powerbank", "pumpkin_pie", "rabbit_stew", "rest", "shawarma", "shop",
+            "shop_crate", "shop_detox", "shop_energy", "shop_scooter", "shop_sneakers", "skins", "slime_block",
+            "son", "sponge", "spotify", "spotify_heartbeat", "spotify_pause", "spotify_resume",
+            "spotify_start", "spotify_stop", "spotify_track_normal", "squirrel", "stream", "stream_start",
+            "summon_scooter", "surge", "surge_axe", "surge_pickaxe", "surge_shovel", "surge_sword",
+            "sweet_berries", "sync", "taxi", "taxi_cancel", "taxi_request", "tg", "tg_call_danila",
+            "tg_call_karina", "tiktok", "tiktok_like", "tiktok_video_abort", "tiktok_video_begin",
+            "tiktok_video_complete", "tiktok_video_stop", "trial_answer", "vault", "vault_deposit",
+            "vault_deposit_all", "vault_withdraw", "vodka", "wendis", "wet_sponge", "yes", "youtube",
+            "youtube_pause", "youtube_resume", "youtube_video_abort", "youtube_video_begin",
+            "youtube_video_complete", "youtube_video_stop");
+
+    private static final String[] ACTION_PREFIXES = {
+            "admin_", "admin_addiction_", "admin_dopamine_", "admin_views_", "delivery_", "notif_",
+            "ringtone_", "skin_"
+    };
+
+    private static final int ACTION_BURST = 40;
+    private static final int ACTION_PER_SECOND = 20;
+    private static final int ACTION_KICK_THRESHOLD = 400;
+    private static final java.util.Map<java.util.UUID, Bucket> BUCKETS =
+            new java.util.concurrent.ConcurrentHashMap<>();
+
+    private static final class Bucket {
+        double tokens = ACTION_BURST;
+        long lastMs = System.currentTimeMillis();
+        int violations;
+    }
+
+    private static boolean known(String action) {
+        if (ACTIONS.contains(action)) {
+            return true;
+        }
+        for (String prefix : ACTION_PREFIXES) {
+            if (action.startsWith(prefix)) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    /** Token bucket + whitelist: a flood or a garbage action never reaches the game logic. */
+    private static boolean guard(ServerPlayer player, String action) {
+        if (action.isEmpty() || action.length() > 64 || !action.matches("[a-z][a-z0-9_]*")) {
+            return false;
+        }
+        Bucket bucket = BUCKETS.computeIfAbsent(player.getUUID(), id -> new Bucket());
+        long now = System.currentTimeMillis();
+        synchronized (bucket) {
+            bucket.tokens = Math.min(ACTION_BURST,
+                    bucket.tokens + (now - bucket.lastMs) * ACTION_PER_SECOND / 1000.0);
+            bucket.lastMs = now;
+            if (bucket.tokens < 1.0) {
+                if (++bucket.violations > ACTION_KICK_THRESHOLD) {
+                    player.connection.disconnect(net.minecraft.network.chat.Component
+                            .translatable("dfcraft.net.too_many_packets"));
+                }
+                return false;
+            }
+            bucket.tokens -= 1.0;
+        }
+        if (!known(action)) {
+            LOGGER.warn("Dropping unknown phone action '{}' from {}",
+                    action, player.getGameProfile().getName());
+            return false;
+        }
+        return true;
+    }
+
+    private static final org.slf4j.Logger LOGGER = com.mojang.logging.LogUtils.getLogger();
+
     private static final SimpleChannel CHANNEL = ChannelBuilder.named("dfcraft:phone")
         .networkProtocolVersion(21).simpleChannel();
 
@@ -77,6 +163,7 @@ public final class PhoneNetwork {
                 ServerPlayer p = ctx.getSender();
                 if (p == null) return;
                 String act = msg.action();
+                if (!guard(p, act)) return;
                 if (act.equals("trial_answer")) { GreyWorld.answer(p, msg.text()); return; }
                 if (act.equals("air_jump")) { YouthSystems.handleAirJump(p); return; }
                 if (act.equals("math_answer") || act.equals("math_ignore")) {
@@ -308,7 +395,7 @@ public final class PhoneNetwork {
         MomoTaxiService.TaxiView taxi = MomoTaxiService.view(p);
         int mmr = s.contains("dotaMmr") ? s.getInt("dotaMmr") : 1000;
         int gpu = Math.clamp(s.getInt("gpuLevel"), 1, 5);
-        CHANNEL.send(new State(
+        State state = new State(
             s.getBoolean("freedom") ? -1 : s.getInt("dopamine"), s.getString("phoneStatus"), visibleSession,
             visibleTimer, s.getInt("cooldown"), s.getInt("views"), s.getInt("dotaChoice"),
             s.getInt("dotaStep"), s.getBoolean("dotaCompleted"), s.getString("octopusChat"),
@@ -322,14 +409,13 @@ public final class PhoneNetwork {
             YouthSystems.marketPrice(), YouthSystems.marketTrend(), gpu,
             0, 0,
             s.getBoolean("streamActive"), s.getInt("streamViewers"), s.getInt("streamTimer"),
-            s.getInt("streamSubs"), s.getString("streamChat")),
-            PacketDistributor.PLAYER.with(p));
+            s.getInt("streamSubs"), s.getString("streamChat"));
 
         boolean mathActive = s.getBoolean("mathCallActive");
         int tutorIdx = s.getInt("mathTutorIndex");
         int qIdx = s.getInt("mathQuestionIndex");
         MathTutorCatalog.Task task = MathTutorCatalog.task(qIdx);
-        CHANNEL.send(new ExtraState(
+        ExtraState extra = new ExtraState(
             PhoneBatteryService.battery(s), PhoneBatteryService.isCharging(s),
             s.getInt("phoneSkin"), s.getInt("phoneRingtone"),
             s.getInt("unlockedSkinsMask") | 1, s.getInt("unlockedRingtonesMask") | 1,
@@ -345,7 +431,42 @@ public final class PhoneNetwork {
             (NutritionSystem.fatSeverity(NutritionSystem.potassiumMg(s)) > 0.02 ? 1 : 0)
                     | (DigitalDetoxSafeBlock.lockSeconds(s) > 0 ? 2 : 0)
                     | (s.getBoolean("streamActive") ? 4 : 0),
-            PhoneVault.stored(s)),
-            PacketDistributor.PLAYER.with(p));
+            PhoneVault.stored(s));
+
+        // Dirty sync: an unchanged snapshot is not resent, and at most one pair per 2 ticks.
+        Snapshot snapshot = new Snapshot(state, extra);
+        Snapshot previous = LAST_SNAPSHOT.get(p.getUUID());
+        Integer lastTick = LAST_SYNC_TICK.get(p.getUUID());
+        if (snapshot.equals(previous)) {
+            return;
+        }
+        if (lastTick != null && p.tickCount > lastTick && p.tickCount - lastTick < 2) {
+            return;
+        }
+        LAST_SNAPSHOT.put(p.getUUID(), snapshot);
+        LAST_SYNC_TICK.put(p.getUUID(), p.tickCount);
+        CHANNEL.send(state, PacketDistributor.PLAYER.with(p));
+        CHANNEL.send(extra, PacketDistributor.PLAYER.with(p));
+    }
+
+    private record Snapshot(State state, ExtraState extra) { }
+
+    private static final java.util.Map<java.util.UUID, Snapshot> LAST_SNAPSHOT =
+            new java.util.concurrent.ConcurrentHashMap<>();
+    private static final java.util.Map<java.util.UUID, Integer> LAST_SYNC_TICK =
+            new java.util.concurrent.ConcurrentHashMap<>();
+
+    /** Drops every per-player cache entry for one player; call on logout. */
+    public static void forget(java.util.UUID id) {
+        LAST_SNAPSHOT.remove(id);
+        LAST_SYNC_TICK.remove(id);
+        BUCKETS.remove(id);
+    }
+
+    /** Drops all per-player caches (server stop / world unload). */
+    public static void clearAll() {
+        LAST_SNAPSHOT.clear();
+        LAST_SYNC_TICK.clear();
+        BUCKETS.clear();
     }
 }
