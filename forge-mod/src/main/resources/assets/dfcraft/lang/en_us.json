@@ -88,5 +88,6 @@
   "dfcraft.podik.danila_notice": "Danila's Podik: Resistance I and Night Vision for another %s. %s",
   "dfcraft.nazar.boss_back": "Batyok is back on the lot — the fight continues.",
   "dfcraft.clicker.tap": "🥁 %s · combo %s/%s · +%s HC%s",
-  "dfcraft.clicker.tired": "🥁 Too tired: the %s HC per hour limit is used up. Take a break."
+  "dfcraft.clicker.tired": "🥁 Too tired: the %s HC per hour limit is used up. Take a break.",
+  "dfcraft.energy.too_soon": "⚡ Too soon: wait a couple of seconds before the next can."
 }

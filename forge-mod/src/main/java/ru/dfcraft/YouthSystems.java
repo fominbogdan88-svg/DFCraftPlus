@@ -68,19 +68,26 @@ public final class YouthSystems {
         return player.getItemBySlot(EquipmentSlot.FEET).is(DFcraft.CYBER_SNEAKERS.get());
     }
 
-    static void drinkEnergy(ServerPlayer player) {
+    static boolean drinkEnergy(ServerPlayer player) {
         CompoundTag s = DFcraft.state(player);
         if (GreyWorld.inside(player) || NazarArena.inside(player)) {
             player.displayClientMessage(Component.literal("Энергетик здесь не даёт эффекта."), true);
-            return;
+            return false;
         }
         long now = System.currentTimeMillis();
+        // Two-second sip cooldown so a stack of cans cannot be chugged in one tick.
+        if (s.getLong("energyNextAtMs") > now) {
+            player.displayClientMessage(Component.translatable("dfcraft.energy.too_soon"), true);
+            return false;
+        }
+        s.putLong("energyNextAtMs", now + 2_000L);
         long windowEnd = s.getLong("energyWindowEndMs");
         int stacks = windowEnd > now ? s.getInt("energyStacks") + 1 : 1;
         s.putLong("energyWindowEndMs", now + 120_000L);
         s.putInt("energyStacks", stacks);
         s.putInt("energyRushTicks", 45 * 20);
-        s.putBoolean("energyCrashPending", stacks >= 3);
+        // The crash now starts on the second can, not the third: the energy bonus was the cheapest dopamine.
+        s.putBoolean("energyCrashPending", stacks >= 2);
 
         player.addEffect(new MobEffectInstance(MobEffects.MOVEMENT_SPEED, 45 * 20, 1, true, false, true));
         player.addEffect(new MobEffectInstance(MobEffects.DIG_SPEED, 45 * 20, 1, true, false, true));
@@ -89,7 +96,8 @@ public final class YouthSystems {
         int k = NutritionSystem.potassiumMg(s);
         s.putInt("nutritionPotassiumMg", Math.min(NutritionSystem.MAX_POTASSIUM_MG, k + 200));
         if (!s.getBoolean("freedom")) {
-            s.putInt("dopamine", Math.min(100, s.getInt("dopamine") + 15));
+            // Through the shared tolerance/cap path, not as a flat +15 that ignored every limit.
+            DFcraft.grantPhoneDopamine(player, "energy", 15);
         }
         addHypeCoins(player, 15);
         if (player.level() instanceof ServerLevel level) {
@@ -99,8 +107,9 @@ public final class YouthSystems {
         String msg = stacks >= 3
             ? "⚡ HYPER MONSTER x" + stacks + "! Предупреждение: после заряда будет сахарный краш!"
             : "⚡ HYPER MONSTER! Скорость II, Спешка II, +15 дофамина, +15 HC!";
-        player.displayClientMessage(Component.literal(msg).withStyle(stacks >= 3 ? ChatFormatting.YELLOW : ChatFormatting.AQUA), true);
+        player.displayClientMessage(Component.literal(msg).withStyle(stacks >= 2 ? ChatFormatting.YELLOW : ChatFormatting.AQUA), true);
         PhoneNetwork.sync(player);
+        return true;
     }
 
     static boolean openHypeCrate(ServerPlayer player) {

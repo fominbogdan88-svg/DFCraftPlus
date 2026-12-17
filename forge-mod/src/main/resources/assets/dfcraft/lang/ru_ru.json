@@ -87,5 +87,6 @@
   "dfcraft.podik.danila_notice": "Подик Данила: сопротивление I и ночное зрение ещё %s. %s",
   "dfcraft.nazar.boss_back": "Батёк вернулся на участок — бой продолжается.",
   "dfcraft.clicker.tap": "🥁 %s · комбо %s/%s · +%s HC%s",
-  "dfcraft.clicker.tired": "🥁 Устал: лимит %s HC за час выбран. Отдохните."
+  "dfcraft.clicker.tired": "🥁 Устал: лимит %s HC за час выбран. Отдохните.",
+  "dfcraft.energy.too_soon": "⚡ Слишком часто: подождите пару секунд перед следующей банкой."
 }

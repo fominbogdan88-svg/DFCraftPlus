@@ -42,8 +42,8 @@ public final class YouthItems {
 
         @Override public ItemStack finishUsingItem(ItemStack stack, Level level, LivingEntity entity) {
             if (!level.isClientSide && entity instanceof ServerPlayer sp) {
-                YouthSystems.drinkEnergy(sp);
-                if (!sp.getAbilities().instabuild) stack.shrink(1);
+                // Only spend the can when the drink was actually applied (cooldown may refuse it).
+                if (YouthSystems.drinkEnergy(sp) && !sp.getAbilities().instabuild) stack.shrink(1);
             }
             return stack;
         }
