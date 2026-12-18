@@ -93,6 +93,8 @@ public final class DfKeys {
     public static final String GREY_ACTIVE = "greyActive";
     public static final String GREY_BUILD_VERSION = "greyBuildVersion";
     public static final String GREY_DI_TIMER = "greyDiTimer";
+    /** Тики до следующей далёкой вспышки молнии в Сером мире (G11). */
+    public static final String GREY_FLASH_TIMER = "greyFlashTimer";
     public static final String GREY_QUESTION = "greyQuestion";
     public static final String GREY_SELECTED = "greySelected";
     public static final String GREY_SIT = "greySit";

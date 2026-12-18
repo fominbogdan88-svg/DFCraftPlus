@@ -5,6 +5,7 @@ import com.mojang.brigadier.arguments.IntegerArgumentType;
 import net.minecraft.commands.Commands;
 import net.minecraft.commands.arguments.EntityArgument;
 import net.minecraft.core.BlockPos;
+import net.minecraft.core.particles.ParticleTypes;
 import net.minecraft.core.registries.Registries;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.network.chat.ClickEvent;
@@ -20,6 +21,7 @@ import net.minecraft.sounds.SoundEvents;
 import net.minecraft.sounds.SoundSource;
 import net.minecraft.world.InteractionHand;
 import net.minecraft.world.entity.player.Player;
+import net.minecraft.world.level.Heightmap;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraftforge.event.RegisterCommandsEvent;
@@ -441,6 +443,45 @@ public final class GreyWorld {
                 s.putInt(DfKeys.GREY_DI_TIMER, seen ? 10 : 2);
             } else s.putInt(DfKeys.GREY_DI_TIMER, timer - 1);
         }
+        greyAtmosphere((ServerLevel) p.level(), p, s);
+    }
+
+    /**
+     * Атмосфера измерения Ди (G11): пепел вокруг игрока и раз в 40–90 секунд — далёкая вспышка молнии.
+     * Вспышка без грома: сам {@code LightningBolt} играет гром даже с {@code setVisualOnly}, поэтому
+     * вместо сущности шлём частицы FLASH/ELECTRIC_SPARK в 20–40 блоках от игрока.
+     */
+    private static void greyAtmosphere(ServerLevel level, ServerPlayer p, CompoundTag s) {
+        if (p.tickCount % 4 == 0) {
+            double dx = (level.random.nextDouble() - 0.5) * 10.0;
+            double dz = (level.random.nextDouble() - 0.5) * 10.0;
+            level.sendParticles(ParticleTypes.ASH, p.getX() + dx, p.getY() + 2.5, p.getZ() + dz,
+                6, 1.4, 0.5, 1.4, 0.0);
+        }
+        int flash = s.getInt(DfKeys.GREY_FLASH_TIMER);
+        if (flash <= 0) {
+            // 800–1800 тиков = 40–90 секунд.
+            s.putInt(DfKeys.GREY_FLASH_TIMER, 800 + level.random.nextInt(1001));
+            return;
+        }
+        if (flash > 1) {
+            s.putInt(DfKeys.GREY_FLASH_TIMER, flash - 1);
+            return;
+        }
+        s.putInt(DfKeys.GREY_FLASH_TIMER, 0);
+        distantFlash(level, p);
+    }
+
+    private static void distantFlash(ServerLevel level, ServerPlayer p) {
+        double angle = level.random.nextDouble() * Math.PI * 2.0;
+        double distance = 20.0 + level.random.nextDouble() * 20.0;
+        int x = (int) Math.round(p.getX() + Math.cos(angle) * distance);
+        int z = (int) Math.round(p.getZ() + Math.sin(angle) * distance);
+        int y = level.getHeight(Heightmap.Types.WORLD_SURFACE, x, z);
+        double cx = x + 0.5, cz = z + 0.5;
+        level.sendParticles(ParticleTypes.FLASH, cx, y + 2.0, cz, 1, 0.0, 0.0, 0.0, 0.0);
+        level.sendParticles(ParticleTypes.ELECTRIC_SPARK, cx, y + 1.0, cz, 12, 0.4, 1.2, 0.4, 0.1);
+        level.sendParticles(ParticleTypes.LARGE_SMOKE, cx, y + 0.5, cz, 8, 0.5, 0.3, 0.5, 0.02);
     }
 
     @SubscribeEvent public void use(PlayerInteractEvent.RightClickBlock event) {
