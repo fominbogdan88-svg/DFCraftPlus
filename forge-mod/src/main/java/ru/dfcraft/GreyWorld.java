@@ -294,8 +294,21 @@ public final class GreyWorld {
         s.putInt(DfKeys.GREY_SIT, 0);
         s.putInt(DfKeys.GREY_SELECTED, -1);
         PhoneNetwork.closeTrial(p);
+        if (s.getInt(DfKeys.GREY_SOLVED) != 7) PhoneNetwork.startDiAftermath(p, 200);
         say(p, "Серый мир отпустил вас: вы вернулись в обычный мир.");
         return true;
+    }
+
+    /**
+     * Неудачная попытка выйти из мира Ди (задания не решены).
+     *
+     * <p>Звучит тот же замедленный затухающий трек, что и при ударе Ди: любой выход без решения
+     * заданий теперь заканчивается одинаково — музыка тянется и гаснет.
+     */
+    private static void refuseExit(ServerPlayer p) {
+        say(p, "Ди не отпускает: решите все три задания на кафедрах — или ударьте Ди и останьтесь без красок навсегда.");
+        p.playNotifySound(SoundEvents.WARDEN_HEARTBEAT, SoundSource.AMBIENT, .5f, .6f);
+        PhoneNetwork.startDiAftermath(p, 200);
     }
 
     private static void exit(ServerPlayer p, CompoundTag s) {
@@ -381,7 +394,13 @@ public final class GreyWorld {
         event.getDispatcher().register(Commands.literal("di_return")
             .then(Commands.argument("confirm", StringArgumentType.word()).executes(c -> {
                 ServerPlayer p = c.getSource().getPlayerOrException();
-                if (StringArgumentType.getString(c, "confirm").equals("yes")) exit(p, DFcraft.state(p));
+                if (!StringArgumentType.getString(c, "confirm").equals("yes")) return 0;
+                CompoundTag s = DFcraft.state(p);
+                if (inside(p) && s.getBoolean(DfKeys.GREY_ACTIVE) && s.getInt(DfKeys.GREY_SOLVED) != 7) {
+                    refuseExit(p);
+                    return 1;
+                }
+                exit(p, s);
                 return 1;
             })));
         event.getDispatcher().register(Commands.literal("di_invite")
@@ -561,6 +580,7 @@ public final class GreyWorld {
         s.putInt(DfKeys.GREY_SIT, 0);
         s.putInt(DfKeys.GREY_SELECTED, -1);
         PhoneNetwork.closeTrial(p);
+        PhoneNetwork.startDiAftermath(p, 200);
         say(p, "Серый мир отпустил вас после смерти. Испытание можно начать заново.");
     }
 
