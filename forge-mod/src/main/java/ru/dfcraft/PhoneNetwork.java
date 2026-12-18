@@ -161,7 +161,8 @@ public final class PhoneNetwork {
 
     /** Действия, которые обслуживает PhoneAppsService (а не DFcraft.action). */
     private static boolean isPhoneAppsAction(String act) {
-        return act.startsWith("delivery_") || act.equals("clicker_tap") || act.startsWith("upg_")
+        return act.startsWith("delivery_") || act.equals("clicker_tap") || act.equals("clicker_open")
+            || act.startsWith("upg_")
             || act.startsWith("skin_") || act.startsWith("ringtone_") || act.equals("summon_scooter")
             || act.startsWith("notif_") || act.startsWith("tg_call_");
     }

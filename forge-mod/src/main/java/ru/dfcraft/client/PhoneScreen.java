@@ -41,8 +41,10 @@ public final class PhoneScreen extends Screen {
     private static final int FW = PW - 28;  // ширина контента
     private static final int HW = (FW - 6) / 2;
     private static final int SPIN_FAST_MS = 450;       // сколько минимум крутится на полной скорости
-    private static final int SPIN_LAND_MS = 1250;      // торможение до результата
-    private static final int SPIN_TIMEOUT_MS = 2500;   // сервер не ответил — отбой
+    // Торможение подобрано так, чтобы указатель встал ровно к выплате: сервер платит
+    // через PhoneUpgrader.WHEEL_RESOLVE_TICKS = 44 тика = 2200 мс, значит 450 + 1750 = 2200.
+    private static final int SPIN_LAND_MS = 1750;      // торможение до результата (= выплате)
+    private static final int SPIN_TIMEOUT_MS = 2600;   // сервер не ответил — отбой
     private static final float REEL_FAST = 16f;        // ячеек в секунду
     /** Лента колеса; значения должны совпадать с PhoneUpgrader.WHEEL. */
     private static final int[] REEL = {0, 2, 0, 4, 0, 2, 0, 8, 0, 2, 0, 16, 0, 2, 0, 32};
