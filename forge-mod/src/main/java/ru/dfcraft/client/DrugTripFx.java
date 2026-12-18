@@ -31,7 +31,6 @@ import net.minecraft.world.level.levelgen.Heightmap;
 import net.minecraft.world.phys.Vec3;
 import net.minecraftforge.api.distmarker.Dist;
 import net.minecraftforge.client.event.RegisterColorHandlersEvent;
-import net.minecraftforge.client.event.RenderGuiEvent;
 import net.minecraftforge.client.event.ViewportEvent;
 import net.minecraftforge.event.TickEvent;
 import net.minecraftforge.eventbus.api.SubscribeEvent;
@@ -249,11 +248,10 @@ public final class DrugTripFx {
     }
 
     // ---------------------------------------------------------------- экран
-    @SubscribeEvent
-    public static void gui(RenderGuiEvent.Pre e) {
+    /** Рисуется из ClientEvents.guiLayers (Forge 1.21.1: AddGuiOverlayLayersEvent). */
+    public static void render(GuiGraphics g) {
         if (!active()) return;
         Minecraft mc = Minecraft.getInstance();
-        GuiGraphics g = e.getGuiGraphics();
         int w = g.guiWidth(), h = g.guiHeight();
 
         if (tier >= 2) ghostPass(mc, g, w, h);                                                // г) двоение

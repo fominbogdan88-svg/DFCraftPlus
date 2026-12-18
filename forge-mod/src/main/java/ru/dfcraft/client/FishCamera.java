@@ -19,7 +19,6 @@ import net.minecraft.world.phys.Vec3;
 import net.minecraftforge.api.distmarker.Dist;
 import net.minecraftforge.client.event.InputEvent;
 import net.minecraftforge.client.event.MovementInputUpdateEvent;
-import net.minecraftforge.client.event.RenderGuiEvent;
 import net.minecraftforge.client.event.RenderHandEvent;
 import net.minecraftforge.client.event.ViewportEvent;
 import net.minecraftforge.client.event.sound.PlaySoundEvent;
@@ -162,7 +161,7 @@ public final class FishCamera {
         if (cam == null) return;
         e.setNearPlaneDistance(0f);
         e.setFarPlaneDistance(22f);
-        e.setFogShape(net.minecraft.client.renderer.FogShape.SPHERE);
+        e.setFogShape(com.mojang.blaze3d.shaders.FogShape.SPHERE);
         e.setCanceled(true);
     }
 
@@ -172,9 +171,8 @@ public final class FishCamera {
         e.setRed(0.04f); e.setGreen(0.27f); e.setBlue(0.58f);
     }
 
-    @SubscribeEvent
-    public static void gui(RenderGuiEvent.Pre e) {
-        GuiGraphics g = e.getGuiGraphics();
+    /** Рисуется из ClientEvents.guiLayers (Forge 1.21.1: AddGuiOverlayLayersEvent). */
+    public static void render(GuiGraphics g) {
         int w = g.guiWidth(), h = g.guiHeight();
         if (cam != null) {
             g.fill(0, 0, w, h, 0x4A1070B8);                                            // водный оверлей

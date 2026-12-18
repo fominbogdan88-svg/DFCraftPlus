@@ -85,5 +85,11 @@ public final class ClientEvents {
         event.getLayeredDraw().add(ForgeLayeredDraw.VANILLA_ROOT,
             ResourceLocation.fromNamespaceAndPath(DFcraft.ID, "di_aftermath"),
             (graphics, deltaTracker) -> DiAftermath.render(graphics));
+        event.getLayeredDraw().add(ForgeLayeredDraw.VANILLA_ROOT,
+            ResourceLocation.fromNamespaceAndPath(DFcraft.ID, "drug_trip"),
+            (graphics, deltaTracker) -> DrugTripFx.render(graphics));
+        event.getLayeredDraw().add(ForgeLayeredDraw.VANILLA_ROOT,
+            ResourceLocation.fromNamespaceAndPath(DFcraft.ID, "fish_camera"),
+            (graphics, deltaTracker) -> FishCamera.render(graphics));
     }
 }
