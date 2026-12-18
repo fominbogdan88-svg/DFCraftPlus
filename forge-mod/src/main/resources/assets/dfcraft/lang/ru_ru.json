@@ -75,6 +75,7 @@
   "item.dfcraft.sandevistan.tooltip2": "V — 15 с: скорость, атака, шаг, замедление времени вокруг.",
   "item.dfcraft.sandevistan.tooltip3": "Перезарядка 35 с. Частые включения повышают жар — риск киберпсихоза.",
   "effect.dfcraft.sandevistan": "Сандевистан",
+  "effect.dfcraft.time_drag": "Замедление времени",
   "key.dfcraft.sandevistan": "Сандевистан (вкл/выкл)",
   "entity.dfcraft.danila": "Данил",
   "dfcraft.net.too_many_packets": "DFCraft: слишком много пакетов от клиента — соединение закрыто.",

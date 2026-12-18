@@ -1,0 +1,24 @@
+{
+  "criteria": {
+    "tick": {
+      "trigger": "minecraft:tick"
+    }
+  },
+  "rewards": {
+    "recipes": [
+      "dfcraft:charging_dock",
+      "dfcraft:cyber_scooter",
+      "dfcraft:cyber_sneakers",
+      "dfcraft:detox_safe",
+      "dfcraft:energy_drink",
+      "dfcraft:hype_crate",
+      "dfcraft:nazar_pod",
+      "dfcraft:phone",
+      "dfcraft:powerbank",
+      "dfcraft:sandevistan",
+      "dfcraft:shawarma",
+      "dfcraft:stream_camera",
+      "dfcraft:vodka_husky"
+    ]
+  }
+}

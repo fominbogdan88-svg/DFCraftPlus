@@ -71,7 +71,33 @@ public final class SandevistanService {
                             ResourceLocation.fromNamespaceAndPath(DFcraft.ID, "sandevistan_jump"),
                             0.25, AttributeModifier.Operation.ADD_VALUE));
 
+    /**
+     * Debuff of the time field: strongly reduces speed, jump, gravity and attack speed.
+     * Entities that are NOT Sandevistan users receive it from {@link SandevistanAbilities}; users never do,
+     * so two users are always on equal footing. Hidden (no icon / particles). Mobs additionally lose
+     * 3 of 4 ticks (see SandevistanAbilities#onLivingTick) - players cannot be tick-skipped because
+     * their movement is client-authoritative, so for them the attribute drag is the slowdown.
+     */
+    public static final RegistryObject<MobEffect> TIME_DRAG = EFFECTS.register("time_drag", () ->
+            new DragEffect()
+                    .addAttributeModifier(Attributes.MOVEMENT_SPEED,
+                            ResourceLocation.fromNamespaceAndPath(DFcraft.ID, "time_drag_speed"),
+                            -0.92, AttributeModifier.Operation.ADD_MULTIPLIED_TOTAL)
+                    .addAttributeModifier(Attributes.JUMP_STRENGTH,
+                            ResourceLocation.fromNamespaceAndPath(DFcraft.ID, "time_drag_jump"),
+                            -0.6, AttributeModifier.Operation.ADD_MULTIPLIED_TOTAL)
+                    .addAttributeModifier(Attributes.GRAVITY,
+                            ResourceLocation.fromNamespaceAndPath(DFcraft.ID, "time_drag_gravity"),
+                            -0.7, AttributeModifier.Operation.ADD_MULTIPLIED_TOTAL)
+                    .addAttributeModifier(Attributes.ATTACK_SPEED,
+                            ResourceLocation.fromNamespaceAndPath(DFcraft.ID, "time_drag_attack_speed"),
+                            -0.75, AttributeModifier.Operation.ADD_MULTIPLIED_TOTAL));
+
     public SandevistanService() {
+    }
+
+    public static Holder<MobEffect> drag() {
+        return TIME_DRAG.getHolder().orElseThrow();
     }
 
     public static Holder<MobEffect> sand() {
@@ -129,7 +155,7 @@ public final class SandevistanService {
         player.addEffect(new MobEffectInstance(sand(), DURATION, 0, false, false, true));
         player.playNotifySound(SoundEvents.AMETHYST_BLOCK_CHIME, SoundSource.PLAYERS, 0.9F, 1.6F);
         lvl.sendParticles(ParticleTypes.ELECTRIC_SPARK, player.getX(), player.getY() + 1.0, player.getZ(), 24, 0.4, 0.7, 0.4, 0.05);
-        DFcraft.message(player, "⚡ Сандевистан активен — 10 секунд.");
+        DFcraft.message(player, "⚡ Сандевистан активен — " + (DURATION / 20) + " секунд.");
         return 1;
     }
 
@@ -149,8 +175,8 @@ public final class SandevistanService {
         player.getFoodData().addExhaustion(3.0F);
         player.playNotifySound(SoundEvents.WITHER_HURT, SoundSource.PLAYERS, 0.6F, 1.4F);
         DFcraft.message(player, early
-                ? "Сандевистан выключен — нос закровоточил. Перезарядка 45 с."
-                : "Сандевистан разрядился — нос закровоточил. Перезарядка 45 с.");
+                ? "Сандевистан выключен — нос закровоточил. Перезарядка " + (COOLDOWN / 20) + " с."
+                : "Сандевистан разрядился — нос закровоточил. Перезарядка " + (COOLDOWN / 20) + " с.");
     }
 
     /**
@@ -242,21 +268,10 @@ public final class SandevistanService {
         if (!active) {
             return;
         }
-        // Time field: everything alive is dragged into slow motion, projectiles freeze.
+        // Visual only. The time field itself (slow-down of everything except Sandevistan users)
+        // lives in SandevistanAbilities so there is exactly one implementation.
         if (player.tickCount % 2 == 0) {
             lvl.sendParticles(ParticleTypes.END_ROD, player.getX(), player.getY() + 0.9, player.getZ(), 1, 0.15, 0.35, 0.15, 0.01);
-        }
-        if (player.tickCount % 4 == 0) {
-            AABB box = player.getBoundingBox().inflate(TIME_FIELD_RADIUS);
-            for (LivingEntity other : lvl.getEntitiesOfClass(LivingEntity.class, box, e -> e != player
-                    && e.isAlive() && !hasSand(e) && !(e instanceof NazarEntity boss && boss.timeImmune()) && e.distanceToSqr(player) <= TIME_FIELD_RADIUS * TIME_FIELD_RADIUS)) {
-                other.addEffect(new MobEffectInstance(MobEffects.MOVEMENT_SLOWDOWN, 12, 4, false, true, false));
-                other.addEffect(new MobEffectInstance(MobEffects.WEAKNESS, 12, 2, false, false, false));
-            }
-            for (AbstractArrow arrow : lvl.getEntitiesOfClass(AbstractArrow.class, box)) {
-                arrow.setDeltaMovement(arrow.getDeltaMovement().scale(0.15));
-                arrow.hasImpulse = true;
-            }
         }
     }
 
@@ -305,6 +320,13 @@ public final class SandevistanService {
     public static final class SandEffect extends MobEffect {
         SandEffect() {
             super(MobEffectCategory.BENEFICIAL, 0x33FFEE);
+        }
+    }
+
+    /** Hidden debuff of the time field (see {@link #TIME_DRAG}). */
+    public static final class DragEffect extends MobEffect {
+        DragEffect() {
+            super(MobEffectCategory.HARMFUL, 0x2A9DFF);
         }
     }
 }

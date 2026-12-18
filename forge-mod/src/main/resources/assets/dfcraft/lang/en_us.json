@@ -76,6 +76,7 @@
   "item.dfcraft.sandevistan.tooltip2": "V - 15 s: speed, attack, step and a time-slowing field.",
   "item.dfcraft.sandevistan.tooltip3": "35 s cooldown. Frequent use builds heat - cyberpsychosis risk.",
   "effect.dfcraft.sandevistan": "Sandevistan",
+  "effect.dfcraft.time_drag": "Time Drag",
   "key.dfcraft.sandevistan": "Toggle Sandevistan",
   "entity.dfcraft.danila": "Danila",
   "dfcraft.net.too_many_packets": "DFCraft: too many packets from this client — connection closed.",
