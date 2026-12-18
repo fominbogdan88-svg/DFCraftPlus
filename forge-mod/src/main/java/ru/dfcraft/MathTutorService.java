@@ -73,14 +73,44 @@ public final class MathTutorService {
 
         int timer = s.getInt(DfKeys.MATH_CALL_COOLDOWN);
         if (timer <= 0) {
-            if (s.contains(DfKeys.MATH_CALL_COOLDOWN)) {
-                startCall(player, player.getRandom().nextInt(MathTutorCatalog.tutorCount()));
-            }
             int base = ServerConfig.mathTutorCallIntervalSeconds();
-            s.putInt(DfKeys.MATH_CALL_COOLDOWN, base + player.getRandom().nextInt(60));
+            int nextCooldown = base + player.getRandom().nextInt(60);
+            if (s.contains(DfKeys.MATH_CALL_COOLDOWN)) {
+                // Патч P2: звонок репика получают ВСЕ подходящие игроки сразу, а не только тот, у кого сработал таймер.
+                startGroupCall(player, nextCooldown);
+            }
+            s.putInt(DfKeys.MATH_CALL_COOLDOWN, nextCooldown);
         } else {
             s.putInt(DfKeys.MATH_CALL_COOLDOWN, timer - 1);
         }
+    }
+
+    /**
+     * Патч P2: групповой звонок. Раньше у каждого игрока был свой таймер со случайным разбросом, поэтому репик
+     * приходил «только одному». Теперь, когда таймер сработал у кого-то, звонок получают все игроки онлайн,
+     * которые вообще могут его принять (телефон, заряд, не креатив, не «Свобода», не Серый мир/арена).
+     * У каждого — свой репетитор и свой вопрос; таймеры всех участников выравниваются.
+     */
+    private static void startGroupCall(ServerPlayer trigger, int nextCooldown) {
+        var server = trigger.getServer();
+        if (server == null) {
+            startCall(trigger, trigger.getRandom().nextInt(MathTutorCatalog.tutorCount()));
+            return;
+        }
+        int called = 0;
+        for (ServerPlayer other : server.getPlayerList().getPlayers()) {
+            String reason = other == trigger ? null : skipReason(other);
+            if (reason != null) {
+                LOGGER.info("[MathTutor] групповой звонок: {} пропущен, reason={}", other.getGameProfile().getName(), reason);
+                continue;
+            }
+            CompoundTag os = DFcraft.state(other);
+            if (os.getBoolean(DfKeys.MATH_CALL_ACTIVE)) continue; // уже разговаривает с репиком
+            startCall(other, other.getRandom().nextInt(MathTutorCatalog.tutorCount()));
+            os.putInt(DfKeys.MATH_CALL_COOLDOWN, nextCooldown);
+            called++;
+        }
+        LOGGER.info("[MathTutor] групповой звонок: получили {} игрок(ов)", called);
     }
 
     public static void startCall(ServerPlayer player, int tutorIndex) {
