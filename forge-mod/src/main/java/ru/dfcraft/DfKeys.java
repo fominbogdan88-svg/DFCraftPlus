@@ -55,6 +55,8 @@ public final class DfKeys {
     public static final String DI_PROTECTION = "diProtection";
     public static final String DOPAMINE = "dopamine";
     public static final String DOPAMINE_DRAIN_SECONDS = "dopamineDrainSeconds";
+    /** Игрок вышел из Серого мира, не пройдя испытания Ди: «дофаминовая яма» (видео и Dota закрыты). */
+    public static final String DOPAMINE_PIT = "dopaminePit";
     public static final String DOPAMINE_EFFECT_NOTICE_MASK = "dopamineEffectNoticeMask";
     public static final String DOPAMINE_WARNING_BAND = "dopamineWarningBand";
     public static final String DOTA = "dota";
@@ -93,14 +95,13 @@ public final class DfKeys {
     public static final String GREY_ACTIVE = "greyActive";
     public static final String GREY_BUILD_VERSION = "greyBuildVersion";
     public static final String GREY_DI_TIMER = "greyDiTimer";
-    /** Тики до следующей далёкой вспышки молнии в Сером мире (G11). */
+    /** Тики до следующей далёкой вспышки молнии в Заброшенном мире (G11). */
     public static final String GREY_FLASH_TIMER = "greyFlashTimer";
     public static final String GREY_QUESTION = "greyQuestion";
     public static final String GREY_SELECTED = "greySelected";
     public static final String GREY_SIT = "greySit";
     public static final String GREY_SOLVED = "greySolved";
     public static final String GREY_STAGE = "greyStage";
-    public static final String GREY_VILLAGE_VERSION = "greyVillageVersion";
     public static final String HAPPINESS_BAR_CONVERTED = "happinessBarConverted";
     public static final String HEALTHY_CALM_SECONDS = "healthyCalmSeconds";
     public static final String HEARTBEAT = "heartbeat";
@@ -192,6 +193,12 @@ public final class DfKeys {
     public static final String PUSH_NOTIF_TTL = "pushNotifTtl";
     public static final String PUSH_SENDER = "pushSender";
     public static final String PUSH_TEXT = "pushText";
+    public static final String LANDS_RETURN_DIM = "landsReturnDim";
+    public static final String LANDS_RETURN_X = "landsReturnX";
+    public static final String LANDS_RETURN_Y = "landsReturnY";
+    public static final String LANDS_RETURN_Z = "landsReturnZ";
+    public static final String LANDS_RETURN_YAW = "landsReturnYaw";
+    public static final String LANDS_RETURN_PITCH = "landsReturnPitch";
     public static final String PVP_STEAL_HIT_READY_MS = "pvpStealHitReadyMs";
     public static final String RECEIVED_NAZAR_POD = "receivedNazarPod";
     public static final String RECEIVED_PHONE = "receivedPhone";

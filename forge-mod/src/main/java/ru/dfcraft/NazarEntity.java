@@ -10,6 +10,7 @@ import net.minecraft.network.syncher.SynchedEntityData;
 import net.minecraft.server.level.ServerBossEvent;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.sounds.SoundEvent;
 import net.minecraft.sounds.SoundEvents;
 import net.minecraft.tags.DamageTypeTags;
 import net.minecraft.world.effect.MobEffectInstance;
@@ -35,13 +36,18 @@ import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.entity.projectile.SmallFireball;
 import net.minecraft.world.level.ClipContext;
 import net.minecraft.world.level.Level;
+import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.phys.EntityHitResult;
 import net.minecraft.world.phys.Vec3;
 import org.joml.Vector3f;
 
 import java.util.EnumSet;
 
-/** Multi-phase Batyok encounter with melee combos, telegraphed AoE slam, shadow dash, tracking lasers, and minions. */
+/**
+ * Multi-phase Batyok encounter with melee combos, telegraphed AoE slam, shadow dash, tracking lasers, and minions.
+ * Батёк — кибер-медведь (хитбокс 2.0 x 2.6, не гуманоид); анимации атак на клиенте запускаются entity-событиями
+ * {@code EVT_*} (см. {@code BatyokBearModel}), а подготовка спец-атак читается из синхронизированного TELEGRAPH.
+ */
 public final class NazarEntity extends Monster {
     private static final EntityDataAccessor<Byte> PHASE = SynchedEntityData.defineId(
         NazarEntity.class, EntityDataSerializers.BYTE);
@@ -51,9 +57,12 @@ public final class NazarEntity extends Monster {
     private static final EntityDataAccessor<Byte> SAND_MODE = SynchedEntityData.defineId(
         NazarEntity.class, EntityDataSerializers.BYTE);
 
+    /** Синхронизируется на клиент: рендер и остановка времени должны отличать приспешников от настоящего босса. */
+    private static final EntityDataAccessor<Boolean> DECOY = SynchedEntityData.defineId(
+        NazarEntity.class, EntityDataSerializers.BOOLEAN);
+
     private static final int CYBER_DURATION_TICKS = 20 * 6;
     private static final int CYBER_COOLDOWN_TICKS = 20 * 24;
-    private static final double CYBER_FIELD_RADIUS = 40.0;
 
     /** Тики до реплики Батька в диалоге про Сандевистан; -1 — диалог не идёт. */
     private int sandTalkTicks = -1;
@@ -103,6 +112,7 @@ public final class NazarEntity extends Monster {
         builder.define(PHASE, (byte) 0);
         builder.define(TELEGRAPH, (byte) 0);
         builder.define(SAND_MODE, (byte) 0);
+        builder.define(DECOY, false);
     }
 
     @Override
@@ -121,15 +131,109 @@ public final class NazarEntity extends Monster {
     public void setScreenMask(int mask) { getPersistentData().putInt(DfKeys.NAZAR_SCREENS, mask); }
     public boolean finalScreen() { return getPersistentData().getBoolean(DfKeys.NAZAR_FINAL_SCREEN); }
     public void setFinalScreen() { getPersistentData().putBoolean(DfKeys.NAZAR_FINAL_SCREEN, true); }
-    public boolean isDecoy() { return getPersistentData().getBoolean(DfKeys.NAZAR_DECOY); }
+    public boolean isDecoy() { return entityData.get(DECOY); }
+    public void markDecoy() {
+        getPersistentData().putBoolean(DfKeys.NAZAR_DECOY, true);
+        entityData.set(DECOY, true);
+    }
+
+    @Override
+    public void readAdditionalSaveData(net.minecraft.nbt.CompoundTag tag) {
+        super.readAdditionalSaveData(tag);
+        syncDecoyFlag();
+    }
+
+    private void syncDecoyFlag() {
+        if (!entityData.get(DECOY) && getPersistentData().getBoolean(DfKeys.NAZAR_DECOY)) {
+            entityData.set(DECOY, true);
+        }
+    }
     public boolean isOverclocked() { return entityData.get(PHASE) >= 2; }
     /** 0 — нет, 1 — зеркальный Сандевистан, 2 — киберимплант (клиент использует для частиц). */
     public int sandMode() { return entityData.get(SAND_MODE); }
-    /** После диалога Батёк не попадает под поле времени чужого Сандевистана. */
-    public boolean timeImmune() {
-        return !isDecoy() && getPersistentData().getBoolean(DfKeys.NAZAR_SAND_TALK) && sandTalkTicks <= 0;
-    }
+    /**
+     * Настоящий Батёк не подчиняется чужой остановке времени (иначе игрок с Сандевистаном мог бы просто
+     * бить замершего босса и диалог про Сандевистан не запустился бы). Приспешники-боты замораживаются как все.
+     */
+    public boolean isTimeImmune() { return !isDecoy(); }
+    /** Сколько тиков ещё продлится остановка времени, которую включил сам Батёк (0 — не включена). */
+    public int timeStopRemaining() { return cyberTicks; }
     public boolean isTelegraphing() { return entityData.get(TELEGRAPH) != 0; }
+
+    // ------------------------------------------------------------------ анимации (клиентская часть)
+    /** Правая лапа — быстрый выпад (удар комбо №1). */
+    public static final int EVT_JAB = 101;
+    /** Левая лапа — боковой хук (удар комбо №2). */
+    public static final int EVT_HOOK = 102;
+    /** Тяжёлый двойной удар в землю (финишер комбо, урон приходит через ~7 тиков). */
+    public static final int EVT_SMASH = 103;
+    /** Огненный залп изо рта. */
+    public static final int EVT_VOLLEY = 104;
+    /** Приземление «ударной волны». */
+    public static final int EVT_SLAM_LAND = 105;
+    /** Двойной кросс когтями после теневого рывка. */
+    public static final int EVT_DASH_STRIKE = 106;
+    /** Залп миномётов со спины. */
+    public static final int EVT_MORTAR_FIRE = 107;
+    /** Выстрел лазером из глаз. */
+    public static final int EVT_LASER_FIRE = 108;
+
+    private int animId;
+    private int animStartTick;
+    private int clientTelegraph;
+    private int clientTelegraphStart;
+
+    private static int animDuration(int id) {
+        return switch (id) {
+            case EVT_JAB -> 10;
+            case EVT_HOOK -> 12;
+            case EVT_SMASH -> 20;
+            case EVT_VOLLEY -> 14;
+            case EVT_SLAM_LAND -> 22;
+            case EVT_DASH_STRIKE -> 12;
+            case EVT_MORTAR_FIRE -> 16;
+            case EVT_LASER_FIRE -> 12;
+            default -> 10;
+        };
+    }
+
+    private void playAnim(int id) {
+        level().broadcastEntityEvent(this, (byte) id);
+    }
+
+    @Override
+    public void handleEntityEvent(byte id) {
+        if (id >= EVT_JAB && id <= EVT_LASER_FIRE) {
+            animId = id;
+            animStartTick = tickCount;
+        } else {
+            super.handleEntityEvent(id);
+        }
+    }
+
+    /** Текущая разовая анимация (0 — нет). Только клиент. */
+    public int animId() { return animId; }
+
+    /** Прогресс разовой анимации 0..1 (>=1 — закончилась). {@code age} = tickCount + partialTick. */
+    public float animProgress(float age) {
+        return animId == 0 ? 1F : (age - animStartTick) / animDuration(animId);
+    }
+
+    /** Текущая подготовка спец-атаки: 0 нет, 1 лазер, 2 ударная волна, 3 рывок, 4 миномёт. */
+    public int telegraphMode() { return entityData.get(TELEGRAPH); }
+
+    /** Сколько тиков идёт подготовка (на клиенте). */
+    public float telegraphAge(float age) { return age - clientTelegraphStart; }
+
+    public int phase() { return entityData.get(PHASE); }
+
+    // ------------------------------------------------------------------ звуки: медведь, а не человек
+    @Override protected SoundEvent getAmbientSound() { return SoundEvents.POLAR_BEAR_AMBIENT; }
+    @Override protected SoundEvent getHurtSound(DamageSource source) { return SoundEvents.POLAR_BEAR_HURT; }
+    @Override protected SoundEvent getDeathSound() { return SoundEvents.POLAR_BEAR_DEATH; }
+    @Override protected void playStepSound(BlockPos pos, BlockState state) {
+        playSound(SoundEvents.POLAR_BEAR_STEP, 0.6F, 0.7F);
+    }
 
     @Override
     public boolean hurt(DamageSource source, float amount) {
@@ -175,7 +279,13 @@ public final class NazarEntity extends Monster {
             if (participant(p) && p.distanceToSqr(this) < 64 * 64) p.sendSystemMessage(line);
     }
 
-    /** «Сандевистан»: реплика игрока, затем ответ Батька; после этого он зеркалит чип игрока и не попадает под его поле. */
+    /**
+     * «Сандевистан» Батька (на спине у него тот же позвоночный имплант, что у игрока).
+     * Реплика игрока, затем ответ Батька; после этого он зеркалит чип игрока (светится и искрит).
+     * Сам Батёк никогда не замирает в чужом остановленном времени. На последней стадии, если ни у кого из участников
+     * нет Сандевистана, он включает собственный: время останавливается вокруг него по тем же правилам, что у игрока
+     * ({@link TimeStop}), но короче и с откатом, а замороженные игроки получают от него вдвое меньше урона.
+     */
     private void tickSandevistan(ServerLevel server, boolean third) {
         ServerPlayer user = null;
         boolean implantOwned = false;
@@ -201,17 +311,15 @@ public final class NazarEntity extends Monster {
             }
         }
 
-        boolean mirror = user != null && timeImmune();
-        if (mirror && tickCount % 5 == 0) {
-            // Тот же эффект, что у игрока, но выдаётся мобу: «отдачи» (кровь из носа, голод, замедление) у него нет.
-            addEffect(new MobEffectInstance(SandevistanService.sand(), 12, 0, false, false, false));
-        }
+        // Зеркалит чип игрока только после диалога. Эмиттером поля при этом не становится — поле у игрока.
+        boolean mirror = user != null && getPersistentData().getBoolean(DfKeys.NAZAR_SAND_TALK) && sandTalkTicks <= 0;
 
         // Киберимплант на последней стадии — только если у игроков нет Сандевистана.
         if (cyberTicks > 0) {
             cyberTicks--;
             tickCyberTimeStop(server);
             if (cyberTicks == 0) {
+                TimeStop.forget(this);
                 sayNear(Component.translatable("dfcraft.boss.cyber.end"));
                 server.playSound(null, blockPosition(), SoundEvents.BEACON_DEACTIVATE, SoundSource.HOSTILE, 1.0f, 1.5f);
             }
@@ -220,6 +328,8 @@ public final class NazarEntity extends Monster {
             else if (getTarget() instanceof ServerPlayer t && participant(t)) {
                 cyberTicks = CYBER_DURATION_TICKS;
                 cyberCooldown = CYBER_COOLDOWN_TICKS;
+                TimeStop.begin(this, this);
+                entityData.set(SAND_MODE, (byte) 2);
                 sayNear(Component.translatable("dfcraft.boss.cyber.start"));
                 server.playSound(null, blockPosition(), SoundEvents.WARDEN_SONIC_CHARGE, SoundSource.HOSTILE, 1.2f, 0.6f);
                 server.sendParticles(ParticleTypes.REVERSE_PORTAL, getX(), getY() + 1.5, getZ(), 60, 1.2, 1.2, 1.2, 0.2);
@@ -228,31 +338,32 @@ public final class NazarEntity extends Monster {
         entityData.set(SAND_MODE, (byte) (cyberTicks > 0 ? 2 : mirror ? 1 : 0));
     }
 
-    /** Время почти замирает для всех, кроме Батька: сильное замедление, потеря темпа атак, снаряды «застывают». */
+    /**
+     * Остановка времени Батька. Сам механизм общий с игроком ({@link TimeStop}): всё в радиусе, кроме Батька,
+     * стоит на месте и не двигается, но получает урон. Батёк ходит с обычной скоростью. Здесь только заявляем
+     * поле на этот тик; весь остальной код (замороженные снаряды, зверьё, игроки) обрабатывает TimeStop.
+     */
     private void tickCyberTimeStop(ServerLevel server) {
-        // Только бафф скорости — Сандевистан-урон/сила не нужны, и никаких дебафов Батьку.
-        addEffect(new MobEffectInstance(MobEffects.MOVEMENT_SPEED, 6, 3, false, false, false));
-        addEffect(new MobEffectInstance(MobEffects.DIG_SPEED, 6, 2, false, false, false));
-        AABB box = getBoundingBox().inflate(CYBER_FIELD_RADIUS);
-        if (tickCount % 2 == 0) {
-            for (LivingEntity other : server.getEntitiesOfClass(LivingEntity.class, box,
-                    e -> e != this && e.isAlive() && !(e instanceof NazarEntity)
-                        && e.distanceToSqr(this) <= CYBER_FIELD_RADIUS * CYBER_FIELD_RADIUS)) {
-                other.addEffect(new MobEffectInstance(MobEffects.MOVEMENT_SLOWDOWN, 8, 5, false, false, false));
-                other.addEffect(new MobEffectInstance(MobEffects.DIG_SLOWDOWN, 8, 2, false, false, false));
-            }
-        }
-        for (Projectile projectile : server.getEntitiesOfClass(Projectile.class, box, pr -> pr.getOwner() != this)) {
-            projectile.setDeltaMovement(projectile.getDeltaMovement().scale(0.2));
-            projectile.hasImpulse = true;
-        }
+        TimeStop.noteEmitter(this);
     }
 
     @Override
     public void aiStep() {
         super.aiStep();
+        if (!level().isClientSide) {
+            syncDecoyFlag();
+        } else {
+            // Медвежьи анимации: телеграф и разовые события приходят пакетами (см. handleEntityEvent).
+            int tg = entityData.get(TELEGRAPH);
+            if (tg != clientTelegraph) {
+                clientTelegraph = tg;
+                clientTelegraphStart = tickCount;
+            }
+            if (animId != 0 && tickCount - animStartTick > animDuration(animId) + 2) animId = 0;
+        }
         if (!level().isClientSide || isDecoy()) return;
         int mode = sandMode();
+        if (mode == 2) TimeStop.noteEmitter(this); // клиент должен знать о поле, чтобы остановить у себя замороженных
         if (mode == 0) return;
         if (tickCount % 2 == 0)
             level().addParticle(mode == 2 ? ParticleTypes.REVERSE_PORTAL : ParticleTypes.END_ROD,
@@ -273,7 +384,7 @@ public final class NazarEntity extends Monster {
                     !server.getBlockState(pos.below()).blocksMotion()) continue;
                 NazarEntity bot = ModEntities.NAZAR.get().create(server);
                 if (bot == null) return;
-                bot.getPersistentData().putBoolean(DfKeys.NAZAR_DECOY, true);
+                bot.markDecoy();
                 bot.setCustomName(Component.translatable("dfcraft.bot.name"));
                 AttributeInstance hp = bot.getAttribute(Attributes.MAX_HEALTH);
                 if (hp != null) hp.setBaseValue(12.0);
@@ -282,6 +393,9 @@ public final class NazarEntity extends Monster {
                 AttributeInstance dmg = bot.getAttribute(Attributes.ATTACK_DAMAGE);
                 if (dmg != null) dmg.setBaseValue(4.0);
                 bot.setHealth(12.0f);
+                // приманки — медвежата вдвое меньше; SCALE сам уменьшает и хитбокс, и модель
+                AttributeInstance cub = bot.getAttribute(Attributes.SCALE);
+                if (cub != null) cub.setBaseValue(0.55);
                 bot.setGlowingTag(true);
                 bot.moveTo(x + 0.5, pos.getY(), z + 0.5, getYRot(), 0);
                 if (!server.noCollision(bot)) continue;
@@ -400,6 +514,7 @@ public final class NazarEntity extends Monster {
             projectile.setPos(start.x + direction.x * 0.9, start.y, start.z + direction.z * 0.9);
             server.addFreshEntity(projectile);
         }
+        playAnim(EVT_VOLLEY);
         server.playSound(null, blockPosition(), SoundEvents.BLAZE_SHOOT, SoundSource.HOSTILE, 1.0f, overclock ? 1.05f : 0.8f);
     }
 
@@ -424,6 +539,7 @@ public final class NazarEntity extends Monster {
                 if (collision.isPresent()) player.hurt(server.damageSources().mobAttack(this), 8.5f);
             }
         }
+        playAnim(EVT_LASER_FIRE);
         server.playSound(null, blockPosition(), SoundEvents.GUARDIAN_ATTACK, SoundSource.HOSTILE, 1.2f, 0.7f);
     }
 
@@ -517,7 +633,11 @@ public final class NazarEntity extends Monster {
     /** 3-hit melee combo with a sweeping knockback finisher on the third strike. */
     private static final class BatyokMeleeComboGoal extends MeleeAttackGoal {
         private final NazarEntity boss;
+        private static final int SMASH_WINDUP_TICKS = 7;
+        private static final double SMASH_REACH = 4.4;
         private int comboStep;
+        private int smashDelay;
+        private LivingEntity smashTarget;
 
         BatyokMeleeComboGoal(NazarEntity boss) {
             super(boss, 1.08, false);
@@ -535,17 +655,45 @@ public final class NazarEntity extends Monster {
         }
 
         @Override
+        public void stop() {
+            super.stop();
+            smashDelay = 0;
+            smashTarget = null;
+        }
+
+        @Override
+        public void tick() {
+            super.tick();
+            // Тяжёлый удар приходит не сразу, а когда лапы долетели до земли (анимация SMASH) —
+            // от него можно отскочить.
+            if (smashDelay > 0 && --smashDelay == 0) {
+                LivingEntity victim = smashTarget;
+                smashTarget = null;
+                if (victim != null && victim.isAlive() && boss.level() instanceof ServerLevel server
+                        && boss.distanceToSqr(victim) <= SMASH_REACH * SMASH_REACH) {
+                    victim.hurt(server.damageSources().mobAttack(boss), 11.5f);
+                    victim.knockback(1.1, boss.getX() - victim.getX(), boss.getZ() - victim.getZ());
+                    server.sendParticles(ParticleTypes.SWEEP_ATTACK, victim.getX(), victim.getY() + 1.0, victim.getZ(), 2, 0.3, 0.2, 0.3, 0);
+                    server.sendParticles(ParticleTypes.CLOUD, boss.getX(), boss.getY() + 0.1, boss.getZ(), 10, 1.2, 0.05, 1.2, 0.04);
+                    server.playSound(null, boss.blockPosition(), SoundEvents.PLAYER_ATTACK_SWEEP, SoundSource.HOSTILE, 1.0f, 0.8f);
+                    server.playSound(null, boss.blockPosition(), SoundEvents.RAVAGER_ATTACK, SoundSource.HOSTILE, 1.0f, 0.7f);
+                }
+            }
+        }
+
+        @Override
         protected void checkAndPerformAttack(LivingEntity target) {
-            if (!canPerformAttack(target)) return;
+            if (smashDelay > 0 || !canPerformAttack(target)) return;
             resetAttackCooldown();
             boss.swing(net.minecraft.world.InteractionHand.MAIN_HAND);
             comboStep = (comboStep + 1) % 3;
-            if (comboStep == 0 && !boss.isDecoy() && boss.level() instanceof ServerLevel server) {
-                target.hurt(server.damageSources().mobAttack(boss), 11.5f);
-                target.knockback(1.1, boss.getX() - target.getX(), boss.getZ() - target.getZ());
-                server.sendParticles(ParticleTypes.SWEEP_ATTACK, target.getX(), target.getY() + 1.0, target.getZ(), 2, 0.3, 0.2, 0.3, 0);
-                server.playSound(null, boss.blockPosition(), SoundEvents.PLAYER_ATTACK_SWEEP, SoundSource.HOSTILE, 1.0f, 0.8f);
+            if (comboStep == 0 && !boss.isDecoy()) {
+                boss.playAnim(EVT_SMASH);
+                boss.playSound(SoundEvents.POLAR_BEAR_WARNING, 1.4F, 0.7F);
+                smashTarget = target;
+                smashDelay = SMASH_WINDUP_TICKS;
             } else {
+                boss.playAnim(comboStep == 1 ? EVT_JAB : EVT_HOOK);
                 boss.doHurtTarget(target);
             }
         }
@@ -605,6 +753,7 @@ public final class NazarEntity extends Monster {
                         boss.setDeltaMovement(0.0, 0.36, 0.0);
                         boss.announce("💥 Батёк готовит ударную волну — отойдите на 6 блоков!");
                         server.playSound(null, boss.blockPosition(), SoundEvents.NOTE_BLOCK_BASS.value(), SoundSource.HOSTILE, 1.2f, 0.6f);
+                        server.playSound(null, boss.blockPosition(), SoundEvents.RAVAGER_ROAR, SoundSource.HOSTILE, 1.4f, 0.8f);
                     }
                     case 2 -> {
                         if (boss.hasLineOfSight(target)) boss.fireVolley(server, target, overclock);
@@ -659,6 +808,7 @@ public final class NazarEntity extends Monster {
                     }
                 }
                 if (chargeTicks <= 0) {
+                    boss.playAnim(EVT_SLAM_LAND);
                     server.sendParticles(ParticleTypes.EXPLOSION_EMITTER, boss.getX(), boss.getY() + 0.3, boss.getZ(), 1, 0, 0, 0, 0);
                     server.sendParticles(ParticleTypes.ELECTRIC_SPARK, boss.getX(), boss.getY() + 0.4, boss.getZ(), 32, 2.5, 0.4, 2.5, 0.25);
                     server.playSound(null, boss.blockPosition(), SoundEvents.GENERIC_EXPLODE.value(), SoundSource.HOSTILE, 1.0f, 0.9f);
@@ -675,10 +825,11 @@ public final class NazarEntity extends Monster {
                 if (chargeTicks <= 0) {
                     Vec3 behind = target.position().subtract(target.getLookAngle().normalize().scale(2.2));
                     BlockPos dest = BlockPos.containing(behind.x, target.getY(), behind.z);
-                    if (server.isEmptyBlock(dest) && server.isEmptyBlock(dest.above())) {
+                    if (server.isEmptyBlock(dest) && server.isEmptyBlock(dest.above()) && server.isEmptyBlock(dest.above(2))) {
                         boss.teleportTo(dest.getX() + 0.5, dest.getY(), dest.getZ() + 0.5);
                         server.playSound(null, boss.blockPosition(), SoundEvents.ENDERMAN_TELEPORT, SoundSource.HOSTILE, 1.0f, 0.9f);
                     }
+                    boss.playAnim(EVT_DASH_STRIKE);
                     if (boss.distanceToSqr(target) <= 4.2 * 4.2) {
                         target.hurt(server.damageSources().mobAttack(boss), 8.5f);
                         server.sendParticles(ParticleTypes.SWEEP_ATTACK, target.getX(), target.getY() + 1.0, target.getZ(), 3, 0.3, 0.2, 0.3, 0);
@@ -697,6 +848,8 @@ public final class NazarEntity extends Monster {
                     }
                 }
                 if (chargeTicks <= 0) {
+                    boss.playAnim(EVT_MORTAR_FIRE);
+                    server.sendParticles(ParticleTypes.LARGE_SMOKE, boss.getX(), boss.getY() + 2.2, boss.getZ(), 14, 0.5, 0.2, 0.5, 0.02);
                     for (Vec3 zone : mortarTargets) {
                         server.sendParticles(ParticleTypes.EXPLOSION_EMITTER, zone.x, zone.y + 0.3, zone.z, 1, 0, 0, 0, 0);
                         server.playSound(null, BlockPos.containing(zone), SoundEvents.GENERIC_EXPLODE.value(), SoundSource.HOSTILE, 0.85f, 1.1f);

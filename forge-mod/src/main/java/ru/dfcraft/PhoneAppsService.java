@@ -37,7 +37,7 @@ public final class PhoneAppsService {
     private PhoneAppsService() { }
 
     public static void tickSecond(ServerPlayer player, CompoundTag s) {
-        if (GreyWorld.inside(player) || NazarArena.inside(player) || !DFcraft.hasPhone(player) || !PhoneBatteryService.hasPower(player)) {
+        if (AbandonedWorld.inside(player) || NazarArena.inside(player) || !DFcraft.hasPhone(player) || !PhoneBatteryService.hasPower(player)) {
             return;
         }
         // 1. Active delivery countdown

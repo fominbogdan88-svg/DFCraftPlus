@@ -25,15 +25,15 @@ public final class ClientEvents {
         event.registerEntityRenderer(ModEntities.MOMO.get(), MomoRenderer::new);
         event.registerEntityRenderer(ModEntities.SON.get(), SonRenderer::new);
         event.registerEntityRenderer(ModEntities.MAMO.get(), MamoRenderer::new);
-        event.registerEntityRenderer(ModEntities.CYBER_SCOOTER.get(), CyberScooterRenderer::new);
+        event.registerEntityRenderer(ModEntities.CYBER_SCOOTER.get(), StuntScooterRenderer::new);
         event.registerEntityRenderer(ModEntities.MATH_TUTOR.get(), MathTutorRenderer::new);
         event.registerEntityRenderer(ModEntities.DANILA.get(), DanilaRenderer::new);
         event.registerEntityRenderer(ModEntities.SQUIRREL_MAN.get(), SquirrelManRenderer::new);
     }
 
     @SubscribeEvent public static void layerDefinitions(EntityRenderersEvent.RegisterLayerDefinitions event) {
-        event.registerLayerDefinition(CyberScooterModel.LAYER_LOCATION, CyberScooterModel::createBodyLayer);
-        event.registerLayerDefinition(BatyokBossModel.LAYER_LOCATION, BatyokBossModel::createBodyLayer);
+        event.registerLayerDefinition(StuntScooterModel.LAYER_LOCATION, StuntScooterModel::createBodyLayer);
+        event.registerLayerDefinition(BatyokBearModel.LAYER_LOCATION, BatyokBearModel::createBodyLayer);
         event.registerLayerDefinition(MathTutorModel.LAYER_LOCATION, MathTutorModel::createBodyLayer);
         event.registerLayerDefinition(SquirrelManModel.LAYER_LOCATION, SquirrelManModel::createBodyLayer);
         event.registerLayerDefinition(BellyLayer.LAYER, BellyLayer::createBodyLayer);
@@ -91,5 +91,8 @@ public final class ClientEvents {
         event.getLayeredDraw().add(ForgeLayeredDraw.VANILLA_ROOT,
             ResourceLocation.fromNamespaceAndPath(DFcraft.ID, "fish_camera"),
             (graphics, deltaTracker) -> FishCamera.render(graphics));
+        event.getLayeredDraw().add(ForgeLayeredDraw.VANILLA_ROOT,
+            ResourceLocation.fromNamespaceAndPath(DFcraft.ID, "black_flight"),
+            (graphics, deltaTracker) -> BlackFlight.render(graphics));
     }
 }

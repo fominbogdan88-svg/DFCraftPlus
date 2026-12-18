@@ -81,7 +81,7 @@ public final class DiSummon {
         if (!matches(level, top)) return;
         e.setCanceled(true);                         // огонь не ставим, ритуал запускаем сами
         if (RITUALS.containsKey(p.getUUID()) || STAYS.containsKey(p.getUUID())) return;
-        if (GreyWorld.inside(p) || NazarArena.inside(p)) return;
+        if (AbandonedWorld.inside(p) || NazarArena.inside(p)) return;
         CompoundTag s = DFcraft.state(p);
         long now = level.getGameTime();
         if (s.getLong(COOLDOWN_KEY) > now) {

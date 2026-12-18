@@ -36,14 +36,15 @@ import net.minecraftforge.eventbus.api.SubscribeEvent;
 import java.util.Set;
 import java.util.UUID;
 
-/** Server-authoritative first implementation of the isolated grey-world trial. */
-public final class GreyWorld {
+/**
+ * Server-authoritative испытание в изолированном «Заброшенном мире» Ди ({@code dfcraft:abandoned_world}).
+ * Карта берётся из {@link AbandonedMap} (JSON), здесь — только игровая логика: перенос, кафедры, возврат.
+ */
+public final class AbandonedWorld {
     static final ResourceKey<Level> DIMENSION = ResourceKey.create(Registries.DIMENSION,
-        ResourceLocation.fromNamespaceAndPath("dfcraft", "grey_pit"));
-    private static final ResourceKey<Level> LEGACY = ResourceKey.create(Registries.DIMENSION,
-        ResourceLocation.fromNamespaceAndPath("dfcraft", "grey_world"));
+        ResourceLocation.fromNamespaceAndPath("dfcraft", "abandoned_world"));
 
-    static boolean inside(Player player) { return player.level().dimension().equals(DIMENSION) || player.level().dimension().equals(LEGACY); }
+    static boolean inside(Player player) { return player.level().dimension().equals(DIMENSION); }
     private static void say(ServerPlayer p, String text) { p.sendSystemMessage(Component.literal(text)); }
     private static int originX(UUID id) { return PlotAllocator.originX(id); }
     private static int originZ(UUID id) { return PlotAllocator.originZ(id); }
@@ -52,99 +53,32 @@ public final class GreyWorld {
     }
     private static boolean near(ServerPlayer p, BlockPos b) { return p.distanceToSqr(b.getX() + .5, b.getY() + .5, b.getZ() + .5) < 16; }
 
-    private static final int[] LECTERN_X = {8, 16, 24};
+    /** Версия постройки: при увеличении мир перестраивается при следующем входе игрока. */
+    static final int BUILD_VERSION = 5;
 
-    // Jail spawn: west of the lecterns (they sit at +X), facing away from them.
-    private static final int SPAWN_X = -9;
-    private static final int SPAWN_Y = 65;
-    private static final int SPAWN_Z = 4;
-    private static final float SPAWN_YAW = 90.0F;
-
-    private static BlockPos spawnPos(ServerPlayer p) {
-        return pos(p, SPAWN_X, SPAWN_Y, SPAWN_Z);
+    /** Кафедра {@code i} (0..2) на делянке игрока. */
+    private static BlockPos lectern(ServerPlayer p, int i) {
+        AbandonedMap.Point l = AbandonedMap.tryGet().lectern(i);
+        return pos(p, l.x(), l.y(), l.z());
     }
 
-    private static void ensureSpawnPlatform(ServerLevel grey, BlockPos spawn) {
-        for (int dx = -4; dx <= 4; dx++) {
-            for (int dz = -4; dz <= 4; dz++) {
-                grey.setBlockAndUpdate(spawn.offset(dx, -1, dz), Blocks.GRAY_CONCRETE.defaultBlockState());
-                for (int dy = 0; dy <= 3; dy++) {
-                    grey.setBlockAndUpdate(spawn.offset(dx, dy, dz), Blocks.AIR.defaultBlockState());
-                }
-            }
-        }
+    private static BlockPos spawnPos(ServerPlayer p, AbandonedMap map) {
+        AbandonedMap.Point s = map.spawn();
+        return pos(p, s.x(), s.y(), s.z());
     }
 
-    /** Невидимые источники света над площадкой: спавн больше не тонет в чёрной пустоте. */
-    private static void lightSpawn(ServerLevel grey, BlockPos spawn) {
-        var light = Blocks.LIGHT.defaultBlockState();
-        for (int dx : new int[]{-3, 0, 3}) {
-            for (int dz : new int[]{-3, 0, 3}) {
-                grey.setBlockAndUpdate(spawn.offset(dx, 3, dz), light);
-            }
-        }
+    private static boolean teleportToSpawn(ServerPlayer p, ServerLevel level) {
+        AbandonedMap map = AbandonedMap.tryGet();
+        if (map == null) return false;
+        BlockPos spawn = spawnPos(p, map);
+        return p.teleportTo(level, spawn.getX() + .5, spawn.getY(), spawn.getZ() + .5, Set.of(), map.spawnYaw(), 0.0F);
     }
 
-    private static boolean teleportToSpawn(ServerPlayer p, ServerLevel grey) {
-        BlockPos spawn = spawnPos(p);
-        ensureSpawnPlatform(grey, spawn);
-        lightSpawn(grey, spawn);
-        return p.teleportTo(grey, spawn.getX() + .5, SPAWN_Y, spawn.getZ() + .5, Set.of(), SPAWN_YAW, 0.0F);
-    }
-
-    /** Детерминированный шум по клетке: одна и та же раскладка текстур для всех игроков. */
-    private static int cellHash(int x, int z) {
-        int h = (x * 73856093) ^ (z * 19349663);
-        h = (h ^ (h >>> 13)) * 1274126177;
-        return (h ^ (h >>> 16)) & 0x7fffffff;
-    }
-
-    /**
-     * Новые текстуры пола Серого мира: бетон вперемешку с камнем, туфом и базальтом,
-     * плюс собственные блоки мода — пепельный гравий и потрескавшийся бетон (G10).
-     */
-    private static net.minecraft.world.level.block.state.BlockState floorBlock(int x, int z) {
-        return switch (cellHash(x, z) % 14) {
-            case 0, 1 -> Blocks.STONE.defaultBlockState();
-            case 2 -> Blocks.ANDESITE.defaultBlockState();
-            case 3 -> Blocks.POLISHED_ANDESITE.defaultBlockState();
-            case 4, 5 -> ModBlocks.ASH_GRAVEL.get().defaultBlockState();
-            case 6 -> Blocks.COBBLESTONE.defaultBlockState();
-            case 7 -> Blocks.TUFF.defaultBlockState();
-            case 8 -> Blocks.SMOOTH_BASALT.defaultBlockState();
-            case 9, 10 -> ModBlocks.CRACKED_CONCRETE.get().defaultBlockState();
-            case 11 -> Blocks.LIGHT_GRAY_CONCRETE.defaultBlockState();
-            default -> Blocks.GRAY_CONCRETE.defaultBlockState();
-        };
-    }
-
-    /** Редкий мёртвый декор поверх пола: пепел, паутина, обломки стен, серые ковры. */
-    private static net.minecraft.world.level.block.state.BlockState decorBlock(int x, int z) {
-        return switch ((cellHash(x + 101, z - 57)) % 40) {
-            case 0, 1, 2 -> Blocks.SNOW.defaultBlockState();
-            case 3 -> Blocks.COBWEB.defaultBlockState();
-            case 4 -> Blocks.COBBLESTONE_WALL.defaultBlockState();
-            case 5 -> Blocks.GRAY_CARPET.defaultBlockState();
-            case 6 -> Blocks.LIGHT_GRAY_CARPET.defaultBlockState();
-            default -> null;
-        };
-    }
-
-    private static void prepare(ServerLevel level, ServerPlayer player, CompoundTag s) {
-        // Safety floor for existing/generated chunks; the new dimension itself is flat.
-        for (int x = 0; x <= 31; x++) for (int z = 0; z <= 8; z++) {
-            level.setBlockAndUpdate(pos(player, x, 64, z), floorBlock(x, z));
-            for (int y = 65; y <= 67; y++) level.setBlockAndUpdate(pos(player, x, y, z), Blocks.AIR.defaultBlockState());
-            // Декор не ставим на линию кафедр (z = 4) и в двух клетках перед ними.
-            if (z != 4 && z != 3 && z != 5) {
-                var decor = decorBlock(x, z);
-                if (decor != null) level.setBlockAndUpdate(pos(player, x, 65, z), decor);
-            }
-        }
-        for (int x : LECTERN_X) {
-            level.setBlockAndUpdate(pos(player, x, 65, 4), Blocks.LECTERN.defaultBlockState());
-            level.setBlockAndUpdate(pos(player, x, 68, 4), Blocks.LIGHT.defaultBlockState());
-        }
+    /** Строит карту на делянке игрока и выбирает ему три задания. {@code false} — карта не загрузилась. */
+    private static boolean prepare(ServerLevel level, ServerPlayer player, CompoundTag s) {
+        AbandonedMap map = AbandonedMap.tryGet();
+        if (map == null) return false;
+        map.build(level, originX(player.getUUID()), originZ(player.getUUID()));
         int[] pool = new int[RussianTrial.count()];
         for (int i = 0; i < pool.length; i++) pool[i] = i;
         for (int i = 0; i < 3; i++) {
@@ -155,37 +89,17 @@ public final class GreyWorld {
         s.putInt(DfKeys.GREY_SOLVED, 0);
         s.putInt(DfKeys.GREY_SELECTED, -1);
         s.putInt(DfKeys.GREY_STAGE, 0);
-        s.putInt(DfKeys.GREY_BUILD_VERSION, 4);
+        s.putInt(DfKeys.GREY_BUILD_VERSION, BUILD_VERSION);
         s.putInt(DfKeys.GREY_DI_TIMER, 0);
-        village(level, player, s);
+        return true;
     }
-    /** Three small abandoned grey houses and a bare tree, clear of all three lecterns. */
-    private static void village(ServerLevel level, ServerPlayer p, CompoundTag s) {
-        int[][] houses = {{4, -10}, {15, 11}, {25, -10}};
-        for (int[] house : houses) {
-            int ox = house[0], oz = house[1];
-            for (int x = 0; x < 5; x++) for (int z = 0; z < 5; z++) {
-                level.setBlockAndUpdate(pos(p, ox + x, 64, oz + z), Blocks.GRAY_CONCRETE.defaultBlockState());
-                for (int y = 65; y <= 68; y++) {
-                    boolean boundary = x == 0 || x == 4 || z == 0 || z == 4;
-                    boolean doorway = z == (oz < 0 ? 4 : 0) && x == 2 && y <= 66;
-                    boolean window = y == 67 && ((x == 0 || x == 4) && z == 2);
-                    var block = !boundary || doorway ? Blocks.AIR : window ? Blocks.LIGHT_GRAY_STAINED_GLASS : Blocks.GRAY_CONCRETE;
-                    level.setBlockAndUpdate(pos(p, ox + x, y, oz + z), block.defaultBlockState());
-                }
-                level.setBlockAndUpdate(pos(p, ox + x, 69, oz + z), Blocks.DEEPSLATE_TILES.defaultBlockState());
-            }
-        }
-        // A single leafless tree, built from blocks so it is deterministic and needs no sapling ticks.
-        for (int y = 65; y <= 71; y++) level.setBlockAndUpdate(pos(p, 15, y, -3), Blocks.DEEPSLATE_TILES.defaultBlockState());
-        for (int dx = -2; dx <= 2; dx++) level.setBlockAndUpdate(pos(p, 15 + dx, 70, -3), Blocks.DEEPSLATE_TILES.defaultBlockState());
-        for (int dz = -2; dz <= 2; dz++) level.setBlockAndUpdate(pos(p, 15, 71, -3 + dz), Blocks.DEEPSLATE_TILES.defaultBlockState());
-        s.putInt(DfKeys.GREY_VILLAGE_VERSION, 1);
-    }
-    /** Площадка испытания и кафедры на месте? Мир могли пересоздать, чанк — потерять. */
-    private static boolean trialIntact(ServerLevel grey, ServerPlayer p) {
-        if (!grey.getBlockState(pos(p, SPAWN_X, SPAWN_Y - 1, SPAWN_Z)).blocksMotion()) return false;
-        for (int x : LECTERN_X) if (!grey.getBlockState(pos(p, x, 65, 4)).is(Blocks.LECTERN)) return false;
+
+    /** Земля под спавном и все три кафедры на месте? Мир могли пересоздать, чанк — потерять. */
+    private static boolean trialIntact(ServerLevel world, ServerPlayer p) {
+        AbandonedMap map = AbandonedMap.tryGet();
+        if (map == null) return false;
+        if (!world.getBlockState(spawnPos(p, map).below()).blocksMotion()) return false;
+        for (int i = 0; i < AbandonedMap.LECTERNS; i++) if (!world.getBlockState(lectern(p, i)).is(Blocks.LECTERN)) return false;
         return true;
     }
 
@@ -245,7 +159,11 @@ public final class GreyWorld {
         state.putBoolean(DfKeys.GREY_ACTIVE, true);
         state.putInt(DfKeys.DI_COUNTDOWN, 0);
         state.putInt(DfKeys.DI_PROTECTION, 0);
-        prepare(grey, p, state);
+        if (!prepare(grey, p, state)) {
+            state.putBoolean(DfKeys.GREY_ACTIVE, false);
+            say(p, "Заброшенный мир сейчас недоступен: не загрузилась карта (см. лог сервера).");
+            return;
+        }
         state.putString(DfKeys.SESSION, "");
         state.putInt(DfKeys.SESSION_TIMER, 0);
         state.remove(DfKeys.SESSIONS);
@@ -280,22 +198,36 @@ public final class GreyWorld {
         return true;
     }
     /**
-     * Аварийный выход из Серого мира (включая старую пустоту {@code dfcraft:grey_world}).
+     * Аварийный выход из Заброшенного мира.
      *
-     * <p>Вызывается страховкой {@link DimRescue}, когда испытание уже не идёт, а игрок остался в измерении,
-     * или когда он падает в пустоту ниже площадки. Возвращает игрока в сохранённую точку возврата
-     * (или на мировой спавн) и снимает флаги испытания, чтобы тик снова не затянул его в пустоту.
+     * <p>Вызывается страховкой {@link DimRescue}, когда игрок падает в пустоту ниже площадки — и во время
+     * испытания, и в городе заброшенных земель. Возвращает игрока в сохранённую точку возврата (или на
+     * мировой спавн) и снимает флаги испытания, чтобы тик снова не затянул его в пустоту.
      */
     static boolean rescue(ServerPlayer p) {
         CompoundTag s = DFcraft.state(p);
         if (!inside(p)) return false;
         if (!relocate(p, s)) return false;
+        if (s.getBoolean(DfKeys.GREY_ACTIVE)) DopaminePit.markUnfinishedExit(s);
         s.putBoolean(DfKeys.GREY_ACTIVE, false);
         s.putInt(DfKeys.GREY_SIT, 0);
         s.putInt(DfKeys.GREY_SELECTED, -1);
         PhoneNetwork.closeTrial(p);
-        say(p, "Серый мир отпустил вас: вы вернулись в обычный мир.");
+        if (s.getInt(DfKeys.GREY_SOLVED) != 7) PhoneNetwork.startDiAftermath(p, 200);
+        say(p, "Заброшенный мир отпустил вас: вы вернулись в обычный мир.");
         return true;
+    }
+
+    /**
+     * Неудачная попытка выйти из мира Ди (задания не решены).
+     *
+     * <p>Звучит тот же замедленный затухающий трек, что и при ударе Ди: любой выход без решения
+     * заданий теперь заканчивается одинаково — музыка тянется и гаснет.
+     */
+    private static void refuseExit(ServerPlayer p) {
+        say(p, "Ди не отпускает: решите все три задания на кафедрах — или ударьте Ди и останьтесь без красок навсегда.");
+        p.playNotifySound(SoundEvents.WARDEN_HEARTBEAT, SoundSource.AMBIENT, .5f, .6f);
+        PhoneNetwork.startDiAftermath(p, 200);
     }
 
     private static void exit(ServerPlayer p, CompoundTag s) {
@@ -329,9 +261,12 @@ public final class GreyWorld {
         s.putBoolean(DfKeys.SPOTIFY_PAUSED, false);
         s.putInt(DfKeys.SPOTIFY_LEASE, 0);
         s.putInt(DfKeys.LIPSTICK_LEASE, 0);
+        DFcraft.stopTikTokFeed(s);
+        DFcraft.stopYouTubePlayback(s);
         closeTrialForBargain(p);
         PhoneNetwork.sync(p);
         PhoneNetwork.startDiAftermath(p, 200);
+        p.sendSystemMessage(Component.translatable("dfcraft.pit.entered"));
         say(p, "Вы ударили Ди и вернулись. Мир навсегда серый и без музыки; дофамин дают товары и заряд OCTOPUS, а также сообщения в группе «Дабл Воперр».");
         ChatService.storyOctopus(p, "Мы видели, что произошло. Теперь вокруг всё кажется пустым? Не переживай. У нас есть то, что тебе нужно.");
         return true;
@@ -348,7 +283,7 @@ public final class GreyWorld {
         s.putInt(DfKeys.GREY_SIT, 0);
         s.putInt(DfKeys.DI_PROTECTION, 300);
         if (solved != 7) PhoneNetwork.startDiAftermath(p, 200);
-        say(p, "Администратор вернул вас из Серого мира. Зависимость не изменена.");
+        say(p, "Администратор вернул вас из Заброшенного мира. Зависимость не изменена.");
         return 1;
     }
 
@@ -357,7 +292,7 @@ public final class GreyWorld {
         int selected = s.getInt(DfKeys.GREY_SELECTED);
         if (!p.level().dimension().equals(DIMENSION) || !s.getBoolean(DfKeys.GREY_ACTIVE) ||
             selected < 0 || selected >= 3 || (s.getInt(DfKeys.GREY_SOLVED) & (1 << selected)) != 0 ||
-            !near(p, pos(p, LECTERN_X[selected], 65, 4))) {
+            !near(p, lectern(p, selected))) {
             PhoneNetwork.closeTrial(p); return 0;
         }
         int question = s.getInt(DfKeys.GREY_QUESTION + selected);
@@ -381,7 +316,13 @@ public final class GreyWorld {
         event.getDispatcher().register(Commands.literal("di_return")
             .then(Commands.argument("confirm", StringArgumentType.word()).executes(c -> {
                 ServerPlayer p = c.getSource().getPlayerOrException();
-                if (StringArgumentType.getString(c, "confirm").equals("yes")) exit(p, DFcraft.state(p));
+                if (!StringArgumentType.getString(c, "confirm").equals("yes")) return 0;
+                CompoundTag s = DFcraft.state(p);
+                if (inside(p) && s.getBoolean(DfKeys.GREY_ACTIVE) && s.getInt(DfKeys.GREY_SOLVED) != 7) {
+                    refuseExit(p);
+                    return 1;
+                }
+                exit(p, s);
                 return 1;
             })));
         event.getDispatcher().register(Commands.literal("di_invite")
@@ -404,11 +345,13 @@ public final class GreyWorld {
         if (s.getBoolean(DfKeys.GREY_ACTIVE) && !p.level().dimension().equals(DIMENSION)) {
             ServerLevel grey = p.getServer().getLevel(DIMENSION);
             if (grey != null) {
-                // Мёртвого игрока не переносим: иначе сразу после смерти он «оживает» в Сером мире.
+                // Мёртвого игрока не переносим: иначе сразу после смерти он «оживает» в Заброшенном мире.
                 if (!p.isAlive()) return;
                 // Вернувшегося игрока не бросаем на голый пятачок: если площадка или кафедры пропали
                 // (пересозданный мир, потерянный чанк), испытание строится заново.
-                if (s.getInt(DfKeys.GREY_BUILD_VERSION) < 4 || !trialIntact(grey, p)) prepare(grey, p, s);
+                if (s.getInt(DfKeys.GREY_BUILD_VERSION) < BUILD_VERSION || !trialIntact(grey, p)) {
+                    if (!prepare(grey, p, s)) { s.putBoolean(DfKeys.GREY_ACTIVE, false); return; }
+                }
                 if (teleportToSpawn(p, grey)) title(p);
             }
             return;
@@ -464,7 +407,6 @@ public final class GreyWorld {
             return;
         }
         if (!s.getBoolean(DfKeys.GREY_ACTIVE)) return;
-        if (s.getInt(DfKeys.GREY_VILLAGE_VERSION) < 1) village((ServerLevel)p.level(), p, s);
         DFcraft.applyGreySlowness(p);
         if (p.getY() < 60) {
             teleportToSpawn(p, (ServerLevel) p.level());
@@ -518,17 +460,18 @@ public final class GreyWorld {
     }
 
     @SubscribeEvent public void use(PlayerInteractEvent.RightClickBlock event) {
-        Player player = event.getEntity();
-        if (!inside(player) || event.getHand() != InteractionHand.MAIN_HAND) return;
+        if (!(event.getEntity() instanceof ServerPlayer p) || event.getHand() != InteractionHand.MAIN_HAND) return;
+        CompoundTag s = DFcraft.state(p);
+        // Правила «блоки не трогаем» действуют только внутри испытания: в заброшенном мире теперь ещё и
+        // город заброшенных земель, где сундуки, таблички и алтарь должны работать как в обычном мире.
+        if (!inside(p) || !s.getBoolean(DfKeys.GREY_ACTIVE)) return;
         // Deny only the block. Cancelling the whole event also blocked the held item, so the phone
         // could not be opened while looking at a block, and the client predicted the vanilla click.
         event.setUseBlock(Event.Result.DENY);
         event.setUseItem(Event.Result.ALLOW);
-        if (!(player instanceof ServerPlayer p)) return;
-        CompoundTag s = DFcraft.state(p);
-        if (!s.getBoolean(DfKeys.GREY_ACTIVE) || !p.level().dimension().equals(DIMENSION)) return;
-        for (int i = 0; i < LECTERN_X.length; i++) {
-            BlockPos lectern = pos(p, LECTERN_X[i], 65, 4);
+        if (!p.level().dimension().equals(DIMENSION)) return;
+        for (int i = 0; i < AbandonedMap.LECTERNS; i++) {
+            BlockPos lectern = lectern(p, i);
             if (!event.getPos().equals(lectern) || !near(p, lectern)) continue;
             if (s.getInt(DfKeys.GREY_SOLVED) == 7) { exit(p, s); return; }
             if ((s.getInt(DfKeys.GREY_SOLVED) & (1 << i)) != 0) {
@@ -542,15 +485,17 @@ public final class GreyWorld {
     }
 
     @SubscribeEvent public void preventBreak(BlockEvent.BreakEvent e) {
-        if (e.getPlayer() instanceof ServerPlayer p && inside(p)) e.setCanceled(true);
+        if (e.getPlayer() instanceof ServerPlayer p && inside(p) && DFcraft.state(p).getBoolean(DfKeys.GREY_ACTIVE))
+            e.setCanceled(true);
     }
     @SubscribeEvent public void preventPlace(BlockEvent.EntityPlaceEvent e) {
-        if (e.getEntity() instanceof ServerPlayer p && inside(p)) e.setCanceled(true);
+        if (e.getEntity() instanceof ServerPlayer p && inside(p) && DFcraft.state(p).getBoolean(DfKeys.GREY_ACTIVE))
+            e.setCanceled(true);
     }
     /**
-     * Респавн после смерти не должен оживлять игрока в Сером мире по устаревшему флагу.
+     * Респавн после смерти не должен оживлять игрока в Заброшенном мире по устаревшему флагу.
      *
-     * <p>Смерть внутри Серого мира отменяется в {@link #preventDeath}, поэтому флаг, который остался
+     * <p>Смерть внутри Заброшенного мира отменяется в {@link #preventDeath}, поэтому флаг, который остался
      * после смерти в обычном мире, — это «висящее» испытание. Снимаем его, а не переносим игрока.
      */
     @SubscribeEvent public void respawn(PlayerEvent.PlayerRespawnEvent event) {
@@ -561,7 +506,8 @@ public final class GreyWorld {
         s.putInt(DfKeys.GREY_SIT, 0);
         s.putInt(DfKeys.GREY_SELECTED, -1);
         PhoneNetwork.closeTrial(p);
-        say(p, "Серый мир отпустил вас после смерти. Испытание можно начать заново.");
+        PhoneNetwork.startDiAftermath(p, 200);
+        say(p, "Заброшенный мир отпустил вас после смерти. Испытание можно начать заново.");
     }
 
     @SubscribeEvent public void preventDeath(LivingDeathEvent e) {

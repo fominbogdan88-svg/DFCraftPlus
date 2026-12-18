@@ -69,8 +69,8 @@ public final class MomoTaxiService {
     }
 
     static int request(ServerPlayer player, int x, int z) {
-        if (GreyWorld.inside(player) || NazarArena.inside(player)) {
-            ChatService.taxiReply(player, "Момо такси недоступно в Сером мире и на арене Батёка.");
+        if (AbandonedWorld.inside(player) || NazarArena.inside(player)) {
+            ChatService.taxiReply(player, "Момо такси недоступно в Заброшенном мире и на арене Батёка.");
             return 0;
         }
         if (!DFcraft.hasPhone(player)) {

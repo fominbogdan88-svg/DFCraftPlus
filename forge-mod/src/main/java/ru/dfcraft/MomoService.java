@@ -23,7 +23,7 @@ public final class MomoService {
     }
 
     private static void spawnIfReady(ServerPlayer player) {
-        if (!player.isAlive() || player.isCreative() || player.isSpectator() || GreyWorld.inside(player) ||
+        if (!player.isAlive() || player.isCreative() || player.isSpectator() || AbandonedWorld.inside(player) ||
             NazarArena.inside(player) || !(player.level() instanceof ServerLevel level)) return;
         MomoData data = MomoData.of(level.getServer());
         if (data.spawned() || data.dead()) return;

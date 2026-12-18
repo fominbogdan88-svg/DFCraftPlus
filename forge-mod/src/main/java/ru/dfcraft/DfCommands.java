@@ -8,6 +8,7 @@ import net.minecraft.core.Direction;
 import net.minecraft.core.component.DataComponents;
 import net.minecraft.core.registries.Registries;
 import net.minecraft.nbt.CompoundTag;
+import net.minecraft.resources.ResourceKey;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.network.chat.ClickEvent;
 import net.minecraft.network.chat.Component;
@@ -137,6 +138,87 @@ final class DfCommands {
         return finishCommand(p, DanilaService.call(p));
     }
 
+    /** Название деревни для сообщений. */
+    private static String landsName(AbandonedLands.Village v) {
+        return switch (v.id()) {
+            case "pogost" -> "Погост";
+            case "kamenka" -> "Каменка";
+            default -> "Выселки";
+        };
+    }
+
+    /**
+     * Въезд в заброшенные земли.
+     *
+     * <p>Деревни живут в Заброшенном мире Ди ({@code dfcraft:abandoned_world}), пешком из обычного мира туда не
+     * дойти, поэтому вход — команда {@code /dfcraft lands <деревня>}, а обратно — {@code /dfcraft lands home}.
+     */
+    private static int landsTravel(ServerPlayer p, AbandonedLands.Village v) {
+        CompoundTag s = state(p);
+        if (AbandonedWorld.inside(p) && s.getBoolean(DfKeys.GREY_ACTIVE)) {
+            p.sendSystemMessage(Component.literal("Сначала закончите испытание Ди: земли откроются после него."));
+            return 0;
+        }
+        if (NazarArena.inside(p)) {
+            p.sendSystemMessage(Component.literal("Сейчас нельзя: вы на Даче Батёка."));
+            return 0;
+        }
+        ServerLevel lands = AbandonedLands.levels(p.getServer());
+        if (lands == null) {
+            p.sendSystemMessage(Component.literal("Земли сейчас недоступны."));
+            return 0;
+        }
+        if (!p.level().dimension().equals(lands.dimension())) {
+            s.putString(DfKeys.LANDS_RETURN_DIM, p.level().dimension().location().toString());
+            s.putDouble(DfKeys.LANDS_RETURN_X, p.getX());
+            s.putDouble(DfKeys.LANDS_RETURN_Y, p.getY());
+            s.putDouble(DfKeys.LANDS_RETURN_Z, p.getZ());
+            s.putFloat(DfKeys.LANDS_RETURN_YAW, p.getYRot());
+            s.putFloat(DfKeys.LANDS_RETURN_PITCH, p.getXRot());
+            // Та же точка, но для страховки DimRescue: если игрок свалится с площадки деревни,
+            // его вернёт туда, откуда он вошёл, а не на мировой спавн.
+            s.putString(DfKeys.RETURN_DIMENSION, s.getString(DfKeys.LANDS_RETURN_DIM));
+            s.putDouble(DfKeys.RETURN_X, s.getDouble(DfKeys.LANDS_RETURN_X));
+            s.putDouble(DfKeys.RETURN_Y, s.getDouble(DfKeys.LANDS_RETURN_Y));
+            s.putDouble(DfKeys.RETURN_Z, s.getDouble(DfKeys.LANDS_RETURN_Z));
+            s.putFloat(DfKeys.RETURN_YAW, s.getFloat(DfKeys.LANDS_RETURN_YAW));
+            s.putFloat(DfKeys.RETURN_PITCH, s.getFloat(DfKeys.LANDS_RETURN_PITCH));
+        }
+        BlockPos entrance = LandsSpawn.entrance(lands, v);                    // высота считается по земле/бетону
+        BlockPos safe = SafeReturn.find(lands, entrance.getX() + .5, entrance.getY() + 1, entrance.getZ() + .5, 12);
+        BlockPos target = safe != null ? safe : entrance;
+        if (!p.teleportTo(lands, target.getX() + .5, target.getY(), target.getZ() + .5,
+                java.util.Set.of(), s.getFloat(DfKeys.LANDS_RETURN_YAW), 0f)) {
+            p.sendSystemMessage(Component.literal("Не удалось войти в земли."));
+            return 0;
+        }
+        p.sendSystemMessage(Component.literal("Вы в заброшенных землях: " + landsName(v)
+            + ". Вернуться — /dfcraft lands home."));
+        return 1;
+    }
+
+    /** Возврат из земель туда, откуда игрок вошёл (или на мировой спавн). */
+    private static int landsHome(ServerPlayer p) {
+        CompoundTag s = state(p);
+        ResourceLocation id = ResourceLocation.tryParse(s.getString(DfKeys.LANDS_RETURN_DIM));
+        ServerLevel target = id == null ? null : p.getServer().getLevel(ResourceKey.create(Registries.DIMENSION, id));
+        BlockPos safe = target == null ? null : SafeReturn.find(target,
+            s.getDouble(DfKeys.LANDS_RETURN_X), s.getDouble(DfKeys.LANDS_RETURN_Y), s.getDouble(DfKeys.LANDS_RETURN_Z), 8);
+        if (target == null || safe == null) {
+            target = p.getServer().overworld();
+            BlockPos spawn = target.getSharedSpawnPos();
+            safe = SafeReturn.find(target, spawn.getX() + .5, spawn.getY() + 1, spawn.getZ() + .5, 16);
+            if (safe == null) safe = spawn.above();
+        }
+        if (!p.teleportTo(target, safe.getX() + .5, safe.getY(), safe.getZ() + .5, java.util.Set.of(),
+                s.getFloat(DfKeys.LANDS_RETURN_YAW), s.getFloat(DfKeys.LANDS_RETURN_PITCH))) {
+            p.sendSystemMessage(Component.literal("Не удалось вернуться."));
+            return 0;
+        }
+        p.sendSystemMessage(Component.literal("Вы вернулись из заброшенных земель."));
+        return 1;
+    }
+
     static void register(RegisterCommandsEvent event) {
 
         event.getDispatcher().register(Commands.literal("dfcraft")
@@ -162,6 +244,12 @@ final class DfCommands {
                 .then(Commands.literal("call")
                         .then(Commands.literal("danila").executes(c -> commandAction(c.getSource().getPlayerOrException(), "tg_call_danila")))
                         .then(Commands.literal("karina").executes(c -> commandAction(c.getSource().getPlayerOrException(), "tg_call_karina"))))
+                .then(Commands.literal("lands")
+                        .executes(c -> landsTravel(c.getSource().getPlayerOrException(), AbandonedLands.VYSELKI))
+                        .then(Commands.literal("home").executes(c -> landsHome(c.getSource().getPlayerOrException())))
+                        .then(Commands.literal("vyselki").executes(c -> landsTravel(c.getSource().getPlayerOrException(), AbandonedLands.VYSELKI)))
+                        .then(Commands.literal("pogost").executes(c -> landsTravel(c.getSource().getPlayerOrException(), AbandonedLands.POGOST)))
+                        .then(Commands.literal("kamenka").executes(c -> landsTravel(c.getSource().getPlayerOrException(), AbandonedLands.KAMENKA))))
                 .then(Commands.argument("action", StringArgumentType.word())
                         .suggests((ctx, builder) -> net.minecraft.commands.SharedSuggestionProvider.suggest(
                             PhoneNetwork.knownActions(), builder))

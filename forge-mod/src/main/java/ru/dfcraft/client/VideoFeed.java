@@ -7,6 +7,7 @@ import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.client.renderer.texture.DynamicTexture;
 import net.minecraft.network.chat.Component;
+import net.minecraft.client.resources.language.I18n;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraftforge.api.distmarker.Dist;
 import net.minecraftforge.client.event.InputEvent;
@@ -63,8 +64,7 @@ public final class VideoFeed {
         "mpe", "mpeg", "mpg", "mts", "mxf", "nut", "ogv", "qt", "rm", "rmvb", "roq", "ts", "vob",
         "webm", "wmv", "y4m", "yuv");
     private static final ResourceLocation NAZAR_ARENA = ResourceLocation.fromNamespaceAndPath(DFcraft.ID, "nazar_arena");
-    private static final ResourceLocation GREY_PIT = ResourceLocation.fromNamespaceAndPath(DFcraft.ID, "grey_pit");
-    private static final ResourceLocation LEGACY_GREY_WORLD = ResourceLocation.fromNamespaceAndPath(DFcraft.ID, "grey_world");
+    private static final ResourceLocation ABANDONED_WORLD = ResourceLocation.fromNamespaceAndPath(DFcraft.ID, "abandoned_world");
     public static final KeyMapping CLOSE_KEY = new KeyMapping("key.dfcraft.video_close", InputConstants.Type.KEYSYM,
         GLFW.GLFW_KEY_V, "key.categories.dfcraft");
     public static final KeyMapping SKIP_KEY = new KeyMapping("key.dfcraft.video_skip", InputConstants.Type.KEYSYM,
@@ -251,8 +251,14 @@ public final class VideoFeed {
                 return false;
             }
             ResourceLocation dim = mc.level.dimension().location();
-            if (NAZAR_ARENA.equals(dim) || GREY_PIT.equals(dim) || LEGACY_GREY_WORLD.equals(dim)) {
+            if (NAZAR_ARENA.equals(dim) || ABANDONED_WORLD.equals(dim)) {
                 lastError = "Видео недоступно в этом измерении.";
+                return false;
+            }
+
+            if (PhoneClientState.extra().videoLocked()) {
+                lastError = PhoneClientState.extra().dopaminePit()
+                    ? I18n.get("dfcraft.pit.blocked") : I18n.get("dfcraft.pit.passed");
                 return false;
             }
 
@@ -991,7 +997,7 @@ public final class VideoFeed {
             if (!active) return;
             if (mc.player == null || mc.level == null) { close(); return; }
             ResourceLocation dimension = mc.level.dimension().location();
-            if (NAZAR_ARENA.equals(dimension) || GREY_PIT.equals(dimension) || LEGACY_GREY_WORLD.equals(dimension)) {
+            if (NAZAR_ARENA.equals(dimension) || ABANDONED_WORLD.equals(dimension)) {
                 close();
                 return;
             }

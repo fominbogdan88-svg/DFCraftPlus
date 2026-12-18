@@ -72,7 +72,7 @@ public final class OreHistory extends SavedData {
         // Remove provenance even for creative/fake players so the saved set doesn't retain stale positions.
         boolean wasPlaced = of(level).consumeMark(event.getPos());
         if (wasPlaced || !(event.getPlayer() instanceof ServerPlayer player) || level.getServer().getPlayerList().getPlayer(player.getUUID()) != player ||
-            player.isCreative() || player.isSpectator() || GreyWorld.inside(player) ||
+            player.isCreative() || player.isSpectator() || AbandonedWorld.inside(player) ||
             !ForgeHooks.isCorrectToolForDrops(event.getState(), player)) return;
         DFcraft.naturalReward(player, value);
     }

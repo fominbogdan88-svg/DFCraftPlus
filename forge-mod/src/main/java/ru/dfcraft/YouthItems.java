@@ -62,7 +62,7 @@ public final class YouthItems {
             if (!(level instanceof ServerLevel server) || !(ctx.getPlayer() instanceof ServerPlayer sp)) {
                 return InteractionResult.PASS;
             }
-            if (GreyWorld.inside(sp) || NazarArena.inside(sp)) {
+            if (AbandonedWorld.inside(sp) || NazarArena.inside(sp)) {
                 sp.displayClientMessage(Component.translatable("dfcraft.scooter.no_effect"), true);
                 return InteractionResult.FAIL;
             }

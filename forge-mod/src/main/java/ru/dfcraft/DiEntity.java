@@ -57,7 +57,7 @@ public final class DiEntity extends PathfinderMob {
     @Override public boolean hurt(DamageSource source, float amount) {
         if (summoned && source.getEntity() instanceof ServerPlayer) { DiSummon.banish(getUUID()); return true; }
         if (amount > 0 && source.getEntity() instanceof ServerPlayer player &&
-            player.getUUID().equals(watchedPlayer) && GreyWorld.inside(player) && GreyWorld.strikeDi(player)) {
+            player.getUUID().equals(watchedPlayer) && AbandonedWorld.inside(player) && AbandonedWorld.strikeDi(player)) {
             discard();
             return true;
         }
@@ -87,7 +87,7 @@ public final class DiEntity extends PathfinderMob {
             return;
         }
         // Do not push, trap, or damage players: vanish when anyone gets too close.
-        if (!level().dimension().equals(GreyWorld.DIMENSION)) for (ServerPlayer player : server.players()) {
+        if (!level().dimension().equals(AbandonedWorld.DIMENSION)) for (ServerPlayer player : server.players()) {
             if (!player.isSpectator() && player.isAlive() && distanceToSqr(player) < 9.0) {
                 player.playNotifySound(SoundEvents.ENDERMAN_TELEPORT, SoundSource.AMBIENT, 0.35f, 0.65f);
                 discard();

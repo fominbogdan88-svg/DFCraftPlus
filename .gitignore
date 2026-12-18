@@ -16,6 +16,9 @@
 # Резервные копии Sandevistan Kit (kit/install_kit.py)
 .sandevistan-backup/
 
+# Резервные копии установщика интерфейса (apply_dfcraft_ui.py)
+.ui-rework-backup/
+
 # python bytecode (генераторы в forge-mod/tools)
 __pycache__/
 *.pyc

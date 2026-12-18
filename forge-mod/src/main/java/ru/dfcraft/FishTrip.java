@@ -30,7 +30,7 @@ public final class FishTrip {
     public static boolean isFish(ServerPlayer p) { return ACTIVE.containsKey(p.getUUID()); }
 
     public static void start(ServerPlayer p) {
-        if (ACTIVE.containsKey(p.getUUID())) return;
+        if (ACTIVE.containsKey(p.getUUID()) || BlackTrip.isFlying(p)) return;
         ACTIVE.put(p.getUUID(), new Frozen(p.getX(), p.getY(), p.getZ(), p.tickCount + FISH_TICKS));
         PhoneNetwork.sendFish(p, 1, FISH_TICKS);
     }

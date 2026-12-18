@@ -18,6 +18,8 @@
 | `/dfcraft call karina` | позвать Карину |
 | `/dfcraft <action>` | любое действие телефона без телефона в руках (список ниже, с автодополнением) |
 | `/df` | короткий алиас `/dfcraft` (редирект на тот же узел) |
+| `/dfcraft lands [vyselki\|pogost\|kamenka]` | войти в заброшенные земли (деревни живут в сером измерении Ди) |
+| `/dfcraft lands home` | вернуться из земель туда, откуда вошёл (или на спавн) |
 | `/octochat <текст>` | сообщение OCTOPUS в телефоне (приватный сценарный чат) |
 | `/wopper <текст>` | сообщение в «Двойной Воппер»: текст заменяется на мем, капсом идёт дофамин |
 | `/podik` | карточка контакта Данила в телефоне |
@@ -64,9 +66,9 @@
 
 `spotify`, `spotify_heartbeat`, `spotify_pause`, `spotify_resume`, `spotify_start`, `spotify_stop`, `spotify_track_normal`
 
-**Магазин и покупки** (6)
+**Магазин и покупки** (7)
 
-`shop`, `shop_crate`, `shop_detox`, `shop_energy`, `shop_scooter`, `shop_sneakers`
+`shop`, `shop_crate`, `shop_detox`, `shop_energy`, `shop_scooter`, `shop_sneakers`, `shop_upgrader`
 
 **Доставка** (7)
 
@@ -108,7 +110,7 @@
 
 `stream`, `stream_start`
 
-Всего: **153** действий (считается по `PhoneNetwork.ACTIONS`).
+Всего: **154** действий (считается по `PhoneNetwork.ACTIONS`).
 
 <!-- ACTIONS:END -->
 

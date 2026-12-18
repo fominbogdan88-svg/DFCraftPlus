@@ -52,7 +52,7 @@ public final class NazarArena {
     }
     static void offer(ServerPlayer p) {
         CompoundTag s = DFcraft.state(p);
-        if (GreyWorld.inside(p) || inside(p) || s.getBoolean(DfKeys.NAZAR_ACTIVE)) { say(p, "Встреча сейчас недоступна."); return; }
+        if (AbandonedWorld.inside(p) || inside(p) || s.getBoolean(DfKeys.NAZAR_ACTIVE)) { say(p, "Встреча сейчас недоступна."); return; }
         if (s.getInt(DfKeys.ADDICTION) < REQUIRED_ADDICTION) { say(p, "◼ OCTOPUS: пока у нас нет для вас особого предложения."); return; }
         if (!s.getBoolean(DfKeys.NAZAR_AUTO_ENCOUNTERED)) {
             say(p, "◼ OCTOPUS: первая встреча состоится автоматически после минуты в обычном мире.");
@@ -128,7 +128,7 @@ public final class NazarArena {
         // Креатив не пускает в бой, но принудительный вызов от Мамо и тестовая арена обязаны работать
         // и в креативе — иначе босс «не приходит» именно у того, кто строит и проверяет.
         boolean creativeBlocks = p.isCreative() && !testing && !forcedByMamo;
-        if (!p.isAlive() || creativeBlocks || p.isSpectator() || GreyWorld.inside(p) || inside(p) || s.getBoolean(DfKeys.NAZAR_ACTIVE)) {
+        if (!p.isAlive() || creativeBlocks || p.isSpectator() || AbandonedWorld.inside(p) || inside(p) || s.getBoolean(DfKeys.NAZAR_ACTIVE)) {
             if (!automatic) say(p, "Встреча сейчас недоступна.");
             return 0;
         }
@@ -167,7 +167,7 @@ public final class NazarArena {
         return 1;
     }
     static int join(ServerPlayer p, ServerPlayer host) {
-        if (p == host || !p.isAlive() || p.isCreative() || p.isSpectator() || GreyWorld.inside(p) ||
+        if (p == host || !p.isAlive() || p.isCreative() || p.isSpectator() || AbandonedWorld.inside(p) ||
             inside(p) || DFcraft.state(p).getBoolean(DfKeys.NAZAR_ACTIVE)) {
             say(p, "Нельзя присоединиться к этой встрече сейчас."); return 0;
         }
@@ -375,7 +375,15 @@ public final class NazarArena {
     @SubscribeEvent public void use(PlayerInteractEvent.RightClickBlock event) {
         Player player = event.getEntity();
         if (!inside(player) || event.getHand() != InteractionHand.MAIN_HAND) return;
-        // Same as the grey world: block the block, not the whole interaction, and act on both sides
+        // Двери, люки и калитки дачи должны открываться руками: реле лежат внутри дома, бани и сарая,
+        // а раньше любое использование блока запрещалось и до реле было не добраться.
+        var clickedBlock = player.level().getBlockState(event.getPos()).getBlock();
+        if (clickedBlock instanceof net.minecraft.world.level.block.DoorBlock
+            || clickedBlock instanceof net.minecraft.world.level.block.TrapDoorBlock
+            || clickedBlock instanceof net.minecraft.world.level.block.FenceGateBlock) {
+            return;
+        }
+        // Same as the abandoned world: block the block, not the whole interaction, and act on both sides
         // so the client does not predict a door/lectern click the server refuses.
         event.setUseBlock(Event.Result.DENY);
         event.setUseItem(Event.Result.ALLOW);

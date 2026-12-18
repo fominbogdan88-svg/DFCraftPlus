@@ -3,7 +3,7 @@
   "display": {
     "icon": { "id": "minecraft:iron_door" },
     "title": { "text": "Свобода?" },
-    "description": { "text": "Решите три задания и выберитесь из дофаминовой ямы." },
+    "description": { "text": "Решите три задания и выберитесь из Заброшенного мира." },
     "frame": "challenge",
     "show_toast": true,
     "announce_to_chat": true,

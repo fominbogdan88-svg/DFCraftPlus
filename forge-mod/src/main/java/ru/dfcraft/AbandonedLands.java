@@ -53,8 +53,10 @@ public final class AbandonedLands {
     public static final Village KAMENKA = new Village("kamenka", -380, 520, 30, 58, 12, 3303L, false, true);
     public static final Village[] ALL = {VYSELKI, POGOST, KAMENKA};
     static final int VERSION = 1;
+    /** Верхний блок площадки, на которой стоят деревни и карта Ди (см. {@code AbandonedMap}). */
+    public static final int GROUND_Y = 64;
 
-    /** ЗАМЕНИТЬ: тексты табличек «Кафедры 3» из GreyWorld.java (4 строки на табличку). Кафедру 3 не менять! */
+    /** ЗАМЕНИТЬ: тексты табличек «Кафедры 3» из AbandonedWorld.java (4 строки на табличку). Кафедру 3 не менять! */
     static final String[][] HINTS = {
             {"[подсказка 1]", "", "", ""}, {"[подсказка 2]", "", "", ""}, {"[подсказка 3]", "", "", ""},
             {"[подсказка 4]", "", "", ""}, {"[подсказка 5]", "", "", ""}, {"[подсказка 6]", "", "", ""},
@@ -89,6 +91,18 @@ public final class AbandonedLands {
         return l.getDataStorage().computeIfAbsent(new SavedData.Factory<>(Data::new, Data::load, null), "dfcraft_lands");
     }
 
+    /**
+     * Мир, в котором стоят заброшенные деревни: Заброшенный мир Ди ({@code dfcraft:abandoned_world}).
+     *
+     * <p>Раньше деревни строились в обычном мире рядом со спавном — из-за этого на спавне был туман земель
+     * и постоянная гроза. Теперь «город» живёт там же, где и остальной Мир Ди, а обычный спавн остаётся
+     * ванильным. Если измерение почему-то недоступно, возвращаем обычный мир, чтобы мод не падал.
+     */
+    static ServerLevel levels(net.minecraft.server.MinecraftServer server) {
+        ServerLevel lands = server.getLevel(AbandonedWorld.DIMENSION);
+        return lands != null ? lands : server.overworld();
+    }
+
     private static String key(Village v) { return v.id() + ":" + VERSION; }
 
     // ------------------------------------------------------------------ запуск
@@ -96,23 +110,25 @@ public final class AbandonedLands {
 
     @SubscribeEvent
     public static void started(ServerStartedEvent e) {
-        ServerLevel ow = e.getServer().overworld();
-        Data d = data(ow);
+        ServerLevel lands = levels(e.getServer());
+        Data d = data(lands);
         QUEUE.clear();
-        // Спавн больше не в Выселках, поэтому деревню не строим синхронно при старте: все три идут через
-        // очередь (одна постройка за тик), иначе старт сервера подтормаживал на ровном месте.
-        for (Village v : ALL) if (!d.built.contains(key(v))) QUEUE.addAll(new Gen(ow, v).jobs());
-        LandsSpawn.ensureNormalSpawn(ow);                                                           // спавн — в обычном мире, вне земель
+        // Все три деревни идут через очередь (одна постройка за тик), иначе старт сервера подтормаживал.
+        for (Village v : ALL) if (!d.built.contains(key(v))) QUEUE.addAll(new Gen(lands, v).jobs());
+        // В старых сохранёнках деревни уже стоят в обычном мире: уводим спавн из них. В новых мирах
+        // деревни строятся в сером измерении, и спавн остаётся обычным, ванильным.
+        ServerLevel ow = e.getServer().overworld();
+        if (ow != null && !data(ow).built.isEmpty()) LandsSpawn.ensureNormalSpawn(ow);
     }
 
     @SubscribeEvent
     public static void tick(TickEvent.ServerTickEvent.Post e) {
-        ServerLevel ow = e.getServer().overworld();
-        if (ow == null) return;
+        ServerLevel lands = levels(e.getServer());
+        if (lands == null) return;
         Runnable job = QUEUE.poll();                                                                // одна постройка за тик
         if (job != null) job.run();
-        if (e.getServer().getTickCount() % 40 == 0) flicker(ow);
-        if (e.getServer().getTickCount() % 400 == 0) atmosphere(ow);
+        if (e.getServer().getTickCount() % 40 == 0) flicker(lands);
+        if (e.getServer().getTickCount() % 400 == 0) atmosphere(lands);
     }
 
     /** Фонари мерцают. */
@@ -157,7 +173,10 @@ public final class AbandonedLands {
 
     // ====================================================================== генератор одной деревни
     private static final class Gen {
-        final ServerLevel lv; final Village v; final Random r;
+        /** Бетонная площадка заброшенного мира: под ней пустота, поэтому деревня строится строго на ней. */
+        private static final int GREY_FLOOR = GROUND_Y;
+
+        final ServerLevel lv; final Village v; final Random r; final boolean grey;
         final List<int[]> houses = new ArrayList<>();
         final List<int[]> reserved = new ArrayList<>();
         int budget;
@@ -165,6 +184,7 @@ public final class AbandonedLands {
 
         Gen(ServerLevel lv, Village v) {
             this.lv = lv; this.v = v; this.r = new Random(v.seed()); this.budget = v.crosses();
+            this.grey = lv.dimension().equals(AbandonedWorld.DIMENSION);
             int cx = v.cx(), cz = v.cz();
             reserved.add(new int[]{cx - 10, cz - 10, cx + 10, cz + 10});                              // площадь/колодец
             reserved.add(new int[]{cx - 4, cz - 30, cx + 4, cz - 10});                                // въездная дорога
@@ -190,6 +210,7 @@ public final class AbandonedLands {
 
         List<Runnable> jobs() {
             List<Runnable> j = new ArrayList<>();
+            j.addAll(base());
             j.add(this::square);
             if (v.church()) j.add(this::church);
             if (v.school()) j.add(this::school);
@@ -206,6 +227,56 @@ public final class AbandonedLands {
             return j;
         }
 
+        /**
+         * Бетонная площадка посёлка: в заброшенном мире под деревней нет рельефа, только пустота.
+         *
+         * <p>Старый серый мир генерировал пол целиком; теперь мир — плоская пустота с островом карты Ди,
+         * поэтому под каждой деревней нужно насыпать свою площадку. Чтобы не подвешивать сервер, работа
+         * режется на полосы по {@value #STRIP} блоков: одна полоса — одна порция очереди (один тик).
+         */
+        private static final int STRIP = 8;
+
+        private List<Runnable> base() {
+            List<Runnable> jobs = new ArrayList<>();
+            if (!grey) return jobs;                                       // старые сохранёнки: деревни в обычном мире
+            int radius = v.houses() >= 20 ? 130 : 95;
+            int cx = v.cx(), cz = v.cz();
+            int[] wobble = new int[360];                                  // рваный край, чтобы не читался квадрат
+            for (int a = 0; a < 360; a++)
+                wobble[a] = (int) Math.round(Math.sin(Math.toRadians(a * 3)) * 5 + Math.sin(Math.toRadians(a * 7 + 31)) * 4);
+            for (int x0 = cx - radius; x0 <= cx + radius; x0 += STRIP) {
+                final int from = x0, to = Math.min(x0 + STRIP - 1, cx + radius);
+                jobs.add(() -> {
+                    for (int x = from; x <= to; x++) {
+                        for (int z = cz - radius; z <= cz + radius; z++) {
+                            double d = Math.hypot(x - cx, z - cz);
+                            int deg = (int) Math.toDegrees(Math.atan2(z - cz, x - cx));
+                            if (deg < 0) deg += 360;
+                            if (d > radius + wobble[deg]) continue;
+                            plate(x, z);
+                        }
+                    }
+                });
+            }
+            return jobs;
+        }
+
+        /** Столбик площадки: бетон сверху, камень под ним, бедрок в основании — падать некуда. */
+        private void plate(int x, int z) {
+            int h = Math.abs((x * 31 + z * 17) % 97);
+            BlockState top = h < 6 ? Blocks.GRAY_CONCRETE.defaultBlockState()
+                    : h < 14 ? Blocks.STONE_BRICKS.defaultBlockState()
+                    : h < 22 ? Blocks.COBBLESTONE.defaultBlockState()
+                    : Blocks.LIGHT_GRAY_CONCRETE.defaultBlockState();
+            if (lv.getBlockState(bp(x, GREY_FLOOR, z)).is(top.getBlock())) return;   // уже на месте
+            set(x, GREY_FLOOR, z, top);
+            set(x, GREY_FLOOR - 1, z, h < 30 ? Blocks.STONE_BRICKS : Blocks.STONE);
+            set(x, GREY_FLOOR - 2, z, Blocks.STONE);
+            set(x, GREY_FLOOR - 3, z, Blocks.STONE);
+            set(x, GREY_FLOOR - 4, z, Blocks.COBBLESTONE);
+            set(x, GREY_FLOOR - 5, z, Blocks.BEDROCK);
+        }
+
         // ------------------------------------------------------------ примитивы
         BlockPos bp(int x, int y, int z) { return new BlockPos(x, y, z); }
         void set(int x, int y, int z, BlockState s) { lv.setBlock(bp(x, y, z), s, 2); }
@@ -213,6 +284,7 @@ public final class AbandonedLands {
         void setU(int x, int y, int z, net.minecraft.world.level.block.Block b) { lv.setBlock(bp(x, y, z), b.defaultBlockState(), 3); }
 
         int ground(int x, int z) {
+            if (grey) return GREY_FLOOR;                          // в сером измерении земля — бетонная плита
             int y = lv.getHeight(Heightmap.Types.WORLD_SURFACE_WG, x, z);
             for (; y > lv.getMinBuildHeight(); y--) {
                 BlockState s = lv.getBlockState(bp(x, y, z));
@@ -224,16 +296,22 @@ public final class AbandonedLands {
 
         BlockState soil() {
             int p = r.nextInt(10);
+            if (grey) {                                           // мёртвая земля Мира Ди: пепел, бетон, гравий
+                if (p < 4) return ModBlocks.ASH_GRAVEL.get().defaultBlockState();
+                if (p < 7) return ModBlocks.CRACKED_CONCRETE.get().defaultBlockState();
+                return (p < 9 ? Blocks.GRAVEL : Blocks.COARSE_DIRT).defaultBlockState();
+            }
             return (p < 4 ? Blocks.COARSE_DIRT : p < 8 ? Blocks.GRASS_BLOCK : p < 9 ? Blocks.PODZOL : Blocks.GRAVEL).defaultBlockState();
         }
 
         /** Выровнять площадку и вернуть уровень верхнего блока земли (стройка начинается с y+1). */
         int flatten(int x1, int z1, int x2, int z2) {
             int sum = ground(x1, z1) + ground(x2, z1) + ground(x1, z2) + ground(x2, z2) + ground((x1 + x2) / 2, (z1 + z2) / 2);
-            int y = Math.max(Math.round(sum / 5f), lv.getSeaLevel());
+            int y = grey ? GREY_FLOOR : Math.max(Math.round(sum / 5f), lv.getSeaLevel());
             for (int x = x1; x <= x2; x++) for (int z = z1; z <= z2; z++) {
                 int g = ground(x, z);
-                for (int yy = Math.min(g, y) - 2; yy < y; yy++) set(x, yy, z, Blocks.DIRT);
+                for (int yy = Math.min(g, y) - 2; yy < y; yy++)
+                    set(x, yy, z, grey ? ModBlocks.CRACKED_CONCRETE.get() : Blocks.DIRT);
                 set(x, y, z, soil());
                 for (int yy = y + 1; yy <= y + 14; yy++) set(x, yy, z, Blocks.AIR);
             }

@@ -29,6 +29,8 @@ public final class PhoneNetwork {
     public record DrugTripPacket(int tier, int ticks) { }
     /** mode: 1 = старт «я рыба», 0 = всплыл (плавно), -1 = снять сразу (смерть/урон/выход). */
     public record FishPacket(int mode, int ticks) { }
+    /** mode: 1 = старт полёта на элитрах (Чёрная), 0 = плавное приземление, -1 = прервать сразу. */
+    public record BlackFlightPacket(int mode, int ticks) { }
 
     public record State(int dopamine, String status, String session, int timer, int cooldown, int views,
                         int dotaChoice, int dotaStep, boolean dotaCompleted, String octopusChat,
@@ -55,6 +57,11 @@ public final class PhoneNetwork {
         public boolean streamLive() { return (flags & 4) != 0; }
         /** The hidden admin pages exist only for an unlocked owner; the server still checks every action. */
         public boolean admin() { return (flags & 8) != 0; }
+        /** bit 4 = дофаминовая яма (вышел из Серого мира без испытаний), bit 5 = испытания Ди пройдены. */
+        public boolean dopaminePit() { return (flags & 16) != 0; }
+        public boolean trialsPassed() { return (flags & 32) != 0; }
+        /** Видео и Dota закрыты: яма или пройденные испытания. */
+        public boolean videoLocked() { return (flags & 48) != 0; }
     }
 
     /**
@@ -87,7 +94,8 @@ public final class PhoneNetwork {
             "math_ignore", "melon_slice", "menu", "momo", "mushroom_stew", "nazar", "nazar_start", "netherite",
             "no", "notif_block", "notif_ignore", "notif_reply", "octo_message", "octopus", "order", "order_no",
             "order_yes", "perks", "phone_opened", "powerbank", "pumpkin_pie", "rabbit_stew", "rest", "shawarma", "shop",
-            "shop_crate", "shop_detox", "shop_energy", "shop_scooter", "shop_sneakers", "skins", "slime_block",
+            "shop_crate", "shop_detox", "shop_energy", "shop_scooter", "shop_sneakers", "shop_upgrader", "skins",
+            "slime_block",
             "son", "sponge", "spotify", "spotify_heartbeat", "spotify_pause", "spotify_resume",
             "spotify_start", "spotify_stop", "spotify_track_normal", "squirrel", "stream", "stream_start",
             "summon_scooter", "surge", "surge_axe", "surge_pickaxe", "surge_shovel", "surge_sword",
@@ -178,7 +186,7 @@ public final class PhoneNetwork {
     static int dispatch(ServerPlayer p, String act, String text) {
         if (text == null) text = "";
         switch (act) {
-            case "trial_answer" -> { GreyWorld.answer(p, text); return 1; }
+            case "trial_answer" -> { AbandonedWorld.answer(p, text); return 1; }
             case "air_jump" -> { YouthSystems.handleAirJump(p); return 1; }
             case "math_answer", "math_ignore" -> { MathTutorService.handleAction(p, act, text); return 1; }
             case "taxi_request" -> { MomoTaxiService.request(p, text); return 1; }
@@ -190,7 +198,7 @@ public final class PhoneNetwork {
             default -> { }
         }
         if (isPhoneAppsAction(act)) {
-            if (GreyWorld.inside(p) || NazarArena.inside(p)) { DFcraft.message(p, "Телефон здесь не работает."); return 0; }
+            if (AbandonedWorld.inside(p) || NazarArena.inside(p)) { DFcraft.message(p, "Телефон здесь не работает."); return 0; }
             if (!DFcraft.hasPhone(p)) { DFcraft.message(p, "Нужен телефон в инвентаре."); return 0; }
             return PhoneAppsService.handleAction(p, act, text);
         }
@@ -200,7 +208,7 @@ public final class PhoneNetwork {
     private static final org.slf4j.Logger LOGGER = com.mojang.logging.LogUtils.getLogger();
 
     private static final SimpleChannel CHANNEL = ChannelBuilder.named("dfcraft:phone")
-        .networkProtocolVersion(22).simpleChannel();
+        .networkProtocolVersion(23).simpleChannel();
 
     static {
         CHANNEL.messageBuilder(Action.class, NetworkDirection.PLAY_TO_SERVER)
@@ -364,6 +372,13 @@ public final class PhoneNetwork {
                 () -> () -> ru.dfcraft.client.FishCamera.receive(msg.mode(), msg.ticks())))
             .add();
 
+        CHANNEL.messageBuilder(BlackFlightPacket.class, NetworkDirection.PLAY_TO_CLIENT)
+            .encoder((msg, buf) -> { buf.writeVarInt(msg.mode() + 1); buf.writeVarInt(msg.ticks()); })
+            .decoder(buf -> new BlackFlightPacket(buf.readVarInt() - 1, buf.readVarInt()))
+            .consumerMainThread((msg, ctx) -> DistExecutor.unsafeRunWhenOn(Dist.CLIENT,
+                () -> () -> ru.dfcraft.client.BlackFlight.receive(msg.mode(), msg.ticks())))
+            .add();
+
         CHANNEL.messageBuilder(HallucinationCuePacket.class, NetworkDirection.PLAY_TO_CLIENT)
             .encoder((msg, buf) -> { buf.writeVarInt(msg.kind()); buf.writeVarInt(msg.intensity()); })
             .decoder(buf -> new HallucinationCuePacket(buf.readVarInt(), buf.readVarInt()))
@@ -385,6 +400,9 @@ public final class PhoneNetwork {
     }
     public static void sendDrugTrip(ServerPlayer p, int tier, int ticks) {
         CHANNEL.send(new DrugTripPacket(tier, ticks), PacketDistributor.PLAYER.with(p));
+    }
+    public static void sendBlackFlight(ServerPlayer p, int mode, int ticks) {
+        CHANNEL.send(new BlackFlightPacket(mode, ticks), PacketDistributor.PLAYER.with(p));
     }
     public static void sendFish(ServerPlayer p, int mode, int ticks) {
         CHANNEL.send(new FishPacket(mode, ticks), PacketDistributor.PLAYER.with(p));
@@ -482,7 +500,9 @@ public final class PhoneNetwork {
             (NutritionSystem.fatSeverity(NutritionSystem.potassiumMg(s)) > 0.02 ? 1 : 0)
                     | (DigitalDetoxSafeBlock.lockSeconds(s) > 0 ? 2 : 0)
                     | (s.getBoolean(DfKeys.STREAM_ACTIVE) ? 4 : 0)
-                    | (OwnerAccess.allowed(p) ? 8 : 0));
+                    | (OwnerAccess.allowed(p) ? 8 : 0)
+                    | (DopaminePit.in(s) ? 16 : 0)
+                    | (DopaminePit.passed(s) ? 32 : 0));
 
         // Dirty sync: an unchanged snapshot is not resent, and at most one pair per 2 ticks.
         Snapshot snapshot = new Snapshot(state, extra);

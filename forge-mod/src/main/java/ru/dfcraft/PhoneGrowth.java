@@ -30,7 +30,7 @@ public final class PhoneGrowth {
         if (!(event.player instanceof ServerPlayer p) || p.tickCount % 20 != 0) return;
         CompoundTag state = DFcraft.state(p);
         int stage = Math.clamp(state.getInt(DfKeys.PHONE_GROW_STAGE), 0, 3);
-        boolean low = state.getInt(DfKeys.DOPAMINE) <= 15 && !GreyWorld.inside(p);
+        boolean low = state.getInt(DfKeys.DOPAMINE) <= 15 && !AbandonedWorld.inside(p);
         int direction = low ? 1 : -1;
         int time = state.getInt(DfKeys.PHONE_GROW_TIMER);
         if (state.getInt(DfKeys.PHONE_GROW_DIRECTION) != direction) time = 0;

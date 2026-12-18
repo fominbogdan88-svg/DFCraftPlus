@@ -1,5 +1,5 @@
 {
-  "type": "dfcraft:grey_world",
+  "type": "dfcraft:abandoned_world",
   "generator": {
     "type": "minecraft:flat",
     "settings": {

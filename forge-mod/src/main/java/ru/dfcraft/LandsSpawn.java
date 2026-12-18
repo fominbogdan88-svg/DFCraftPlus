@@ -22,9 +22,15 @@ public final class LandsSpawn {
 
     private LandsSpawn() { }
 
-    /** Въезд в деревню: 24 блока к северу от центра, на поверхности (для тестов и админских команд). */
+    /**
+     * Въезд в деревню: 24 блока к северу от центра, на поверхности (для тестов и админских команд).
+     *
+     * <p>В заброшенном мире нет ни рельефа, ни карты высот (одна пустота), поэтому высота берётся
+     * по площадке деревень: {@code GROUND_Y} + 1 — позиция ног.
+     */
     public static BlockPos entrance(ServerLevel ow, AbandonedLands.Village v) {
         int x = v.cx(), z = v.cz() - 24;
+        if (ow.dimension().equals(AbandonedWorld.DIMENSION)) return new BlockPos(x, AbandonedLands.GROUND_Y + 1, z);
         return new BlockPos(x, ow.getHeight(Heightmap.Types.MOTION_BLOCKING_NO_LEAVES, x, z), z);
     }
 

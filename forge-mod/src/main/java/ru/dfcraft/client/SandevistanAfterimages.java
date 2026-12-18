@@ -4,19 +4,21 @@ import com.mojang.blaze3d.vertex.PoseStack;
 import com.mojang.blaze3d.vertex.VertexConsumer;
 import com.mojang.math.Axis;
 import net.minecraft.client.Minecraft;
-import net.minecraft.client.model.PlayerModel;
-import net.minecraft.client.player.AbstractClientPlayer;
+import net.minecraft.client.model.EntityModel;
 import net.minecraft.client.renderer.RenderType;
 import net.minecraft.client.renderer.texture.OverlayTexture;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.util.Mth;
+import net.minecraft.world.entity.Entity;
+import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.player.Player;
 import net.minecraftforge.api.distmarker.Dist;
-import net.minecraftforge.client.event.RenderPlayerEvent;
+import net.minecraftforge.client.event.RenderLivingEvent;
 import net.minecraftforge.event.TickEvent;
 import net.minecraftforge.eventbus.api.SubscribeEvent;
 import net.minecraftforge.fml.common.Mod;
 import ru.dfcraft.DFcraft;
+import ru.dfcraft.NazarEntity;
 import ru.dfcraft.SandevistanService;
 
 import java.util.ArrayList;
@@ -25,18 +27,18 @@ import java.util.UUID;
 
 /**
  * Послеобразы Сандевистана (как в «Киберпанк: Бегущие по краю»):
- * пока эффект активен, каждые 2 тика остаётся плоский полупрозрачный силуэт игрока,
- * который за ~12 тиков меняет цвет с синего на сине-зелёный (морская волна) и растворяется,
- * окружённый мягким светящимся ореолом.
- * Рисуется внутри RenderPlayerEvent.Post — отдельные сущности не создаются, сеть не нужна.
- * Работает для всех игроков в зоне видимости. От первого лица свой силуэт не виден (как и сам игрок).
+ * пока носитель двигает время, каждые 2 тика за ним остаётся плоский полупрозрачный силуэт,
+ * который за ~16 тиков меняет цвет с синего на сине-зелёный (морская волна) и растворяется,
+ * окружённый мягким светящимся ореолом. В остановленном мире след остаётся на месте — весь мир
+ * замер, а силуэты тянутся за бегущим.
+ * Рисуется внутри RenderLivingEvent.Post — отдельные сущности не создаются, сеть не нужна.
+ * Работает для всех игроков в зоне видимости и для Батька. От первого лица свой силуэт не виден (как и сам игрок).
  */
 @Mod.EventBusSubscriber(modid = DFcraft.ID, value = Dist.CLIENT)
 public final class SandevistanAfterimages {
-    // Было 9 / каждые 3 тика / 48 образов. Теперь образов заметно больше: чаще появляются и живут дольше.
-    private static final int LIFE_TICKS = 12;
+    private static final int LIFE_TICKS = 16;
     private static final int SPAWN_EVERY = 2;
-    private static final int MAX_GHOSTS = 80;
+    private static final int MAX_GHOSTS = 120;
     // Своя белая текстура (ванильной textures/misc/white.png нет) => однотонный силуэт вместо скина.
     private static final ResourceLocation WHITE =
             ResourceLocation.fromNamespaceAndPath(DFcraft.ID, "textures/misc/white.png");
@@ -48,6 +50,22 @@ public final class SandevistanAfterimages {
     private static final List<Ghost> GHOSTS = new ArrayList<>();
 
     private SandevistanAfterimages() {
+    }
+
+    /** Оставляет ли эта сущность след прямо сейчас. */
+    private static boolean leavesTrail(Entity e) {
+        if (e instanceof Player p) {
+            return SandevistanService.hasSand(p);
+        }
+        return e instanceof NazarEntity boss && !boss.isDecoy() && boss.sandMode() > 0;
+    }
+
+    /** Тот же масштаб, что применяет рендерер сущности в scale(). */
+    private static float ghostScale(LivingEntity e) {
+        if (e instanceof NazarEntity boss) {
+            return boss.isDecoy() ? 1.1F : 1.95F;
+        }
+        return 0.9375F;
     }
 
     @SubscribeEvent
@@ -62,8 +80,8 @@ public final class SandevistanAfterimages {
         if (now % SPAWN_EVERY != 0) {
             return;
         }
-        for (Player p : mc.level.players()) {
-            if (!SandevistanService.hasSand(p) || GHOSTS.size() >= MAX_GHOSTS) {
+        for (Entity e : mc.level.entitiesForRendering()) {
+            if (!(e instanceof LivingEntity p) || !leavesTrail(p) || GHOSTS.size() >= MAX_GHOSTS) {
                 continue;
             }
             double dx = p.getX() - p.xo, dz = p.getZ() - p.zo;
@@ -77,24 +95,31 @@ public final class SandevistanAfterimages {
     }
 
     @SubscribeEvent
-    public static void onRenderPlayerPost(RenderPlayerEvent.Post event) {
-        if (GHOSTS.isEmpty() || !(event.getEntity() instanceof AbstractClientPlayer player)) {
+    public static void onRenderLivingPost(RenderLivingEvent.Post<?, ?> event) {
+        drawGhosts(event);
+    }
+
+    private static <T extends LivingEntity, M extends EntityModel<T>> void drawGhosts(RenderLivingEvent.Post<T, M> event) {
+        if (GHOSTS.isEmpty()) {
             return;
         }
+        @SuppressWarnings("unchecked")
+        T entity = (T) event.getEntity();
         Minecraft mc = Minecraft.getInstance();
-        if (mc.level == null) {
+        if (mc.level == null || !(entity instanceof Player || entity instanceof NazarEntity)) {
             return;
         }
         float partial = event.getPartialTick();
-        double px = Mth.lerp(partial, player.xo, player.getX());
-        double py = Mth.lerp(partial, player.yo, player.getY());
-        double pz = Mth.lerp(partial, player.zo, player.getZ());
+        double px = Mth.lerp(partial, entity.xo, entity.getX());
+        double py = Mth.lerp(partial, entity.yo, entity.getY());
+        double pz = Mth.lerp(partial, entity.zo, entity.getZ());
         float now = mc.level.getGameTime() + partial;
-        PlayerModel<AbstractClientPlayer> model = event.getRenderer().getModel();
+        M model = event.getRenderer().getModel();
         PoseStack pose = event.getPoseStack();
+        float scale = ghostScale(entity);
 
         for (Ghost g : GHOSTS) {
-            if (!g.owner().equals(player.getUUID())) {
+            if (!g.owner().equals(entity.getUUID())) {
                 continue;
             }
             float life = (now - g.born()) / LIFE_TICKS;
@@ -121,9 +146,9 @@ public final class SandevistanAfterimages {
             // Те же преобразования, что в LivingEntityRenderer.render().
             pose.mulPose(Axis.YP.rotationDegrees(180.0F - g.bodyYaw()));
             pose.scale(-1.0F, -1.0F, 1.0F);
-            pose.scale(0.9375F, 0.9375F, 0.9375F);
+            pose.scale(scale, scale, scale);
             pose.translate(0.0F, -1.501F, 0.0F);
-            model.setupAnim(player, g.limbSwing(), g.limbSpeed(), g.age(), g.headYaw(), g.headPitch());
+            model.setupAnim(entity, g.limbSwing(), g.limbSpeed(), g.age(), g.headYaw(), g.headPitch());
             VertexConsumer vc = event.getMultiBufferSource().getBuffer(RenderType.entityTranslucent(WHITE));
             model.renderToBuffer(pose, vc, 0xF000F0, OverlayTexture.NO_OVERLAY, color);
             // Мягкий ореол: тот же силуэт чуть крупнее и почти прозрачный — даёт эффект свечения.

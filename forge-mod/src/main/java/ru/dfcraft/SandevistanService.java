@@ -35,14 +35,16 @@ import net.minecraftforge.registries.ForgeRegistries;
 import net.minecraftforge.registries.RegistryObject;
 
 /**
- * Sandevistan: 15 s boost (speed/attack/step/fall), 35 s cooldown.
- * The chip is bound to the chest slot; the time field slows every living thing
- * and kills projectile momentum inside a 28 block bubble.
+ * Sandevistan: 15 s of stopped time, 35 s cooldown.
+ * The chip is bound to the chest slot. While it is active everything inside the {@link TimeStop#RADIUS} sphere
+ * around the user stands completely still (it still takes damage), while the user walks and runs at normal speed.
+ * Whoever switched it on first owns the field; another user who joins inside it moves in the stopped time
+ * only until the owner's limit runs out (see {@link TimeStop}).
  */
 public final class SandevistanService {
     public static final int DURATION = 20 * 15;
     public static final int COOLDOWN = 20 * 35;
-    public static final double TIME_FIELD_RADIUS = 28.0;
+    public static final double TIME_FIELD_RADIUS = TimeStop.RADIUS;
 
     private static final String INSTALLED_TAG = "sandInstalled";
     private static final String ACTIVE_TAG = "sandActive";
@@ -50,54 +52,31 @@ public final class SandevistanService {
 
     public static final DeferredRegister<MobEffect> EFFECTS =
             DeferredRegister.create(ForgeRegistries.MOB_EFFECTS, DFcraft.ID);
+    /**
+     * The implant effect. No speed/attack boosts any more: the user moves at ordinary speed, the world around stands
+     * still. Only comfort modifiers stay (step up half a block more, forgiving falls).
+     */
     public static final RegistryObject<MobEffect> SAND_EVISTAN = EFFECTS.register("sandevistan", () ->
             new SandEffect()
-                    .addAttributeModifier(Attributes.MOVEMENT_SPEED,
-                            ResourceLocation.fromNamespaceAndPath(DFcraft.ID, "sandevistan_speed"),
-                            2.2, AttributeModifier.Operation.ADD_MULTIPLIED_TOTAL)
-                    .addAttributeModifier(Attributes.ATTACK_SPEED,
-                            ResourceLocation.fromNamespaceAndPath(DFcraft.ID, "sandevistan_attack_speed"),
-                            5.0, AttributeModifier.Operation.ADD_VALUE)
-                    .addAttributeModifier(Attributes.ATTACK_DAMAGE,
-                            ResourceLocation.fromNamespaceAndPath(DFcraft.ID, "sandevistan_damage"),
-                            1.0, AttributeModifier.Operation.ADD_MULTIPLIED_BASE)
                     .addAttributeModifier(Attributes.STEP_HEIGHT,
                             ResourceLocation.fromNamespaceAndPath(DFcraft.ID, "sandevistan_step"),
                             0.6, AttributeModifier.Operation.ADD_VALUE)
                     .addAttributeModifier(Attributes.SAFE_FALL_DISTANCE,
                             ResourceLocation.fromNamespaceAndPath(DFcraft.ID, "sandevistan_safe_fall"),
-                            12.0, AttributeModifier.Operation.ADD_VALUE)
-                    .addAttributeModifier(Attributes.JUMP_STRENGTH,
-                            ResourceLocation.fromNamespaceAndPath(DFcraft.ID, "sandevistan_jump"),
-                            0.25, AttributeModifier.Operation.ADD_VALUE));
+                            12.0, AttributeModifier.Operation.ADD_VALUE));
 
     /**
-     * Debuff of the time field: strongly reduces speed, jump, gravity and attack speed.
-     * Entities that are NOT Sandevistan users receive it from {@link SandevistanAbilities}; users never do,
-     * so two users are always on equal footing. Hidden (no icon / particles). Mobs additionally lose
-     * 3 of 4 ticks (see SandevistanAbilities#onLivingTick) - players cannot be tick-skipped because
-     * their movement is client-authoritative, so for them the attribute drag is the slowdown.
+     * Hidden marker that the server puts on every PLAYER whose time is stopped (see {@link TimeStop}).
+     * Players move client-side, so the client needs an authoritative flag to stop its own tick, input and
+     * interactions. No attributes, no icon, no particles.
      */
-    public static final RegistryObject<MobEffect> TIME_DRAG = EFFECTS.register("time_drag", () ->
-            new DragEffect()
-                    .addAttributeModifier(Attributes.MOVEMENT_SPEED,
-                            ResourceLocation.fromNamespaceAndPath(DFcraft.ID, "time_drag_speed"),
-                            -0.92, AttributeModifier.Operation.ADD_MULTIPLIED_TOTAL)
-                    .addAttributeModifier(Attributes.JUMP_STRENGTH,
-                            ResourceLocation.fromNamespaceAndPath(DFcraft.ID, "time_drag_jump"),
-                            -0.6, AttributeModifier.Operation.ADD_MULTIPLIED_TOTAL)
-                    .addAttributeModifier(Attributes.GRAVITY,
-                            ResourceLocation.fromNamespaceAndPath(DFcraft.ID, "time_drag_gravity"),
-                            -0.7, AttributeModifier.Operation.ADD_MULTIPLIED_TOTAL)
-                    .addAttributeModifier(Attributes.ATTACK_SPEED,
-                            ResourceLocation.fromNamespaceAndPath(DFcraft.ID, "time_drag_attack_speed"),
-                            -0.75, AttributeModifier.Operation.ADD_MULTIPLIED_TOTAL));
+    public static final RegistryObject<MobEffect> TIME_FROZEN = EFFECTS.register("time_frozen", FrozenEffect::new);
 
     public SandevistanService() {
     }
 
-    public static Holder<MobEffect> drag() {
-        return TIME_DRAG.getHolder().orElseThrow();
+    public static Holder<MobEffect> frozen() {
+        return TIME_FROZEN.getHolder().orElseThrow();
     }
 
     public static Holder<MobEffect> sand() {
@@ -138,7 +117,7 @@ public final class SandevistanService {
         }
         CompoundTag s = player.getPersistentData();
         if (s.getBoolean(ACTIVE_TAG) || player.hasEffect(sand())) {
-            end(player, lvl, true);
+            end(player, lvl, Reason.EARLY);
             return 1;
         }
         if (!isInstalled(player)) {
@@ -151,19 +130,45 @@ public final class SandevistanService {
             DFcraft.message(player, "Перезарядка: ещё " + left + " с.");
             return 0;
         }
+        // Внутри чужого остановленного времени? Тогда входим в чужую сессию: лимит — остаток у владельца.
+        Entity owner = TimeStop.findSessionOwner(lvl, player);
+        int duration = DURATION;
+        if (owner != null) {
+            duration = Math.min(DURATION, TimeStop.remaining(owner));
+            if (duration < 20) {
+                DFcraft.message(player, "Чужое остановленное время вот-вот закончится — включать поздно.");
+                return 0;
+            }
+        }
         s.putBoolean(ACTIVE_TAG, true);
-        player.addEffect(new MobEffectInstance(sand(), DURATION, 0, false, false, true));
+        player.addEffect(new MobEffectInstance(sand(), duration, 0, false, false, true));
+        TimeStop.begin(player, owner);
         player.playNotifySound(SoundEvents.AMETHYST_BLOCK_CHIME, SoundSource.PLAYERS, 0.9F, 1.6F);
         lvl.sendParticles(ParticleTypes.ELECTRIC_SPARK, player.getX(), player.getY() + 1.0, player.getZ(), 24, 0.4, 0.7, 0.4, 0.05);
-        DFcraft.message(player, "⚡ Сандевистан активен — " + (DURATION / 20) + " секунд.");
+        if (owner != null) {
+            DFcraft.message(player, "⚡ Вы двигаетесь в чужом остановленном времени — " + (duration / 20)
+                    + " с, пока оно не закончится у того, кто включил его первым.");
+        } else {
+            DFcraft.message(player, "⚡ Сандевистан: время остановлено — " + (DURATION / 20) + " секунд.");
+        }
         return 1;
     }
 
-    private static void end(ServerPlayer player, ServerLevel lvl, boolean early) {
+    /** Время вышло у владельца поля — участник сессии отключается вместе с ним. */
+    public static void expire(ServerPlayer player) {
+        if (player.level() instanceof ServerLevel lvl) {
+            end(player, lvl, Reason.OWNER_ENDED);
+        }
+    }
+
+    private enum Reason { EXPIRED, EARLY, OWNER_ENDED }
+
+    private static void end(ServerPlayer player, ServerLevel lvl, Reason reason) {
         CompoundTag s = player.getPersistentData();
         boolean wasActive = s.getBoolean(ACTIVE_TAG);
         s.putBoolean(ACTIVE_TAG, false);
         player.removeEffect(sand());
+        TimeStop.forget(player);
         s.putLong(COOLDOWN_TAG, player.level().getGameTime() + COOLDOWN);
         if (!wasActive) {
             return;
@@ -174,9 +179,12 @@ public final class SandevistanService {
         player.addEffect(new MobEffectInstance(MobEffects.HUNGER, 200, 0, false, true, false));
         player.getFoodData().addExhaustion(3.0F);
         player.playNotifySound(SoundEvents.WITHER_HURT, SoundSource.PLAYERS, 0.6F, 1.4F);
-        DFcraft.message(player, early
-                ? "Сандевистан выключен — нос закровоточил. Перезарядка " + (COOLDOWN / 20) + " с."
-                : "Сандевистан разрядился — нос закровоточил. Перезарядка " + (COOLDOWN / 20) + " с.");
+        DFcraft.message(player, switch (reason) {
+            case EARLY -> "Сандевистан выключен — нос закровоточил. Перезарядка " + (COOLDOWN / 20) + " с.";
+            case OWNER_ENDED -> "Время вернулось: у владельца поля оно закончилось — нос закровоточил. Перезарядка "
+                    + (COOLDOWN / 20) + " с.";
+            case EXPIRED -> "Сандевистан разрядился — нос закровоточил. Перезарядка " + (COOLDOWN / 20) + " с.";
+        });
     }
 
     /**
@@ -262,7 +270,7 @@ public final class SandevistanService {
         CompoundTag s = player.getPersistentData();
         boolean active = player.hasEffect(sand());
         if (s.getBoolean(ACTIVE_TAG) && !active) {
-            end(player, lvl, false);
+            end(player, lvl, Reason.EXPIRED);
             return;
         }
         if (!active) {
@@ -313,6 +321,7 @@ public final class SandevistanService {
                     || old.getItemBySlot(EquipmentSlot.CHEST).is(DFcraft.SANDEVISTAN.get());
             fresh.getPersistentData().putBoolean(INSTALLED_TAG, installed);
             fresh.getPersistentData().putBoolean(ACTIVE_TAG, false);
+            TimeStop.forget(old);
         }
     }
 
@@ -323,10 +332,10 @@ public final class SandevistanService {
         }
     }
 
-    /** Hidden debuff of the time field (see {@link #TIME_DRAG}). */
-    public static final class DragEffect extends MobEffect {
-        DragEffect() {
-            super(MobEffectCategory.HARMFUL, 0x2A9DFF);
+    /** Hidden marker of stopped time (see {@link #TIME_FROZEN}). */
+    public static final class FrozenEffect extends MobEffect {
+        FrozenEffect() {
+            super(MobEffectCategory.NEUTRAL, 0x8A9BA8);
         }
     }
 }

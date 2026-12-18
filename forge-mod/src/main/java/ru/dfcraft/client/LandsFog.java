@@ -12,10 +12,17 @@ import ru.dfcraft.DFcraft;
 public final class LandsFog {
     private LandsFog() { }
 
+    /**
+     * Измерение, в котором стоят деревни: Заброшенный мир Ди. В обычном мире тумана земель нет вовсе —
+     * поэтому на спавне больше ничего не сужает поле зрения.
+     */
+    private static final net.minecraft.resources.ResourceLocation LANDS_DIMENSION =
+        net.minecraft.resources.ResourceLocation.fromNamespaceAndPath(DFcraft.ID, "abandoned_world");
+
     /** 0..1: насколько игрок «в землях» (плавно нарастает в 110 блоках от деревни). */
     static float factor() {
         Minecraft mc = Minecraft.getInstance();
-        if (mc.player == null || mc.level == null || !mc.level.dimension().equals(net.minecraft.world.level.Level.OVERWORLD)) return 0f;
+        if (mc.player == null || mc.level == null || !mc.level.dimension().location().equals(LANDS_DIMENSION)) return 0f;
         double d = AbandonedLands.nearest(mc.player.getX(), mc.player.getZ());
         return (float) Math.max(0, Math.min(1, (110 - d) / 60.0));
     }

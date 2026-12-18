@@ -85,7 +85,7 @@ DFcraft — мод для **Minecraft Forge 1.21.1** про телефон, до
 | Люди | `DanilaService`/`DanilaEntity`, `KarinaService`/`KarinaEntity`, `FamilyService`, `DiEntity`, `MamoService`/`MamoEntity`, `MomoService`/`MomoEntity`/`MomoTaxiService`, `MathTutorService`/`MathTutorEntity`/`MathTutorCatalog` | NPC, их ветки, семья, такси, репетитор |
 | Боссы и миры | `NazarArena`, `NazarDachaBuilder`, `NazarResults`, `NazarEntity`, `SquirrelManEntity`, `GreyWorld`, `PlotAllocator`, `SafeReturn` | арена Дачи, бой с Батёком, Белка, Серый мир, участки, безопасный возврат |
 | Сандевистан | `SandevistanItem`, `SandevistanService`, `SandevistanAbilities`, `client.SandevistanAfterimages` | имплант в слот нагрудника, эффект, «жар», способности |
-| Видео/звук | `client.VideoFeed`, `client.DotaVideoPlayer`, `client.SpotifyPlayer`, `client.VideoAudioPlayer`, `client.BundledVideos`, `GreyWorld` + шейдер `grey_world.fsh` | локальные файлы через ffmpeg/ffplay, OpenAL, DynamicTexture |
+| Видео/звук | `client.VideoFeed`, `client.DotaVideoPlayer`, `client.SpotifyPlayer`, `client.VideoAudioPlayer`, `client.BundledVideos`, `AbandonedWorld` + шейдер `grey_world.fsh` (серый фильтр Ди) | локальные файлы через ffmpeg/ffplay, OpenAL, DynamicTexture |
 | Доступ | `OwnerAccess`, `SecretAdmin`, `TestCommands`, `AdminCheats` | только флаг `SECRET_ADMIN`; скрытая команда-разблокировка перехватывается до диспетчера |
 | Конфиг | `ServerConfig`, `ClientConfig` | баланс и доступность |
 
@@ -307,16 +307,15 @@ DFcraft — мод для **Minecraft Forge 1.21.1** про телефон, до
 
 | Измерение | Назначение | Правила |
 |---|---|---|
-| `dfcraft:grey_pit` (`grey_world`) | Серый мир | телефон не работает, стрим/звонки недоступны, HUD приглушён, фильтр серого (`greyWorldFilter`); выход — `SafeReturn` |
-| `dfcraft:grey_world` (legacy) | старые сохранения | читается как «внутри Серого мира», не удалять (И-1) |
+| `dfcraft:abandoned_world` | Заброшенный мир Ди + город заброшенных земель | телефон не работает, стрим/звонки недоступны, HUD приглушён; карта — `dfcraft_maps/abandoned_world_v1.json` (`AbandonedMap`); выход — `SafeReturn`. Старые `grey_pit`/`grey_world` **удалены** по решению владельца (исключение из И-1, см. `docs/ABANDONED_WORLD.md`). Деревни земель строятся здесь же (`AbandonedLands.levels`), вход `/dfcraft lands` |
 | — | страховка от пустоты | `DimRescue`: без активного события или ниже `y = 50` игрока возвращает в сохранённую точку возврата / мировой спавн; смерть снимает «висящие» флаги боя и испытания |
 | `dfcraft:nazar_arena` | Дача Батёка / арена | блоки нельзя ставить/ломать; в кликах запрещён блок, но не предмет (телефон работает); телефонные действия, требующие сигнала, запрещены; возврат — `SafeReturn` |
 
-**Тип измерения** `grey_world`: фиксированное время 18000, нет неба и рейдов, `ambient_light = 0.15`,
-спавн монстров 0.
+**Тип измерения** `abandoned_world`: фиксированное время 12600 (закат), небо есть, рейдов нет, `ambient_light = 0.1`,
+спавн монстров 0. Тип `grey_world` остаётся только у `dfcraft:nazar_arena`.
 
 **Участки:** `PlotAllocator` даёт каждому UUID детерминированный сдвиг (18 бит на ось); коллизии
-пишутся в лог. Участки арены/Серого мира автоматически не удаляются (известный долг).
+пишутся в лог. Участки арены/Заброшенного мира автоматически не удаляются (известный долг).
 
 ---
 
@@ -488,7 +487,7 @@ DFcraft — мод для **Minecraft Forge 1.21.1** про телефон, до
 | 6 | Автозапуск встречи с Батёком при `ADDICTION ≥ 90`: `NAZAR_AUTO_SECONDS` только обнуляется, `start(..., automatic = true, ...)` не вызывается | не реализовано |
 | 7 | Фейковые строки `Данил:` / `Карина:` / `MAMO:` в чатах `PhoneScreen` (3 места) | возвращались патчем №2, не вырезаны |
 | 8 | `/dfcraft <action>` обходит token bucket (нужен `PhoneNetwork.allow(ServerPlayer, String)`) | не исправлено |
-| 9 | Участки арены/Серого мира не удаляются автоматически | не исправлено (нужен дизайн) |
+| 9 | Участки арены/Заброшенного мира не удаляются автоматически | не исправлено (нужен дизайн) |
 | 10 | `DFcraft.java` всё ещё держит часть `@SubscribeEvent`-обработчиков (F23 частично) | не блокирует |
 | 11 | `docs/MECHANICS.md` описывает старый кликер (полоса ритма) — UI P2 заменил его «Апгрейдером» | требует обновления при следующей правке |
 | 12 | Локальная сборка/прогон игры недоступны в песочнице | ограничение среды |

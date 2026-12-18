@@ -8,40 +8,29 @@ import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.damagesource.DamageSource;
 import net.minecraft.world.effect.MobEffectInstance;
 import net.minecraft.world.effect.MobEffects;
-import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.LivingEntity;
-import net.minecraft.world.entity.boss.enderdragon.EnderDragon;
-import net.minecraft.world.entity.player.Player;
-import net.minecraft.world.entity.projectile.Projectile;
-import net.minecraft.world.phys.AABB;
-import net.minecraft.world.phys.Vec3;
 import net.minecraftforge.event.TickEvent;
 import net.minecraftforge.event.entity.living.LivingDeathEvent;
-import net.minecraftforge.event.entity.living.LivingEvent;
 import net.minecraftforge.event.entity.living.LivingHurtEvent;
 import net.minecraftforge.eventbus.api.SubscribeEvent;
 
 /**
- * Способности Сандевистана, добавленные поверх SandevistanService (серверная часть):
+ * Способности Сандевистана поверх SandevistanService (серверная часть):
  *
- *  1. Дилатация времени — все живые существа (мобы: пропуск 3 тиков из 4; игроки: эффект time_drag) и снаряды
- *                         не-пользователей в радиусе замедляются. Пользователи Сандевистана друг для друга иммунны.
- *  2. Нейроразгон       — скорость/атака/шаг/падение (уже в SandevistanService — не дублируем).
+ *  1. Остановка времени — см. {@link TimeStop}: всё в радиусе стоит на месте (урон получает), пользователь
+ *                         двигается с обычной скоростью. Второй пользователь внутри поля бегает в остановленном
+ *                         времени, пока не закончится лимит у того, кто включил первым.
+ *  2. Послеобразы       — клиентская часть (client/SandevistanAfterimages).
  *  3. Кинетический удар — ближний урон растёт со скоростью владельца (до +60 %).
- *  4. Жатва             — каждое убийство во время активации продлевает эффект на 2 с (максимум 16 с остатка).
- *  5. Послеобразы       — клиентская часть (client/SandevistanAfterimages).
- *  6. Перегрузка        — «жар»: чем чаще включаешь, тем тяжелее откат (тошнота, потом урон).
+ *  4. Жатва             — каждое убийство во время активации продлевает эффект на 2 с (максимум 16 с остатка);
+ *                         только у владельца поля — участник не может растянуть чужой лимит.
+ *  5. Перегрузка        — «жар»: чем чаще включаешь, тем тяжелее откат (тошнота, потом урон).
  *                         Жар сбрасывается через 5 минут без использования.
  *
- * Регистрация: MinecraftForge.EVENT_BUS.register(new SandevistanAbilities());  (см. install_kit.py)
+ * Регистрация: MinecraftForge.EVENT_BUS.register(new SandevistanAbilities());
  */
 public final class SandevistanAbilities {
     // ===== Баланс — меняйте здесь =====
-    public static final double FIELD_RADIUS = SandevistanService.TIME_FIELD_RADIUS;
-    /** Мобы в поле выполняют только 1 тик из N (N=4 -> 25 % скорости ИИ, движения и атак). Игроков так не замедлить — см. SandevistanService.TIME_DRAG. */
-    public static final int TIME_DILATION = 4;
-    public static final int WEAKNESS_AMPLIFIER = 2;           // Слабость III (как было)
-    public static final double PROJECTILE_MAX_SPEED = 0.35;   // блоков/тик у чужих снарядов
     public static final double KINETIC_PER_SPEED = 1.5;       // бонус = скорость(бл/тик) * 1.5
     public static final double KINETIC_MAX_BONUS = 0.60;      // не больше +60 %
     public static final int KILL_EXTEND_TICKS = 40;           // +2 с за убийство
@@ -71,97 +60,10 @@ public final class SandevistanAbilities {
                 onStop(player, s);
             }
         }
-        if (!on) {
-            return;
-        }
-        // Снаряды режем каждый тик: иначе свежая стрела успевает пролететь 3 блока до проверки.
-        capProjectiles(player, lvl);
-        if (player.tickCount % 4 == 0) {
-            dragLiving(player, lvl);
-        }
-    }
-
-    // ---------- 1. Дилатация времени ----------
-    /** Все, кроме пользователей Сандевистана (любого, не только владельца поля) — наравне друг с другом. */
-    private static boolean isFieldImmune(LivingEntity e) {
-        return SandevistanService.hasSand(e) || (e instanceof ServerPlayer sp && sp.isSpectator());
-    }
-
-    /** Батёк после диалога про Сандевистан не попадает под чужое поле времени (см. NazarEntity.timeImmune). */
-    private static boolean isBossTimeImmune(Entity e) {
-        return e instanceof NazarEntity boss && boss.timeImmune();
-    }
-
-    /** Сидит ли на сущности (верховое животное, такси, самокат) пользователь Сандевистана — тогда транспорт не замедляем. */
-    private static boolean carriesSandUser(Entity e) {
-        for (Entity passenger : e.getPassengers()) {
-            if (passenger instanceof LivingEntity le && SandevistanService.hasSand(le)) {
-                return true;
-            }
-            if (carriesSandUser(passenger)) {
-                return true;
-            }
-        }
-        return false;
-    }
-
-    /** Эффект торможения (скорость/прыжок/гравитация/скорость атаки) + слабость для всех в поле, кроме пользователей. */
-    private static void dragLiving(ServerPlayer owner, ServerLevel lvl) {
-        double r2 = FIELD_RADIUS * FIELD_RADIUS;
-        AABB box = owner.getBoundingBox().inflate(FIELD_RADIUS);
-        for (LivingEntity e : lvl.getEntitiesOfClass(LivingEntity.class, box,
-                x -> x != owner && x.isAlive() && !isFieldImmune(x) && !isBossTimeImmune(x)
-                        && x.distanceToSqr(owner) <= r2 && !carriesSandUser(x))) {
-            e.addEffect(new MobEffectInstance(SandevistanService.drag(), 12, 0, false, false, false));
-            e.addEffect(new MobEffectInstance(MobEffects.WEAKNESS, 12, WEAKNESS_AMPLIFIER, false, false, false));
-        }
-    }
-
-    /**
-     * Настоящее замедление времени для мобов: в радиусе поля любого активного Сандевистана моб
-     * выполняет лишь 1 тик из {@link #TIME_DILATION}. Отмена LivingTickEvent пропускает весь LivingEntity.tick()
-     * (ИИ, движение, атаки, горение, эффекты). Только на сервере; игроков и дракона не трогаем;
-     * транспорт с пользователем Сандевистана не трогаем.
-     */
-    @SubscribeEvent
-    public void onLivingTick(LivingEvent.LivingTickEvent event) {
-        LivingEntity e = event.getEntity();
-        if (e.level().isClientSide() || !(e.level() instanceof ServerLevel lvl)) {
-            return;
-        }
-        if (e instanceof Player || e instanceof EnderDragon || !e.isAlive() || isBossTimeImmune(e)) {
-            return;
-        }
-        boolean inField = false;
-        double r2 = FIELD_RADIUS * FIELD_RADIUS;
-        for (ServerPlayer p : lvl.players()) {
-            if (p.isAlive() && SandevistanService.hasSand(p) && p.distanceToSqr(e) <= r2) {
-                inField = true;
-                break;
-            }
-        }
-        if (!inField || carriesSandUser(e)) {
-            return;
-        }
-        if ((lvl.getGameTime() + e.getId()) % TIME_DILATION != 0) {
-            event.setCanceled(true);
-        }
-    }
-
-    /** Снаряд принадлежит пользователю Сандевистана (своему или чужому) — он летит с обычной скоростью. */
-    private static boolean isSandOwned(Projectile p) {
-        return p.getOwner() instanceof LivingEntity owner && SandevistanService.hasSand(owner);
-    }
-
-    private static void capProjectiles(ServerPlayer owner, ServerLevel lvl) {
-        AABB box = owner.getBoundingBox().inflate(FIELD_RADIUS);
-        for (Projectile p : lvl.getEntitiesOfClass(Projectile.class, box, x -> !isSandOwned(x))) {
-            Vec3 v = p.getDeltaMovement();
-            double len = v.length();
-            if (len > PROJECTILE_MAX_SPEED) {
-                p.setDeltaMovement(v.scale(PROJECTILE_MAX_SPEED / len));
-                p.hurtMarked = true;
-            }
+        // Если сервер перезапустили посреди сессии — эффект остался в сохранении, а регистрации сессии нет:
+        // такой игрок просто становится владельцем собственного поля.
+        if (on && player.tickCount % 20 == 0 && !TimeStop.isParticipant(player)) {
+            TimeStop.beginIfMissing(player);
         }
     }
 
@@ -193,7 +95,7 @@ public final class SandevistanAbilities {
             return;
         }
         MobEffectInstance cur = SandevistanService.activeEffect(killer);
-        if (cur == null) {
+        if (cur == null || TimeStop.isParticipant(killer)) {
             return;
         }
         int dur = Math.min(cur.getDuration() + KILL_EXTEND_TICKS, MAX_REMAINING_TICKS);

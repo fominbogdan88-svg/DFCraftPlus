@@ -10,7 +10,7 @@
 | Сеть | `PhoneNetwork` | канал `dfcraft:phone`: `Action` (клиент→сервер), `State`/`ExtraState` (сервер→клиент); rate-limit и белый список действий, dirty-sync |
 | Телефон-UI | `client.PhoneScreen`, `client.PhoneAppsService` | экраны и обработчики приложений |
 | Системы | `NutritionSystem`, `ProteinSystem`, `FatSystem`, `YouthSystems`, `MomoTaxiService`, `MathTutorService`, `DanilaService`, `KarinaService`, `SandevistanService` | еда/питание, молодёжные механики, сервисы |
-| Миры | `GreyWorld`, `NazarArena`, `NazarDachaBuilder`, `PlotAllocator` | изолированные участки: смещение по UUID, строительство, правила |
+| Миры | `AbandonedWorld`, `NazarArena`, `NazarDachaBuilder`, `PlotAllocator` | изолированные участки: смещение по UUID, строительство, правила |
 | Видео/звук | `client.VideoFeed`, `client.DotaVideoPlayer`, `client.SpotifyPlayer`, `client.VideoAudioPlayer` | локальные файлы через ffmpeg/ffplay + OpenAL, DynamicTexture; клипы из ресурсов делятся по `category`, лента берёт только свою (`BundledVideos.forFeed`) |
 | Ди и NPC | `DiRelapse`, `DiSummon`, `DiThunder`, `NpcDialogGate` | ложное излечение и рецидив, ритуальный призыв Ди, молния только после отказа, шлюз реплик NPC (`begin`/`say`/`schedule`/`finish`) |
 | Заброшенные земли | `AbandonedLands`, `LandsSpawn`, `CryptEntrance`, `client.LandsFog` | три деревни (SavedData `dfcraft_lands`), спавн и респавн, вход в склеп под алтарём, туман |

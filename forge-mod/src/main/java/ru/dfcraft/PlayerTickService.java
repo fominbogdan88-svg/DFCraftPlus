@@ -123,7 +123,7 @@ final class PlayerTickService {
         applyHappinessEffects(p, s);
         applyNazarPodEffects(p, s);
         applyDanilaPodEffects(p, s);
-        if (!GreyWorld.inside(p)) trackWalking(p, s);
+        if (!AbandonedWorld.inside(p)) trackWalking(p, s);
         else walking.remove(p.getUUID());
         int happiness = Math.clamp(s.getInt(DfKeys.SUGAR_VISION_SECONDS), 0, HAPPINESS_BAR_MAX_SECONDS);
         boolean showHappinessBar = happiness > 0;
@@ -157,7 +157,7 @@ final class PlayerTickService {
         }
         int ticks = s.getInt(DfKeys.TICKS) + 1;
         s.putInt(DfKeys.TICKS, ticks);
-        if (s.getBoolean(DfKeys.SPOTIFY_ACTIVE) && !s.getBoolean(DfKeys.SPOTIFY_PAUSED) && s.getInt(DfKeys.LIPSTICK_LEASE) > 0 && !GreyWorld.inside(p) && !NazarArena.inside(p)) {
+        if (s.getBoolean(DfKeys.SPOTIFY_ACTIVE) && !s.getBoolean(DfKeys.SPOTIFY_PAUSED) && s.getInt(DfKeys.LIPSTICK_LEASE) > 0 && !AbandonedWorld.inside(p) && !NazarArena.inside(p)) {
             // Refresh continuously while playing; the short remaining duration expires on pause.
             maintainEffect(lipstickEffects, p, MobEffects.MOVEMENT_SPEED, 6, 1);
             maintainEffect(lipstickEffects, p, MobEffects.DAMAGE_BOOST, 6, 0);
@@ -183,12 +183,12 @@ final class PlayerTickService {
         applyDopamineEffects(p, s.getInt(DfKeys.DOPAMINE));
         for (String timer : SECOND_TIMERS)
             if (s.getInt(timer) > 0) s.putInt(timer, s.getInt(timer) - 1);
-        if (!s.getBoolean(DfKeys.FREEDOM) && !s.getBoolean(DfKeys.DI_BARGAIN) && !GreyWorld.inside(p) &&
+        if (!s.getBoolean(DfKeys.FREEDOM) && !s.getBoolean(DfKeys.DI_BARGAIN) && !AbandonedWorld.inside(p) &&
             !NazarArena.inside(p) && hasPhone(p) && s.getInt(DfKeys.ADDICTION) >= 25 && !s.getBoolean(DfKeys.STORY_ADDICTION_NOTICE)) {
             s.putBoolean(DfKeys.STORY_ADDICTION_NOTICE, true);
             storyOctopus(p, "Обычные впечатления начинают надоедать? Мы всегда рядом, когда захочется чего-то нового.");
         }
-        if (s.getBoolean(DfKeys.DI_BARGAIN) && !GreyWorld.inside(p) && !NazarArena.inside(p)) {
+        if (s.getBoolean(DfKeys.DI_BARGAIN) && !AbandonedWorld.inside(p) && !NazarArena.inside(p)) {
             int timer = s.getInt(DfKeys.OCTOPUS_MESSAGE_TIMER);
             if (timer <= 0 && hasPhone(p)) {
                 String[] messages = {
@@ -202,7 +202,7 @@ final class PlayerTickService {
                 s.putInt(DfKeys.OCTOPUS_MESSAGE_TIMER, 300);
             } else if (timer > 0) s.putInt(DfKeys.OCTOPUS_MESSAGE_TIMER, timer - 1);
         }
-        if (s.getBoolean(DfKeys.FREEDOM) && !s.getBoolean(DfKeys.STORY_EPILOGUE_DONE) && !GreyWorld.inside(p) && !NazarArena.inside(p)) {
+        if (s.getBoolean(DfKeys.FREEDOM) && !s.getBoolean(DfKeys.STORY_EPILOGUE_DONE) && !AbandonedWorld.inside(p) && !NazarArena.inside(p)) {
             int elapsed = s.getInt(DfKeys.STORY_EPILOGUE_SECONDS) + 1;
             s.putInt(DfKeys.STORY_EPILOGUE_SECONDS, elapsed);
             if (elapsed >= 60) {
@@ -220,7 +220,7 @@ final class PlayerTickService {
         int seconds = s.getInt(DfKeys.SECONDS) + 1;
         if (seconds >= 30) seconds = 0;
         s.putInt(DfKeys.SECONDS, seconds);
-        if (GreyWorld.inside(p)) { PhoneNetwork.sync(p); return; }
+        if (AbandonedWorld.inside(p)) { PhoneNetwork.sync(p); return; }
         boolean spotifyPlaying = s.getBoolean(DfKeys.SPOTIFY_ACTIVE) &&
             !s.getBoolean(DfKeys.SPOTIFY_PAUSED) && s.getInt(DfKeys.SPOTIFY_LEASE) > 0 && !NazarArena.inside(p);
         boolean phonePresent = hasPhone(p);

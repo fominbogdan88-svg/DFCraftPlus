@@ -16,7 +16,7 @@ public final class ModEntities {
     public static final RegistryObject<EntityType<DiEntity>> DI = ENTITIES.register("di", () ->
         EntityType.Builder.of(DiEntity::new, MobCategory.CREATURE).sized(0.6f, 1.8f).clientTrackingRange(10).build("di"));
     public static final RegistryObject<EntityType<NazarEntity>> NAZAR = ENTITIES.register("nazar", () ->
-        EntityType.Builder.of(NazarEntity::new, MobCategory.MONSTER).sized(1.2f, 3.6f).clientTrackingRange(10).build("nazar"));
+        EntityType.Builder.of(NazarEntity::new, MobCategory.MONSTER).sized(2.0f, 2.6f).clientTrackingRange(10).build("nazar"));
     public static final RegistryObject<EntityType<MomoTaxiEntity>> MOMO_TAXI = ENTITIES.register("momo_taxi", () ->
         EntityType.Builder.of(MomoTaxiEntity::new, MobCategory.MISC).sized(2.3f, 2.0f)
             .clientTrackingRange(64).updateInterval(1).setShouldReceiveVelocityUpdates(true).build("momo_taxi"));

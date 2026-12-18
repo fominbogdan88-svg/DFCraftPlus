@@ -31,6 +31,8 @@ public final class ServerConfig {
     public static final ForgeConfigSpec.IntValue DRUG_COMEDOWN_HEAVY_HUNGER_SECONDS;
     public static final ForgeConfigSpec.IntValue DRUG_COMEDOWN_HEAVY_CONFUSION_SECONDS;
     public static final ForgeConfigSpec.BooleanValue DEBUG_COMMANDS;
+    public static final ForgeConfigSpec.BooleanValue UPGRADER_SHOP_ENABLED;
+    public static final ForgeConfigSpec.ConfigValue<String> UPGRADER_ITEM_ID;
 
     static {
         ForgeConfigSpec.Builder b = new ForgeConfigSpec.Builder();
@@ -93,6 +95,14 @@ public final class ServerConfig {
             .defineInRange("drugComedownHeavyHungerSeconds", 20, 1, 600);
         DRUG_COMEDOWN_HEAVY_CONFUSION_SECONDS = b.comment("Тошнота после «Чёрной», секунды.")
             .defineInRange("drugComedownHeavyConfusionSeconds", 8, 1, 600);
+        b.pop();
+
+        b.push("compat_upgrader");
+        UPGRADER_SHOP_ENABLED = b.comment("Sell the 'Upgrader items' mod's Upgrader for DFC (crypto) in the phone's Crypto shop.")
+            .define("upgraderShopEnabled", true);
+        UPGRADER_ITEM_ID = b.comment("Registry id of the item sold in the Crypto shop. Default is the Upgrader items mod. "
+                + "Price is fixed at 1489 DFC (UpgraderCompat.PRICE_DFC).")
+            .define("upgraderItemId", "upgrader:upgrader");
         b.pop();
 
         b.push("admin");
@@ -199,5 +209,13 @@ public final class ServerConfig {
 
     public static int drugComedownHeavyConfusionSeconds() {
         return SPEC.isLoaded() ? DRUG_COMEDOWN_HEAVY_CONFUSION_SECONDS.get() : 8;
+    }
+
+    public static boolean upgraderShopEnabled() {
+        return !SPEC.isLoaded() || UPGRADER_SHOP_ENABLED.get();
+    }
+
+    public static String upgraderItemId() {
+        return SPEC.isLoaded() ? UPGRADER_ITEM_ID.get() : "upgrader:upgrader";
     }
 }
