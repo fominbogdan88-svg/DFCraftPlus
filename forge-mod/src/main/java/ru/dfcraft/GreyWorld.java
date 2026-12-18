@@ -386,6 +386,8 @@ public final class GreyWorld {
             if (p.tickCount % 20 != 0) return;
             int protection = s.getInt(DfKeys.DI_PROTECTION);
             if (protection > 0) s.putInt(DfKeys.DI_PROTECTION, protection - 1);
+            // Лечение (зависимость 0) снимает серый фильтр; телефон возвращает зависимость.
+            DiRelapse.tick(p, s);
             // Повторное падение дофамина: Ди зовёт с собой кнопками в чате; отказ — навсегда.
             if (DiInvite.tick(p, s)) return;
             // Hitting Di is an irreversible ending; never start another transfer for this player.

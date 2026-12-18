@@ -274,7 +274,7 @@ public final class NazarArena {
         UUID host = s.getUUID(DfKeys.NAZAR_HOST);
         BlockPos mid = pos(host, 24, 65, 24);
         boolean outside = Math.abs(p.getX() - (mid.getX() + .5)) > 27 || Math.abs(p.getZ() - (mid.getZ() + .5)) > 27
-            || p.getY() < mid.getY() - 6 || p.getY() > mid.getY() + 30;
+            || p.getY() < mid.getY() - 8 || p.getY() > mid.getY() + 30;
         if (!outside) return;
         BlockPos entrance = pos(host, NazarDachaBuilder.PLAYER_SPAWN[0], NazarDachaBuilder.PLAYER_SPAWN[1], NazarDachaBuilder.PLAYER_SPAWN[2]);
         p.teleportTo(arena, entrance.getX() + .5, entrance.getY(), entrance.getZ() + .5, Set.of(), p.getYRot(), 0f);

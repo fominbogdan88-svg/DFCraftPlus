@@ -126,6 +126,7 @@ public final class CyberScooterEntity extends PathfinderMob {
     @Override public void tick() {
         super.tick();
         floatOnWater();
+        if (getControllingPassenger() instanceof net.minecraft.world.entity.LivingEntity rider) rider.setYBodyRot(getYRot());
         if (level() instanceof ServerLevel server && isVehicle() && onGround()
             && level().getFluidState(blockPosition().below()).is(FluidTags.WATER) && tickCount % 2 == 0) {
             double speed = getDeltaMovement().horizontalDistance();

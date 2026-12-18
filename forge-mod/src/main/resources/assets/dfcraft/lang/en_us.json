@@ -272,5 +272,12 @@
   "dfcraft.drug.comedown_heavy": "Comedown: your body feels like cotton and your head is ringing.",
   "dfcraft.drug.comedown_light": "The effect fades and fatigue sets in.",
   "dfcraft.admin.unlocked": "Owner access unlocked. The phone now has an Admin app.",
-  "dfcraft.admin.relocked": "Owner access locked again."
+  "dfcraft.admin.relocked": "Owner access locked again.",
+  "dfcraft.di.cured": "The grey veil lifts. You almost feel like yourself again…",
+  "dfcraft.di.relapse": "The phone buzzes in your hand — and it all comes back. The grey, the craving, the void.",
+  "dfcraft.di.joined": "Di joined the game",
+  "dfcraft.di.left": "Di left the game",
+  "dfcraft.di.summon.cooldown": "The shrine is still cold. Wait a few minutes.",
+  "dfcraft.di.summon.broken": "The shrine is broken. The ritual fails.",
+  "dfcraft.lands.crypt_open": "The stone beneath the altar shifts. Cold air rises from the shaft…"
 }

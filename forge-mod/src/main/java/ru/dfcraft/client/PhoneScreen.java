@@ -372,6 +372,7 @@ public final class PhoneScreen extends Screen {
 
     @Override
     protected void init() {
+        PhoneNetwork.send("phone_opened", "");
         int x = left();
         int y = top();
         var state = PhoneClientState.get();
