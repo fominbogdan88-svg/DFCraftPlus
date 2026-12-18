@@ -54,6 +54,7 @@ public final class BlackTrip {
 
     /** abort=true — смерть/урон/выход: камеру вернуть сразу; false — плавное «приземление». */
     static void stop(ServerPlayer p, boolean abort) {
+        TripFreeze.release(p.getUUID());
         if (ACTIVE.remove(p.getUUID()) == null) return;
         PhoneNetwork.sendBlackFlight(p, abort ? -1 : 0, 0);
     }
@@ -64,17 +65,9 @@ public final class BlackTrip {
         Frozen f = ACTIVE.get(p.getUUID());
         if (f == null) return;
         if (p.tickCount >= f.endsAtTick()) { stop(p, false); return; }
-        double dx = p.getX() - f.x(), dy = p.getY() - f.y(), dz = p.getZ() - f.z();
-        // на земле держим жёстко, в воздухе даём небольшой дрейф, чтобы не спамить телепортами каждый тик
-        double limit = p.onGround() ? 0.0004 : 0.09;
-        if (dx * dx + dy * dy + dz * dz > limit) {
-            p.connection.teleport(f.x(), f.y(), f.z(), p.getYRot(), p.getXRot());
-        }
-        p.setDeltaMovement(Vec3.ZERO);
+        // P6: тот же мягкий захват, что и у «Волны» (TripFreeze) — без телепорт-спама и «floating»-кика.
+        TripFreeze.hold(p, f.x(), f.z());
         p.fallDistance = 0;
-        p.setSprinting(false);
-        p.setShiftKeyDown(false);
-        p.setPose(Pose.STANDING);
     }
 
     @SubscribeEvent
@@ -84,7 +77,7 @@ public final class BlackTrip {
     public static void death(LivingDeathEvent e) { if (e.getEntity() instanceof ServerPlayer p) stop(p, true); }
 
     @SubscribeEvent
-    public static void logout(PlayerEvent.PlayerLoggedOutEvent e) { ACTIVE.remove(e.getEntity().getUUID()); }
+    public static void logout(PlayerEvent.PlayerLoggedOutEvent e) { ACTIVE.remove(e.getEntity().getUUID()); TripFreeze.release(e.getEntity().getUUID()); }
 
     @SubscribeEvent
     public static void changeDim(PlayerEvent.PlayerChangedDimensionEvent e) {

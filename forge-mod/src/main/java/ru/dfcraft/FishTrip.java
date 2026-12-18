@@ -37,6 +37,7 @@ public final class FishTrip {
 
     /** abort=true — смерть/урон/выход: камеру вернуть мгновенно; false — плавное «всплытие». */
     static void stop(ServerPlayer p, boolean abort) {
+        TripFreeze.release(p.getUUID());
         if (ACTIVE.remove(p.getUUID()) == null) return;
         PhoneNetwork.sendFish(p, abort ? -1 : 0, 0);
     }
@@ -47,14 +48,9 @@ public final class FishTrip {
         Frozen f = ACTIVE.get(p.getUUID());
         if (f == null) return;
         if (p.tickCount >= f.endsAtTick()) { stop(p, false); return; }
-        double dx = p.getX() - f.x(), dy = p.getY() - f.y(), dz = p.getZ() - f.z();
-        if (dx * dx + dy * dy + dz * dz > 0.0004) {
-            p.connection.teleport(f.x(), f.y(), f.z(), p.getYRot(), p.getXRot());        // сервер не принимает ходьбу
-        }
-        p.setDeltaMovement(Vec3.ZERO);
-        p.setSprinting(false);
-        p.setShiftKeyDown(false);
-        p.setPose(Pose.STANDING);
+        // P6: мягкая заморозка (см. TripFreeze) — не спамим телепортами, иначе гость удалённого сервера
+        // получает кик «Flying is not enabled» (у хоста LAN-мира проверка полёта отключена).
+        TripFreeze.hold(p, f.x(), f.z());
     }
 
     @SubscribeEvent
@@ -64,7 +60,7 @@ public final class FishTrip {
     public static void death(LivingDeathEvent e) { if (e.getEntity() instanceof ServerPlayer p) stop(p, true); }
 
     @SubscribeEvent
-    public static void logout(PlayerEvent.PlayerLoggedOutEvent e) { ACTIVE.remove(e.getEntity().getUUID()); }
+    public static void logout(PlayerEvent.PlayerLoggedOutEvent e) { ACTIVE.remove(e.getEntity().getUUID()); TripFreeze.release(e.getEntity().getUUID()); }
 
     // пока «плывёшь», тело ничего не трогает
     @SubscribeEvent
