@@ -4,7 +4,9 @@
 Один источник правды: список кубов -> и текстура (PNG), и Java-код модели (UV совпадают автоматически).
 
 Создаёт:
-  textures/entity/gelik.png (256x320)                      + client/GelikModel.java
+  textures/entity/gelik.png (256x320) + client/GelikModel.java — только с флагом --gelik:
+      Гелик теперь делается в редакторе «DFcraft Gelik Studio» (1024x1024, 669 кубов),
+      и этот скрипт перезапишет его старой версией, поэтому по умолчанию пропускается.
   textures/models/armor/cyber_sneakers_layer_1.png (64x64) + client/SneakerArmorModel.java
   textures/item/cyber_sneakers_3d.png + models/item/cyber_sneakers.json
   textures/entity/squirrel_man.png   (модель SquirrelManModel.java написана вручную под эти UV)
@@ -576,12 +578,17 @@ def build_squirrel_texture():
 
 
 def main():
+    import sys
+    want_gelik = "--gelik" in sys.argv
     os.makedirs(JAVA, exist_ok=True)
     for sub in ("textures/entity", "textures/models/armor", "textures/item", "models/item"):
         os.makedirs(os.path.join(RES, sub), exist_ok=True)
-    img, java = build_gelik()
-    img.save(os.path.join(RES, "textures/entity/gelik.png"))
-    open(os.path.join(JAVA, "GelikModel.java"), "w", encoding="utf-8").write(java)
+    if want_gelik:
+        img, java = build_gelik()
+        img.save(os.path.join(RES, "textures/entity/gelik.png"))
+        open(os.path.join(JAVA, "GelikModel.java"), "w", encoding="utf-8").write(java)
+    else:
+        print("skip: gelik.png/GelikModel.java (Гелик из Gelik Studio; --gelik, чтобы перезаписать)")
     img, java = build_sneakers()
     img.save(os.path.join(RES, "textures/models/armor/cyber_sneakers_layer_1.png"))
     open(os.path.join(JAVA, "SneakerArmorModel.java"), "w", encoding="utf-8").write(java)
@@ -590,7 +597,7 @@ def main():
     build_sneaker_icon().save(os.path.join(RES, "textures/item/cyber_sneakers_icon.png"))
     json.dump(model, open(os.path.join(RES, "models/item/cyber_sneakers.json"), "w", encoding="utf-8"), indent=2)
     build_squirrel_texture().save(os.path.join(RES, "textures/entity/squirrel_man.png"))
-    print("OK: gelik.png, cyber_sneakers_layer_1.png, cyber_sneakers_3d.png, cyber_sneakers.json, squirrel_man.png")
+    print("OK: cyber_sneakers_layer_1.png, cyber_sneakers_3d.png, cyber_sneakers.json, squirrel_man.png")
 
 
 if __name__ == "__main__":
