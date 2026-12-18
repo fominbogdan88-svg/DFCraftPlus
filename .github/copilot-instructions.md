@@ -22,6 +22,7 @@
 ## Проверка
 - `cd forge-mod && ./gradlew build` (Java 21, ~3 ГБ памяти).
 - `python3 tools/check_resources.py`.
+- `python3 tools/check_actions.py` (проводка действий телефона: клиент → `ACTIONS` → серверный `case` → доки).
 - Сервер-смоук: workflow `Forge server startup smoke`.
 
 ## Актуальная задача (см. docs/AGENT_PROMPT.md)
