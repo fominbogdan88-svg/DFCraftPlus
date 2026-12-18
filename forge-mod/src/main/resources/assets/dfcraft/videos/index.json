@@ -1,16 +1,16 @@
 [
   {
     "id": "tiktok_video_7564137395197627659",
-    "category": "tiktok",
-    "title": "TikTok #1",
+    "category": "dota",
+    "title": "Повтор катки — tiktok_video_7564137395197627659",
     "frames": 434,
     "fps": 15,
     "durationMs": 28960
   },
   {
     "id": "tiktok_video_7556591345406627105",
-    "category": "tiktok",
-    "title": "TikTok #2",
+    "category": "dota",
+    "title": "Повтор катки — tiktok_video_7556591345406627105",
     "frames": 302,
     "fps": 15,
     "durationMs": 20130
@@ -57,10 +57,18 @@
   },
   {
     "id": "edit_stariy_bog_dota2",
-    "category": "dota",
-    "title": "Dota 2 — повтор катки",
+    "category": "tiktok",
+    "title": "Старый Бог — Dota 2",
     "frames": 251,
     "fps": 10,
     "durationMs": 25100
+  },
+  {
+    "id": "youtube_tilt_stariy_bog",
+    "category": "youtube",
+    "title": "Старый бог — тильт (480p, отрывок)",
+    "frames": 600,
+    "fps": 10,
+    "durationMs": 60000
   }
 ]

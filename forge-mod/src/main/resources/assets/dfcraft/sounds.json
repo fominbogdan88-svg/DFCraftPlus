@@ -230,5 +230,13 @@
         "stream": true
       }
     ]
+  },
+  "video_youtube_tilt_stariy_bog": {
+    "sounds": [
+      {
+        "name": "dfcraft:video/youtube_tilt_stariy_bog",
+        "stream": true
+      }
+    ]
   }
 }
