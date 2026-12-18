@@ -611,7 +611,7 @@ public final class DFcraft {
         s.putLong(DfKeys.TIKTOK_VIDEO_DURATION_MS, 0L);
     }
 
-    private static void stopTikTokFeed(CompoundTag s) {
+    static void stopTikTokFeed(CompoundTag s) {
         s.putBoolean(DfKeys.TIKTOK_FEED_ACTIVE, false);
         clearTikTokVideo(s);
     }
@@ -733,7 +733,7 @@ public final class DFcraft {
         s.putLong(DfKeys.YOUTUBE_PAUSED_AT_MS, 0L);
     }
 
-    private static void stopYouTubePlayback(CompoundTag s) {
+    static void stopYouTubePlayback(CompoundTag s) {
         s.putBoolean(DfKeys.YOUTUBE_ACTIVE, false);
         s.putBoolean(DfKeys.YOUTUBE_CLIP_STARTED, false);
         clearYouTubeVideo(s);
@@ -886,6 +886,8 @@ public final class DFcraft {
             message(p, "Телефон разряжен (0%). Используйте Пауэрбанк или Док-станцию.");
             return 0;
         }
+        // Дофаминовая яма: пока Ди не пройден (или после его прохождения) видео и Dota не открываются.
+        if (DopaminePit.deny(p, s, action)) return 0;
         if (action.startsWith("admin_")) {
             // The phone admin pages are just a client view: the owner check happens per action.
             return AdminCheats.handle(p, action);

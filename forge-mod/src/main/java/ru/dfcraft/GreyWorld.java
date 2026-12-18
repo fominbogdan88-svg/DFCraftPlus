@@ -292,6 +292,7 @@ public final class GreyWorld {
         CompoundTag s = DFcraft.state(p);
         if (!inside(p)) return false;
         if (!relocate(p, s)) return false;
+        if (s.getBoolean(DfKeys.GREY_ACTIVE)) DopaminePit.markUnfinishedExit(s);
         s.putBoolean(DfKeys.GREY_ACTIVE, false);
         s.putInt(DfKeys.GREY_SIT, 0);
         s.putInt(DfKeys.GREY_SELECTED, -1);
@@ -344,9 +345,12 @@ public final class GreyWorld {
         s.putBoolean(DfKeys.SPOTIFY_PAUSED, false);
         s.putInt(DfKeys.SPOTIFY_LEASE, 0);
         s.putInt(DfKeys.LIPSTICK_LEASE, 0);
+        DFcraft.stopTikTokFeed(s);
+        DFcraft.stopYouTubePlayback(s);
         closeTrialForBargain(p);
         PhoneNetwork.sync(p);
         PhoneNetwork.startDiAftermath(p, 200);
+        p.sendSystemMessage(Component.translatable("dfcraft.pit.entered"));
         say(p, "Вы ударили Ди и вернулись. Мир навсегда серый и без музыки; дофамин дают товары и заряд OCTOPUS, а также сообщения в группе «Дабл Воперр».");
         ChatService.storyOctopus(p, "Мы видели, что произошло. Теперь вокруг всё кажется пустым? Не переживай. У нас есть то, что тебе нужно.");
         return true;

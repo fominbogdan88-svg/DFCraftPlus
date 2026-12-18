@@ -418,6 +418,8 @@ public final class DotaVideoPlayer {
 
     private static boolean isCurrent(int run) { return active && generation == run; }
 
+    public static boolean isActive() { return active; }
+
     public static void stop() {
         active = false;
         generation++;

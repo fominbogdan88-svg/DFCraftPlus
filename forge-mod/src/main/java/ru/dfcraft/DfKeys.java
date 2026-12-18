@@ -55,6 +55,8 @@ public final class DfKeys {
     public static final String DI_PROTECTION = "diProtection";
     public static final String DOPAMINE = "dopamine";
     public static final String DOPAMINE_DRAIN_SECONDS = "dopamineDrainSeconds";
+    /** Игрок вышел из Серого мира, не пройдя испытания Ди: «дофаминовая яма» (видео и Dota закрыты). */
+    public static final String DOPAMINE_PIT = "dopaminePit";
     public static final String DOPAMINE_EFFECT_NOTICE_MASK = "dopamineEffectNoticeMask";
     public static final String DOPAMINE_WARNING_BAND = "dopamineWarningBand";
     public static final String DOTA = "dota";

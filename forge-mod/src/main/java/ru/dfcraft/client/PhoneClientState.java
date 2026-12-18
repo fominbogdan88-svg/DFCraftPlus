@@ -41,6 +41,12 @@ public final class PhoneClientState {
         if (Minecraft.getInstance().level == null) {
             current = empty();
             extra = emptyExtra();
+            return;
+        }
+        // Дофаминовая яма: уже идущие ленты и повтор Dota закрываются, как только сервер закрыл доступ.
+        if (extra.videoLocked()) {
+            if (VideoFeed.isActive()) VideoFeed.closeAllForAftermath();
+            if (DotaVideoPlayer.isActive()) DotaVideoPlayer.stop();
         }
     }
 }

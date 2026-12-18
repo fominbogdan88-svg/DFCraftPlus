@@ -6,6 +6,7 @@ import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.client.gui.components.Button;
 import net.minecraft.client.gui.components.EditBox;
 import net.minecraft.client.gui.screens.Screen;
+import net.minecraft.client.resources.language.I18n;
 import net.minecraft.network.chat.Component;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.world.item.ItemStack;
@@ -478,7 +479,14 @@ public final class PhoneScreen extends Screen {
                     else { videoError = VideoFeed.lastError(); rebuildWidgets(); }
                 } else go("youtube");
             };
-            case "dota" -> () -> { send("dota"); go("dota"); };
+            case "dota" -> () -> {
+                if (PhoneClientState.extra().videoLocked()) {
+                    videoError = I18n.get(PhoneClientState.extra().dopaminePit() ? "dfcraft.pit.blocked" : "dfcraft.pit.passed");
+                    go("home");
+                    return;
+                }
+                send("dota"); go("dota");
+            };
             case "spotify" -> () -> { spotifyMissing = false; go("spotify"); };
             case "taxi" -> () -> { cachedWaypoints = XaeroCompat.getWaypoints(); go("taxi"); };
             case "octopus" -> () -> { send("octopus"); go("octopus"); };

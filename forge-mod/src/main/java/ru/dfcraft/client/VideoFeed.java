@@ -7,6 +7,7 @@ import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.client.renderer.texture.DynamicTexture;
 import net.minecraft.network.chat.Component;
+import net.minecraft.client.resources.language.I18n;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraftforge.api.distmarker.Dist;
 import net.minecraftforge.client.event.InputEvent;
@@ -253,6 +254,12 @@ public final class VideoFeed {
             ResourceLocation dim = mc.level.dimension().location();
             if (NAZAR_ARENA.equals(dim) || GREY_PIT.equals(dim) || LEGACY_GREY_WORLD.equals(dim)) {
                 lastError = "Видео недоступно в этом измерении.";
+                return false;
+            }
+
+            if (PhoneClientState.extra().videoLocked()) {
+                lastError = PhoneClientState.extra().dopaminePit()
+                    ? I18n.get("dfcraft.pit.blocked") : I18n.get("dfcraft.pit.passed");
                 return false;
             }
 

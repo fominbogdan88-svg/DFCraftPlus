@@ -54,6 +54,7 @@ final class DimRescue {
         if (!p.teleportTo(ow, target.getX() + .5, target.getY(), target.getZ() + .5, java.util.Set.of(),
                 p.getYRot(), p.getXRot())) return false;
         CompoundTag s = DFcraft.state(p);
+        if (s.getBoolean(DfKeys.GREY_ACTIVE)) DopaminePit.markUnfinishedExit(s);
         s.putBoolean(DfKeys.GREY_ACTIVE, false);
         s.putBoolean(DfKeys.NAZAR_ACTIVE, false);
         s.putInt(DfKeys.GREY_SIT, 0);

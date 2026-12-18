@@ -55,6 +55,11 @@ public final class PhoneNetwork {
         public boolean streamLive() { return (flags & 4) != 0; }
         /** The hidden admin pages exist only for an unlocked owner; the server still checks every action. */
         public boolean admin() { return (flags & 8) != 0; }
+        /** bit 4 = дофаминовая яма (вышел из Серого мира без испытаний), bit 5 = испытания Ди пройдены. */
+        public boolean dopaminePit() { return (flags & 16) != 0; }
+        public boolean trialsPassed() { return (flags & 32) != 0; }
+        /** Видео и Dota закрыты: яма или пройденные испытания. */
+        public boolean videoLocked() { return (flags & 48) != 0; }
     }
 
     /**
@@ -482,7 +487,9 @@ public final class PhoneNetwork {
             (NutritionSystem.fatSeverity(NutritionSystem.potassiumMg(s)) > 0.02 ? 1 : 0)
                     | (DigitalDetoxSafeBlock.lockSeconds(s) > 0 ? 2 : 0)
                     | (s.getBoolean(DfKeys.STREAM_ACTIVE) ? 4 : 0)
-                    | (OwnerAccess.allowed(p) ? 8 : 0));
+                    | (OwnerAccess.allowed(p) ? 8 : 0)
+                    | (DopaminePit.in(s) ? 16 : 0)
+                    | (DopaminePit.passed(s) ? 32 : 0));
 
         // Dirty sync: an unchanged snapshot is not resent, and at most one pair per 2 ticks.
         Snapshot snapshot = new Snapshot(state, extra);
