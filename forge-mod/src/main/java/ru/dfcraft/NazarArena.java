@@ -450,6 +450,12 @@ public final class NazarArena {
         n.moveTo(spawn.getX() + .5, spawn.getY(), spawn.getZ() + .5, 0, 0);
         if (!arena.addFreshEntity(n)) { n.discard(); return; }
         s.putUUID(DfKeys.NAZAR_BOSS, n.getUUID());
+        // Остальные участники этой же встречи тоже должны ссылаться на нового босса, иначе они не смогут его бить.
+        for (ServerPlayer other : p.getServer().getPlayerList().getPlayers()) {
+            CompoundTag os = DFcraft.state(other);
+            if (other != p && os.getBoolean(DfKeys.NAZAR_ACTIVE) && os.hasUUID(DfKeys.NAZAR_HOST) && os.getUUID(DfKeys.NAZAR_HOST).equals(host))
+                os.putUUID(DfKeys.NAZAR_BOSS, n.getUUID());
+        }
         p.sendSystemMessage(net.minecraft.network.chat.Component.translatable("dfcraft.nazar.boss_back"));
     }
 }

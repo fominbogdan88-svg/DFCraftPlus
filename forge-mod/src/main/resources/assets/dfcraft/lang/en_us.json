@@ -279,5 +279,9 @@
   "dfcraft.di.left": "Di left the game",
   "dfcraft.di.summon.cooldown": "The shrine is still cold. Wait a few minutes.",
   "dfcraft.di.summon.broken": "The shrine is broken. The ritual fails.",
-  "dfcraft.lands.crypt_open": "The stone beneath the altar shifts. Cold air rises from the shaft…"
+  "dfcraft.lands.crypt_open": "The stone beneath the altar shifts. Cold air rises from the shaft…",
+  "dfcraft.boss.sand.question": "Do you have a Sandevistan?",
+  "dfcraft.boss.sand.answer": "That's a basic implant.",
+  "dfcraft.boss.cyber.start": "⏳ Batyok triggers his cyber implant — time almost stops for everyone but him!",
+  "dfcraft.boss.cyber.end": "⌛ Batyok's cyber implant burns out — time flows again."
 }

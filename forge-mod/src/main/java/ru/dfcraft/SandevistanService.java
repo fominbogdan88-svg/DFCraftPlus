@@ -249,7 +249,7 @@ public final class SandevistanService {
         if (player.tickCount % 4 == 0) {
             AABB box = player.getBoundingBox().inflate(TIME_FIELD_RADIUS);
             for (LivingEntity other : lvl.getEntitiesOfClass(LivingEntity.class, box, e -> e != player
-                    && e.isAlive() && !hasSand(e) && e.distanceToSqr(player) <= TIME_FIELD_RADIUS * TIME_FIELD_RADIUS)) {
+                    && e.isAlive() && !hasSand(e) && !(e instanceof NazarEntity boss && boss.timeImmune()) && e.distanceToSqr(player) <= TIME_FIELD_RADIUS * TIME_FIELD_RADIUS)) {
                 other.addEffect(new MobEffectInstance(MobEffects.MOVEMENT_SLOWDOWN, 12, 4, false, true, false));
                 other.addEffect(new MobEffectInstance(MobEffects.WEAKNESS, 12, 2, false, false, false));
             }

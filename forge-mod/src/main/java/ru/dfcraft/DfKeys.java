@@ -158,6 +158,7 @@ public final class DfKeys {
     public static final String NAZAR_RETURN_Y = "nazarReturnY";
     public static final String NAZAR_RETURN_YAW = "nazarReturnYaw";
     public static final String NAZAR_RETURN_Z = "nazarReturnZ";
+    public static final String NAZAR_SAND_TALK = "nazarSandTalk";
     public static final String NAZAR_SCREENS = "nazarScreens";
     public static final String NAZAR_WARNED_SECOND = "nazarWarnedSecond";
     public static final String NAZAR_WARNED_THIRD = "nazarWarnedThird";
