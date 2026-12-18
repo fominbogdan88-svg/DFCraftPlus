@@ -14,6 +14,7 @@ import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
 import net.minecraftforge.event.RegisterCommandsEvent;
 import net.minecraftforge.event.TickEvent;
+import net.minecraftforge.event.entity.living.LivingDeathEvent;
 import net.minecraftforge.event.entity.player.PlayerEvent;
 import net.minecraftforge.eventbus.api.SubscribeEvent;
 
@@ -67,8 +68,60 @@ public final class MamoService {
         if (!state.contains(DfKeys.MAMO_NEXT_VISIT_SECONDS)) state.putInt(DfKeys.MAMO_NEXT_VISIT_SECONDS, FIRST_VISIT_SECONDS);
     }
 
+    /** Игроки, убившие Карину/Момо: им осталось попасть к Батьку (телепорт делаем в тике игрока, не внутри события смерти). */
+    private static final java.util.Map<java.util.UUID, Integer> VENGEANCE = new java.util.concurrent.ConcurrentHashMap<>();
+    private static final int VENGEANCE_ATTEMPTS = 30;
+
+    /** Убийство Карины или Момо игроком (рукой, стрелой, чем угодно) сразу отправляет убийцу на Дачу Батька. */
+    @SubscribeEvent
+    public void companionKilled(LivingDeathEvent event) {
+        if (!(event.getEntity() instanceof KarinaEntity companion) || companion.level().isClientSide) return;
+        var source = event.getSource();
+        ServerPlayer killer = source.getEntity() instanceof ServerPlayer p ? p : null;
+        if (killer == null && source.getDirectEntity() instanceof net.minecraft.world.entity.projectile.Projectile projectile &&
+            projectile.getOwner() instanceof ServerPlayer shooter) killer = shooter;
+        if (killer == null) return;
+        // Заранее сообщаем, кто именно пал: имя берём у самого спутника (Карина или Момо).
+        killer.sendSystemMessage(Component.literal("Батёк: Ты тронул " + (companion instanceof MomoEntity ? "Момо" : "Карину") + "?! Ну иди сюда, поговорим по-мужски!"));
+        VENGEANCE.put(killer.getUUID(), VENGEANCE_ATTEMPTS);
+    }
+
+    private static void tickVengeance(ServerPlayer player) {
+        Integer left = VENGEANCE.get(player.getUUID());
+        if (left == null || player.tickCount % 10 != 0) return;
+        if (!player.isAlive() || player.isSpectator()) { VENGEANCE.remove(player.getUUID()); return; }
+        CompoundTag state = DFcraft.state(player);
+        // Уже на Даче или бой идёт — второй раз телепортировать некуда.
+        if (state.getBoolean(DfKeys.NAZAR_ACTIVE) || NazarArena.inside(player)) { VENGEANCE.remove(player.getUUID()); return; }
+        // Вещи, забранные Мамо, возвращаем до боя — на дачу идут со своим снаряжением.
+        if (state.getBoolean(DfKeys.MAMO_PUNISHED)) {
+            state.putBoolean(DfKeys.MAMO_PUNISHED, false);
+            state.putInt(DfKeys.MAMO_APOLOGIES_SINCE_VIOLATION, 0);
+            restoreConfiscatedItems(player, state);
+        }
+        if (!AbandonedWorld.inside(player) && NazarArena.startFromMamo(player) == 1) {
+            VENGEANCE.remove(player.getUUID());
+            state.putInt(DfKeys.MAMO_BOSS_ATTEMPTS, 0);
+            state.putInt(DfKeys.MAMO_BOSS_RETRY_SECONDS, 0);
+            state.putBoolean(DfKeys.MAMO_BOSS_TRIGGERED, true);
+            state.putBoolean(DfKeys.MAMO_TASK_ACTIVE, false);
+            player.sendSystemMessage(Component.literal("Батёк забрал вас на Дачу за расправу над спутницей!"));
+            return;
+        }
+        if (left <= 1) VENGEANCE.remove(player.getUUID());
+        else VENGEANCE.put(player.getUUID(), left - 1);
+    }
+
     @SubscribeEvent
     public void tick(TickEvent.PlayerTickEvent.Post event) {
+        if (event.player instanceof ServerPlayer vengeful) {
+            try {
+                tickVengeance(vengeful);
+            } catch (RuntimeException ex) {
+                VENGEANCE.remove(vengeful.getUUID());
+                LOGGER.error("Batyok vengeance failed for {}", vengeful.getGameProfile().getName(), ex);
+            }
+        }
         if (!(event.player instanceof ServerPlayer player) || player.tickCount % 20 != 0) return;
         try {
             tickPlayer(player);
@@ -83,7 +136,7 @@ public final class MamoService {
         healStaleBossFlag(player, state);
 
         if (state.getBoolean(DfKeys.MAMO_PUNISHED)) enforceConfiscation(player, state);
-        if (state.getBoolean(DfKeys.MAMO_TASK_ACTIVE) && !GreyWorld.inside(player) && !NazarArena.inside(player)) {
+        if (state.getBoolean(DfKeys.MAMO_TASK_ACTIVE) && !AbandonedWorld.inside(player) && !NazarArena.inside(player)) {
             int remaining = state.getInt(DfKeys.MAMO_TASK_SECONDS) - 1;
             state.putInt(DfKeys.MAMO_TASK_SECONDS, Math.max(0, remaining));
             if (remaining <= 0) {
@@ -97,7 +150,7 @@ public final class MamoService {
         else maybeStartBoss(player, state);
         if (state.getBoolean(DfKeys.MAMO_ARC_COMPLETE) || state.getBoolean(DfKeys.MAMO_BOSS_TRIGGERED) ||
             state.getBoolean(DfKeys.NAZAR_ACTIVE) || player.isCreative() || player.isSpectator() ||
-            !player.isAlive() || GreyWorld.inside(player) || NazarArena.inside(player)) return;
+            !player.isAlive() || AbandonedWorld.inside(player) || NazarArena.inside(player)) return;
 
         int visitSeconds = state.contains(DfKeys.MAMO_NEXT_VISIT_SECONDS)
             ? state.getInt(DfKeys.MAMO_NEXT_VISIT_SECONDS) : FIRST_VISIT_SECONDS;
@@ -119,7 +172,7 @@ public final class MamoService {
 
     static void interact(ServerPlayer player, MamoEntity mamo) {
         CompoundTag state = DFcraft.state(player);
-        if (GreyWorld.inside(player) || NazarArena.inside(player)) {
+        if (AbandonedWorld.inside(player) || NazarArena.inside(player)) {
             say(player, "Мамо сейчас не может поговорить с вами.");
             return;
         }
@@ -346,7 +399,7 @@ public final class MamoService {
             state.getBoolean(DfKeys.MAMO_PUNISHED) || state.getBoolean(DfKeys.NAZAR_ACTIVE) ||
             state.getInt(DfKeys.MAMO_VIOLATIONS) < requiredViolations() ||
             state.getInt(DfKeys.MAMO_BOSS_RETRY_SECONDS) > 0 || !player.isAlive() || player.isSpectator() ||
-            GreyWorld.inside(player) || NazarArena.inside(player)) return;
+            AbandonedWorld.inside(player) || NazarArena.inside(player)) return;
         if (NazarArena.startFromMamo(player) == 1) {
             state.putInt(DfKeys.MAMO_BOSS_ATTEMPTS, 0);
             state.putBoolean(DfKeys.MAMO_BOSS_TRIGGERED, true);
@@ -383,7 +436,7 @@ public final class MamoService {
         state.putInt(DfKeys.MAMO_BOSS_RETRY_SECONDS, 0);
         state.putInt(DfKeys.MAMO_BOSS_ATTEMPTS, 0);
         if (NazarArena.startFromMamo(player) != 1) {
-            say(player, "Батёк сейчас недоступен: освободите место или выйдите из арены/Серого мира.");
+            say(player, "Батёк сейчас недоступен: освободите место или выйдите из арены/Заброшенного мира.");
             return 0;
         }
         state.putBoolean(DfKeys.MAMO_BOSS_TRIGGERED, true);
