@@ -77,10 +77,12 @@ public final class MomoTaxiService {
             ChatService.taxiReply(player, "Для вызова Момо такси нужен телефон в инвентаре.");
             return 0;
         }
-        if (!player.isAlive() || player.isSpectator() || player.getVehicle() != null) {
-            ChatService.taxiReply(player, "Нельзя вызвать такси сейчас: выйдите из другого транспорта и попробуйте снова.");
+        if (!player.isAlive() || player.isSpectator()) {
+            ChatService.taxiReply(player, "Нельзя вызвать такси сейчас.");
             return 0;
         }
+        // Патч P3: сидишь в лодке/на лошади/в чужом такси — просто слезаем, а не отказываем.
+        if (player.getVehicle() != null) player.stopRiding();
         MomoTaxiEntity existing = ACTIVE.get(player.getUUID());
         if (existing != null && !existing.isRemoved() && existing.isDriving()) {
             ChatService.taxiReply(player, "Такси уже в пути. Откройте «Момо такси» и отмените текущую поездку.");
@@ -109,24 +111,17 @@ public final class MomoTaxiService {
         double horizontalLength = Math.hypot(look.x, look.z);
         double forwardX = horizontalLength < 1.0e-4 ? 0.0 : look.x / horizontalLength;
         double forwardZ = horizontalLength < 1.0e-4 ? 1.0 : look.z / horizontalLength;
-        int spawnX = (int)Math.floor(player.getX() + forwardX * 4.0);
-        int spawnZ = (int)Math.floor(player.getZ() + forwardZ * 4.0);
-        BlockPos spawn = findSafeSurface(level, spawnX, spawnZ, 4);
-        if (spawn == null || Math.abs(spawn.getY() - player.getY()) > 4.0) {
-            ChatService.taxiReply(player, "Вызовите такси рядом с безопасной поверхностью, где может остановиться машина.");
-            return 0;
-        }
-
         MomoTaxiEntity taxi = ModEntities.MOMO_TAXI.get().create(level);
         if (taxi == null) {
             ChatService.taxiReply(player, "Не удалось вызвать Момо такси.");
             return 0;
         }
         float yaw = (float)(Math.atan2(-forwardX, forwardZ) * 180.0 / Math.PI);
-        taxi.moveTo(spawn.getX() + 0.5, spawn.getY(), spawn.getZ() + 0.5, yaw, 0.0f);
-        if (!level.noCollision(taxi) || !level.addFreshEntity(taxi)) {
+        // Патч P3: поверхность не важна. Такси летит (noGravity) и может появиться в воздухе, над водой, в пещере.
+        // Ищем свободную точку вокруг игрока; если свободной нет — ставим в позицию игрока (оно «призрачное»: не получает урон).
+        if (!placeTaxiAnywhere(level, taxi, player, forwardX, forwardZ, yaw) || !level.addFreshEntity(taxi)) {
             taxi.discard();
-            ChatService.taxiReply(player, "Такси не смогло безопасно остановиться рядом с вами.");
+            ChatService.taxiReply(player, "Не удалось вызвать Момо такси. Попробуйте ещё раз.");
             return 0;
         }
         if (!player.startRiding(taxi, true)) {
@@ -137,9 +132,36 @@ public final class MomoTaxiService {
         taxi.beginTrip(player, destination);
         DFcraft.grantAdvancement(player, "car_driver");
         ACTIVE.put(player.getUUID(), taxi);
-        ChatService.taxiReply(player, "Момо такси едет бесплатно к X=" + destination.getX() + ", Z=" + destination.getZ() + ". Высота выбрана автоматически; лимита расстояния нет.");
+        ChatService.taxiReply(player, "Момо такси подъехало где угодно (поверхность не важна), везёт бесплатно к X=" + destination.getX() + ", Z=" + destination.getZ() + ". Высота выбрана автоматически; лимита расстояния нет.");
         PhoneNetwork.sync(player);
         return 1;
+    }
+
+    /**
+     * Патч P3. Ставит такси рядом с игроком БЕЗ требования «безопасной поверхности»:
+     * сначала пробуем точки спереди на разной высоте, затем рядом, и в крайнем случае — прямо на игрока.
+     */
+    private static boolean placeTaxiAnywhere(ServerLevel level, MomoTaxiEntity taxi, ServerPlayer player,
+                                             double fx, double fz, float yaw) {
+        double rx = -fz, rz = fx;
+        double[] forward = {4.0, 3.0, 5.0, 0.0, -3.0};
+        double[] side = {0.0, 3.0, -3.0};
+        double[] up = {0.0, 1.0, 2.0, 3.0, 5.0};
+        for (double dy : up) {
+            for (double f : forward) {
+                for (double s : side) {
+                    double x = player.getX() + fx * f + rx * s;
+                    double z = player.getZ() + fz * f + rz * s;
+                    double y = player.getY() + dy;
+                    if (!level.getWorldBorder().isWithinBounds(BlockPos.containing(x, y, z))) continue;
+                    if (y < level.getMinBuildHeight() + 1 || y + 2.0 >= level.getMaxBuildHeight()) continue;
+                    taxi.moveTo(x, y, z, yaw, 0.0f);
+                    if (level.noCollision(taxi)) return true;
+                }
+            }
+        }
+        taxi.moveTo(player.getX(), player.getY() + 0.5, player.getZ(), yaw, 0.0f);
+        return true;
     }
 
     static int cancel(ServerPlayer player) {
