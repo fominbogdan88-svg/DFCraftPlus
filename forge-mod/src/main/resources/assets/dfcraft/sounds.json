@@ -231,10 +231,98 @@
       }
     ]
   },
-  "video_youtube_tilt_stariy_bog": {
+  "video_youtube_tilt_01": {
     "sounds": [
       {
-        "name": "dfcraft:video/youtube_tilt_stariy_bog",
+        "name": "dfcraft:video/youtube_tilt_01",
+        "stream": true
+      }
+    ]
+  },
+  "video_youtube_tilt_02": {
+    "sounds": [
+      {
+        "name": "dfcraft:video/youtube_tilt_02",
+        "stream": true
+      }
+    ]
+  },
+  "video_youtube_tilt_03": {
+    "sounds": [
+      {
+        "name": "dfcraft:video/youtube_tilt_03",
+        "stream": true
+      }
+    ]
+  },
+  "video_youtube_tilt_04": {
+    "sounds": [
+      {
+        "name": "dfcraft:video/youtube_tilt_04",
+        "stream": true
+      }
+    ]
+  },
+  "video_youtube_tilt_05": {
+    "sounds": [
+      {
+        "name": "dfcraft:video/youtube_tilt_05",
+        "stream": true
+      }
+    ]
+  },
+  "video_youtube_tilt_06": {
+    "sounds": [
+      {
+        "name": "dfcraft:video/youtube_tilt_06",
+        "stream": true
+      }
+    ]
+  },
+  "video_youtube_tilt_07": {
+    "sounds": [
+      {
+        "name": "dfcraft:video/youtube_tilt_07",
+        "stream": true
+      }
+    ]
+  },
+  "video_youtube_tilt_08": {
+    "sounds": [
+      {
+        "name": "dfcraft:video/youtube_tilt_08",
+        "stream": true
+      }
+    ]
+  },
+  "video_youtube_tilt_09": {
+    "sounds": [
+      {
+        "name": "dfcraft:video/youtube_tilt_09",
+        "stream": true
+      }
+    ]
+  },
+  "video_youtube_tilt_10": {
+    "sounds": [
+      {
+        "name": "dfcraft:video/youtube_tilt_10",
+        "stream": true
+      }
+    ]
+  },
+  "video_youtube_tilt_11": {
+    "sounds": [
+      {
+        "name": "dfcraft:video/youtube_tilt_11",
+        "stream": true
+      }
+    ]
+  },
+  "video_youtube_tilt_12": {
+    "sounds": [
+      {
+        "name": "dfcraft:video/youtube_tilt_12",
         "stream": true
       }
     ]
