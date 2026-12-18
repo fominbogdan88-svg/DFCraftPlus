@@ -36,4 +36,16 @@ public final class ModBlocks {
         new HoledMelonBlock(BlockBehaviour.Properties.of().strength(1.0f).sound(SoundType.WOOD)));
     public static final RegistryObject<Item> HOLED_MELON_ITEM = ITEMS.register("holed_melon", () ->
         new BlockItem(HOLED_MELON.get(), new Item.Properties()));
+
+    /// Тёмные блоки Серого мира (G10): пепельный гравий и потрескавшийся бетон.
+    /// Текстуры рисует tools/gen_grey_blocks.py.
+    public static final RegistryObject<Block> ASH_GRAVEL = BLOCKS.register("ash_gravel", () ->
+        new Block(BlockBehaviour.Properties.of().strength(0.6f).sound(SoundType.GRAVEL)));
+    public static final RegistryObject<Item> ASH_GRAVEL_ITEM = ITEMS.register("ash_gravel", () ->
+        new BlockItem(ASH_GRAVEL.get(), new Item.Properties()));
+
+    public static final RegistryObject<Block> CRACKED_CONCRETE = BLOCKS.register("cracked_concrete", () ->
+        new Block(BlockBehaviour.Properties.of().strength(1.8f).sound(SoundType.STONE)));
+    public static final RegistryObject<Item> CRACKED_CONCRETE_ITEM = ITEMS.register("cracked_concrete", () ->
+        new BlockItem(CRACKED_CONCRETE.get(), new Item.Properties()));
 }

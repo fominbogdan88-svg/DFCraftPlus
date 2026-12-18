@@ -96,17 +96,21 @@ public final class GreyWorld {
         return (h ^ (h >>> 16)) & 0x7fffffff;
     }
 
-    /** Новые текстуры пола Серого мира: бетон вперемешку с камнем, гравием, туфом и базальтом. */
+    /**
+     * Новые текстуры пола Серого мира: бетон вперемешку с камнем, туфом и базальтом,
+     * плюс собственные блоки мода — пепельный гравий и потрескавшийся бетон (G10).
+     */
     private static net.minecraft.world.level.block.state.BlockState floorBlock(int x, int z) {
-        return switch (cellHash(x, z) % 12) {
+        return switch (cellHash(x, z) % 14) {
             case 0, 1 -> Blocks.STONE.defaultBlockState();
             case 2 -> Blocks.ANDESITE.defaultBlockState();
             case 3 -> Blocks.POLISHED_ANDESITE.defaultBlockState();
-            case 4 -> Blocks.GRAVEL.defaultBlockState();
-            case 5 -> Blocks.COBBLESTONE.defaultBlockState();
-            case 6 -> Blocks.TUFF.defaultBlockState();
-            case 7 -> Blocks.SMOOTH_BASALT.defaultBlockState();
-            case 8 -> Blocks.LIGHT_GRAY_CONCRETE.defaultBlockState();
+            case 4, 5 -> ModBlocks.ASH_GRAVEL.get().defaultBlockState();
+            case 6 -> Blocks.COBBLESTONE.defaultBlockState();
+            case 7 -> Blocks.TUFF.defaultBlockState();
+            case 8 -> Blocks.SMOOTH_BASALT.defaultBlockState();
+            case 9, 10 -> ModBlocks.CRACKED_CONCRETE.get().defaultBlockState();
+            case 11 -> Blocks.LIGHT_GRAY_CONCRETE.defaultBlockState();
             default -> Blocks.GRAY_CONCRETE.defaultBlockState();
         };
     }
@@ -148,7 +152,7 @@ public final class GreyWorld {
         s.putInt(DfKeys.GREY_SOLVED, 0);
         s.putInt(DfKeys.GREY_SELECTED, -1);
         s.putInt(DfKeys.GREY_STAGE, 0);
-        s.putInt(DfKeys.GREY_BUILD_VERSION, 3);
+        s.putInt(DfKeys.GREY_BUILD_VERSION, 4);
         s.putInt(DfKeys.GREY_DI_TIMER, 0);
         village(level, player, s);
     }
@@ -371,7 +375,7 @@ public final class GreyWorld {
         if (s.getBoolean(DfKeys.GREY_ACTIVE) && !p.level().dimension().equals(DIMENSION)) {
             ServerLevel grey = p.getServer().getLevel(DIMENSION);
             if (grey != null) {
-                if (s.getInt(DfKeys.GREY_BUILD_VERSION) < 3) prepare(grey, p, s);
+                if (s.getInt(DfKeys.GREY_BUILD_VERSION) < 4) prepare(grey, p, s);
                 if (teleportToSpawn(p, grey)) title(p);
             }
             return;

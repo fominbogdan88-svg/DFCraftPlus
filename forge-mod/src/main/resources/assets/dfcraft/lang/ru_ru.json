@@ -270,5 +270,7 @@
   "dfcraft.auto.armor_pants_belly": "Штаны больше не налезают на пузо.",
   "dfcraft.auto.armor_slipped_belly": "Броня соскользнула с пуза.",
   "dfcraft.auto.pet_sat_down": "%s села. Нажмите палкой ещё раз, чтобы она встала; Shift + ПКМ назначает цель следования.",
-  "dfcraft.auto.pet_stood_up": "%s встала и следует за вами."
+  "dfcraft.auto.pet_stood_up": "%s встала и следует за вами.",
+  "block.dfcraft.ash_gravel": "Пепельный гравий",
+  "block.dfcraft.cracked_concrete": "Потрескавшийся бетон"
 }

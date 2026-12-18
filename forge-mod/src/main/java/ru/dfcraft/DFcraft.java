@@ -278,6 +278,7 @@ public final class DFcraft {
         // the legacy hoe has no phone option, so raw stacks are excluded as well.
         return List.of(NAZAR_BADGE.get(), PHONE.get(), SANDEVISTAN.get(),
             POWERBANK.get(), CHARGING_DOCK_ITEM.get(), DETOX_SAFE_ITEM.get(), HOLED_MELON_ITEM.get(),
+            ModBlocks.ASH_GRAVEL_ITEM.get(), ModBlocks.CRACKED_CONCRETE_ITEM.get(),
             VODKA_HUSKY.get(),
             SPARK.get(), WAVE.get(), BLACK.get(), NAZAR_POD.get(), DANILA_POD.get(),
             SHAWARMA.get(), BANANA.get(), ENERGY_DRINK.get(),
