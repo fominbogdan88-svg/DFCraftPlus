@@ -111,9 +111,7 @@ public final class PhoneScreen extends Screen {
 
     /** Прямоугольник со скруглёнными (радиус 2) углами. */
     private static void rr(GuiGraphics g, int x1, int y1, int x2, int y2, int color) {
-        g.fill(x1 + 2, y1, x2 - 2, y2, color);
-        g.fill(x1 + 1, y1 + 1, x2 - 1, y2 - 1, color);
-        g.fill(x1, y1 + 2, x2, y2 - 2, color);
+        UiKit.rr(g, x1, y1, x2, y2, color);
     }
 
     private static int withAlpha(int rgb, int a) { return (a << 24) | (rgb & 0x00ffffff); }
@@ -131,12 +129,7 @@ public final class PhoneScreen extends Screen {
         protected void renderWidget(GuiGraphics g, int mouseX, int mouseY, float partial) {
             int x = getX(), y = getY(), w = getWidth(), h = getHeight();
             boolean hover = active && isHoveredOrFocused();
-            rr(g, x, y, x + w, y + h, hover ? withAlpha(accent, 0xff) : withAlpha(accent, 0x70));
-            rr(g, x + 1, y + 1, x + w - 1, y + h - 1, hover ? 0xf0283058 : 0xf0141a32);
-            if (active) g.fill(x + 5, y + h / 2 - 2, x + 8, y + h / 2 + 2, withAlpha(accent, 0xff));
-            Minecraft mc = Minecraft.getInstance();
-            g.drawCenteredString(mc.font, getMessage(), x + w / 2 + 3, y + (h - 8) / 2,
-                active ? 0xffffffff : 0xff6c7592);
+            UiKit.button(g, Minecraft.getInstance().font, getMessage(), x, y, w, h, accent, active, hover);
         }
     }
 
@@ -170,8 +163,7 @@ public final class PhoneScreen extends Screen {
         protected void renderWidget(GuiGraphics g, int mouseX, int mouseY, float partial) {
             int x = getX(), y = getY(), w = getWidth(), h = getHeight();
             boolean hover = isHoveredOrFocused();
-            rr(g, x, y, x + w, y + h, withAlpha(accent, hover ? 0xff : 0x55));
-            rr(g, x + 1, y + 1, x + w - 1, y + h - 1, hover ? 0xf02a3358 : 0xe0121830);
+            UiKit.tileBase(g, x, y, w, h, accent, hover);
             Minecraft mc = Minecraft.getInstance();
             if (icon != null) {
                 int ip = h < 34 ? 14 : 18;
@@ -180,9 +172,9 @@ public final class PhoneScreen extends Screen {
                 g.fill(x + w / 2 - 8, y + 5, x + w / 2 + 8, y + 21, withAlpha(accent, 0xff));
             }
             String label = getMessage().getString();
-            g.drawCenteredString(mc.font, label, x + w / 2, y + h - 10, 0xfff0f6ff);
+            UiKit.drawFit(g, mc.font, label, x + w / 2, y + h - 10, w - 2, hover ? 0xffffffff : 0xffdbe6ff);
             if (badge) {
-                g.fill(x + w - 8, y + 3, x + w - 3, y + 8, 0xffff3b5c);
+                UiKit.badgeDot(g, x + w - 6, y + 5);
             }
         }
     }
@@ -204,8 +196,7 @@ public final class PhoneScreen extends Screen {
         protected void renderWidget(GuiGraphics g, int mouseX, int mouseY, float partial) {
             int x = getX(), y = getY(), w = getWidth(), h = getHeight();
             boolean hover = isHoveredOrFocused();
-            rr(g, x, y, x + w, y + h, selected ? 0xff38e7bd : hover ? 0xff6b8cff : 0x806b8cff);
-            rr(g, x + 1, y + 1, x + w - 1, y + h - 1, selected ? 0xf01c3a46 : hover ? 0xf0283058 : 0xf0141a32);
+            UiKit.row(g, x, y, w, h, selected, hover);
             Minecraft mc = Minecraft.getInstance();
             g.renderItem(stack, x + 3, y + 2);
             String count = stack.getCount() > 1 ? " x" + stack.getCount() : "";
@@ -806,18 +797,12 @@ public final class PhoneScreen extends Screen {
     // ------------------------------------------------------------------ отрисовка
 
     private void bar(GuiGraphics g, int x, int y, int w, int value, int color) {
-        g.fill(x, y, x + w, y + 6, 0xff05070e);
-        g.fill(x + 1, y + 1, x + w - 1, y + 5, 0xff1a2036);
-        int filled = Math.round((w - 2) * Math.clamp(value, 0, 100) / 100f);
-        if (filled > 0) {
-            g.fill(x + 1, y + 1, x + 1 + filled, y + 5, color);
-            g.fill(x + 1, y + 1, x + 1 + filled, y + 2, 0x55ffffff);
-        }
+        UiKit.meter(g, x + 1, y + 1, w - 2, 4, value, UiKit.mix(color, 0xff000000, 0.35f), color, 20);
     }
 
     @Override
     public void render(GuiGraphics g, int mx, int my, float partial) {
-        g.fill(0, 0, width, height, 0x70000000);
+        g.fillGradient(0, 0, width, height, 0xa0050712, 0x60050712);
         int x = left();
         int y = top();
         var state = PhoneClientState.get();
@@ -828,35 +813,11 @@ public final class PhoneScreen extends Screen {
         int[] skinRim = {0xff6e7ba8, 0xffd946ef, 0xfff4a8b8, 0xff38bdf8, 0xff22c55e};
         int sk = Math.floorMod(ex.phoneSkin(), skinTop.length);
 
-        // Корпус
-        rr(g, x - 6, y - 5, x + PW + 6, y + PH + 6, 0x66000000);
-        rr(g, x - 3, y - 3, x + PW + 3, y + PH + 3, 0xff0b0d16);
-        rr(g, x - 2, y - 2, x + PW + 2, y + PH + 2, skinRim[sk]);
-        rr(g, x - 1, y - 1, x + PW + 1, y + PH + 1, 0xff080b14);
-        g.fillGradient(x + 3, y + 3, x + PW - 3, y + PH - 3, skinTop[sk], skinBot[sk]);
-        // Остров и индикатор «домой»
-        rr(g, x + PW / 2 - 26, y + 5, x + PW / 2 + 26, y + 15, 0xff05070e);
-        g.fill(x + PW / 2 + 15, y + 8, x + PW / 2 + 19, y + 12, 0xff1e3a5f);
-        g.fill(x + PW / 2 - 34, y + PH - 9, x + PW / 2 + 34, y + PH - 7, page.equals("home") ? 0x44ffffff : 0xccffffff);
-
-        // Строка состояния
         Minecraft mc = Minecraft.getInstance();
+        UiKit.phoneBody(g, x, y, PW, PH, skinRim[sk], skinTop[sk], skinBot[sk], page.equals("home"));
         long dayTime = mc.level == null ? 0L : (mc.level.getDayTime() + 6000L) % 24000L;
         String clock = String.format("%02d:%02d", (int) (dayTime / 1000L), (int) ((dayTime % 1000L) * 60L / 1000L));
-        g.drawString(font, clock, x + 12, y + 6, 0xffeef6ff, true);
-        int sigX = x + PW - 64;
-        for (int b = 0; b < 4; b++) {
-            int bh = 2 + b * 2;
-            g.fill(sigX + b * 3, y + 14 - bh, sigX + b * 3 + 2, y + 14, 0xff93f5ff);
-        }
-        int bat = Math.clamp(ex.battery(), 0, 100);
-        int batCol = bat <= 0 ? 0xffff3856 : ex.charging() ? 0xff36f0a5 : bat <= 20 ? 0xffffc848 : 0xff52f59d;
-        int bx = x + PW - 46, by = y + 6;
-        g.fill(bx, by, bx + 18, by + 8, 0xff2a324a);
-        g.fill(bx + 18, by + 2, bx + 20, by + 6, 0xff7f8aa8);
-        int fillW = Math.max(0, Math.round(16f * bat / 100f));
-        if (fillW > 0) g.fill(bx + 1, by + 1, bx + 1 + fillW, by + 7, batCol);
-        g.drawString(font, bat + "%", bx + 22, y + 6, batCol, false);
+        UiKit.statusBar(g, font, x, y, PW, clock, Math.clamp(ex.battery(), 0, 100), ex.charging());
 
         if (ex.detoxLockSeconds() > 0) {
             g.drawCenteredString(font, "СЕЙФ ЦИФРОВОГО ДЕТОКСА", x + PW / 2, y + 92, 0xff5ef5ff);
@@ -876,7 +837,7 @@ public final class PhoneScreen extends Screen {
         }
         if (ex.mathCallActive()) {
             boolean ring = mc.player != null && (mc.player.tickCount / 4 & 1) == 0;
-            rr(g, x + 12, y + 38, x + PW - 12, y + 120, 0xaa1a1228);
+            UiKit.panel(g, x + 12, y + 38, x + PW - 12, y + 120, ring ? 0xffff4757 : 0xffffa502);
             g.fill(x + 14, y + 38, x + PW - 14, y + 40, ring ? 0xffff4757 : 0xffffa502);
             g.drawCenteredString(font, "ВХОДЯЩИЙ ЗВОНОК · РЕПЕТИТОР", x + PW / 2, y + 45, ring ? 0xffff8899 : 0xffffd166);
             g.drawCenteredString(font, ex.mathTutorName() + " (" + ex.mathTimeLeft() + " с)", x + PW / 2, y + 58, 0xff7ef7ff);
@@ -891,23 +852,24 @@ public final class PhoneScreen extends Screen {
     }
 
     private void renderHome(GuiGraphics g, int x, int y, PhoneNetwork.State state, PhoneNetwork.ExtraState ex, Minecraft mc) {
-        // Карточка показателей
-        rr(g, x + 10, y + 20, x + PW - 10, y + 68, 0x99090e1c);
+        // Карточка показателей (DF UI 3.0)
+        UiKit.panel(g, x + 10, y + 20, x + PW - 10, y + 68, UiKit.VIOLET);
         boolean known = state.dopamine() >= 0;
         String dopLabel = state.sugarVision() ? "Счастье" : "Дофамин";
         g.drawString(font, dopLabel, x + 16, y + 25, 0xff9ef7ff, false);
-        bar(g, x + 70, y + 26, 80, known ? state.dopamine() : 0, 0xff9b5cff);
+        bar(g, x + 80, y + 26, 70, known ? state.dopamine() : 0, 0xff9b5cff);
         g.drawString(font, known ? state.dopamine() + "%" : "?", x + 156, y + 25, 0xffe6dcff, false);
         g.drawString(font, "Зависимость", x + 16, y + 37, 0xffffb3a8, false);
-        bar(g, x + 70, y + 38, 80, ex.addiction(), 0xffff5a4a);
+        bar(g, x + 80, y + 38, 70, ex.addiction(), 0xffff5a4a);
         g.drawString(font, ex.addiction() + "%", x + 156, y + 37, 0xffffd5cf, false);
         String coins = state.hypeCoins() + " ДК";
-        g.drawString(font, "Дофаминовые койны", x + 16, y + 52, 0xffc9d6ee, false);
-        g.drawString(font, coins, x + PW - 16 - font.width(coins), y + 52, 0xffffe066, false);
+        UiKit.bitmap(g, x + 16, y + 52, UiKit.COIN, UiKit.GOLD);
+        g.drawString(font, "Дофаминовые койны", x + 27, y + 53, 0xffc9d6ee, false);
+        UiKit.chip(g, font, x + PW - 16 - font.width(coins) - 8, y + 50, coins, 0xff3a2d0c, UiKit.GOLD);
 
         if (ex.notifId() > 0) {
-            rr(g, x + 10, y + 70, x + PW - 10, y + 113, 0xcc162244);
-            g.fill(x + 12, y + 72, x + 15, y + 111, 0xff36d7f4);
+            UiKit.panel(g, x + 10, y + 70, x + PW - 10, y + 113, 0xff36d7f4);
+            g.fill(x + 13, y + 73, x + 15, y + 110, 0xff36d7f4);
             g.drawString(font, "Сообщение: " + ex.notifSender(), x + 20, y + 74, 0xff8df5ff, true);
             String snip = ex.notifText();
             while (snip.length() > 3 && font.width(snip) > PW - 40) snip = snip.substring(0, snip.length() - 2) + "…";
@@ -924,17 +886,15 @@ public final class PhoneScreen extends Screen {
 
     private void renderPage(GuiGraphics g, int x, int y, PhoneNetwork.State state, PhoneNetwork.ExtraState ex, int sk) {
         int acc = accentFor(page);
-        g.drawCenteredString(font, Component.literal(pageTitle()).withStyle(ChatFormatting.BOLD), x + PW / 2, y + 26, 0xffa9fff2);
         String coins = state.hypeCoins() + " ДК";
-        g.drawString(font, coins, x + PW - 14 - font.width(coins), y + 26, 0xffffe066, false);
-        g.fill(x + 12, y + 41, x + PW - 12, y + 42, withAlpha(acc, 0x99));
+        UiKit.pageHeader(g, font, x, y, PW, pageTitle(), coins, acc);
 
         if (page.equals("group") || page.equals("octopus")) {
             boolean octopus = page.equals("octopus");
             boolean group = page.equals("group");
             if (group) g.drawString(font, "До +25 дофамина за сообщение", x + 14, y + 47, 0xffffa8e8, false);
             int boxTop = group ? y + 58 : y + 50;
-            rr(g, x + 12, boxTop, x + PW - 12, boxTop + (group ? 86 : 84), 0xcc121d32);
+            UiKit.panel(g, x + 12, boxTop, x + PW - 12, boxTop + (group ? 86 : 84), octopus ? 0xff38e7bd : 0xffff4f9a);
             String conversation = octopus ? state.octopusChat().replace("ОКТОПУС:", "OCTOPUS:") : state.doubleWhopperChat();
             var styled = Component.empty();
             for (String entry : conversation.split("\n", -1)) {
@@ -1000,8 +960,8 @@ public final class PhoneScreen extends Screen {
         }
         if (isPickerPage()) renderUpgraderInfo(g, x, y);
         if (statusPanelVisible()) {
-            rr(g, x + 12, y + 228, x + PW - 12, y + 264, 0xcc10172d);
-            g.fill(x + 12, y + 230, x + 14, y + 262, 0xfff782d1);
+            UiKit.panel(g, x + 12, y + 228, x + PW - 12, y + 264, 0xfff782d1);
+            g.fill(x + 14, y + 231, x + 16, y + 261, 0xfff782d1);
             var lines = font.split(Component.literal(state.status().replace(PhoneUpgrader.WIN_TAG, "").replace(PhoneUpgrader.LOSE_TAG, "").replace("ОКТОПУСА", "OCTOPUS").replace("ОКТОПУС", "OCTOPUS")), PW - 62);
             for (int i = 0; i < Math.min(3, lines.size()); i++)
                 g.drawString(font, lines.get(i), x + 18, y + 232 + i * 10, 0xffffd5ee, false);
@@ -1041,11 +1001,11 @@ public final class PhoneScreen extends Screen {
             float frac = pos - (float) Math.floor(pos);
             int cx0 = center - cell / 2 + Math.round((i - frac) * cell);
             int mult = REEL[Math.floorMod(index, REEL.length)];
-            g.fill(cx0 + 1, ry + 1, cx0 + cell - 1, ry + h - 1, reelColor(mult));
+            g.fillGradient(cx0 + 1, ry + 1, cx0 + cell - 1, ry + h - 1, UiKit.mix(reelColor(mult), 0xffffffff, 0.22f), reelColor(mult));
             g.drawCenteredString(font, mult == 0 ? "0" : "x" + mult, cx0 + cell / 2, ry + 4, 0xffffffff);
         }
         g.disableScissor();
-        g.fill(center - 1, ry - 2, center + 1, ry + h + 2, 0xffffe066);
+        UiKit.reelPointer(g, center, ry, h);
 
         String line;
         int color;
