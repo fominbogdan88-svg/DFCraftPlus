@@ -64,8 +64,8 @@ jobs:
             exit 1
           fi
           echo '::notice::Сервер загрузил мир (Done) и был остановлен без фатальных ошибок.'
-      - name: Upload server log
-        if: always()
+      - name: Upload server log (только при падении)
+        if: failure()
         uses: actions/upload-artifact@v4
         with:
           name: server-startup-log
