@@ -123,6 +123,7 @@ public final class MamoService {
             say(player, "Мамо сейчас не может поговорить с вами.");
             return;
         }
+        NpcDialogGate.begin(player, "mamo");
         if (state.getBoolean(DfKeys.MAMO_PUNISHED)) {
             say(player, "Мамо: извинись " + Math.max(1, state.getInt(DfKeys.MAMO_APOLOGIES_REQUIRED_CURRENT) -
                 state.getInt(DfKeys.MAMO_APOLOGIES_SINCE_VIOLATION)) + " раз(а) — ПКМ или /mamo apologize.");
@@ -171,6 +172,8 @@ public final class MamoService {
         state.putInt(DfKeys.MAMO_TASK_INDEX, index);
         state.putInt(DfKeys.MAMO_TASK_SECONDS, TASK_DURATION_SECONDS);
         state.putBoolean(DfKeys.MAMO_TASK_ACTIVE, true);
+        LOGGER.info("[Mamo] task issued: player={} index={} seconds={}",
+            player.getGameProfile().getName(), index, TASK_DURATION_SECONDS);
         say(player, "Мамо: принеси " + TASKS.get(index).description() +
             " за 5 минут. Вернись ко мне и нажми ПКМ. Отказ: /mamo refuse.");
     }
@@ -185,6 +188,8 @@ public final class MamoService {
         int index = Math.clamp(state.getInt(DfKeys.MAMO_TASK_INDEX), 0, TASKS.size() - 1);
         Task task = TASKS.get(index);
         if (count(player, task.item()) < task.amount()) {
+            LOGGER.warn("[Mamo] hand-in refused: player={} reason=missing {} (have {})",
+                player.getGameProfile().getName(), task.description(), count(player, task.item()));
             say(player, "Мамо ждёт " + task.description() + ". Осталось " + state.getInt(DfKeys.MAMO_TASK_SECONDS) + " с.");
             return;
         }
@@ -194,6 +199,8 @@ public final class MamoService {
         state.putInt(DfKeys.MAMO_COMPLETED_TASKS, state.getInt(DfKeys.MAMO_COMPLETED_TASKS) + 1);
         player.getInventory().setChanged();
         player.inventoryMenu.broadcastChanges();
+        LOGGER.info("[Mamo] task handed in: player={} index={} reward={}",
+            player.getGameProfile().getName(), index, task.description());
         say(player, "Мамо: задание выполнено. Спасибо. Новое задание можно получить при следующем визите или командой /mamo task.");
     }
 
@@ -405,7 +412,8 @@ public final class MamoService {
         return 1;
     }
 
+    /** Реплики Мамо идут через шлюз: квестовые сообщения не глушатся никогда (B2/B5). */
     private static void say(ServerPlayer player, String text) {
-        player.sendSystemMessage(Component.literal(text));
+        NpcDialogGate.say(player, "mamo", Component.literal(text), true);
     }
 }
