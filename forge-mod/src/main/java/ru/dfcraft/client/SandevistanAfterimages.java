@@ -5,6 +5,9 @@ import com.mojang.blaze3d.vertex.VertexConsumer;
 import com.mojang.math.Axis;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.model.EntityModel;
+import net.minecraft.client.renderer.MultiBufferSource;
+import net.minecraft.client.renderer.entity.EntityRenderer;
+import net.minecraft.client.renderer.entity.LivingEntityRenderer;
 import net.minecraft.client.renderer.RenderType;
 import net.minecraft.client.renderer.texture.OverlayTexture;
 import net.minecraft.resources.ResourceLocation;
@@ -13,7 +16,7 @@ import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.player.Player;
 import net.minecraftforge.api.distmarker.Dist;
-import net.minecraftforge.client.event.RenderLivingEvent;
+import net.minecraftforge.client.event.RenderLevelStageEvent;
 import net.minecraftforge.event.TickEvent;
 import net.minecraftforge.eventbus.api.SubscribeEvent;
 import net.minecraftforge.fml.common.Mod;
@@ -31,8 +34,11 @@ import java.util.UUID;
  * который за ~16 тиков меняет цвет с синего на сине-зелёный (морская волна) и растворяется,
  * окружённый мягким светящимся ореолом. В остановленном мире след остаётся на месте — весь мир
  * замер, а силуэты тянутся за бегущим.
- * Рисуется внутри RenderLivingEvent.Post — отдельные сущности не создаются, сеть не нужна.
- * Работает для всех игроков в зоне видимости и для Батька. От первого лица свой силуэт не виден (как и сам игрок).
+ * Патч P7: раньше силуэты рисовались ВНУТРИ RenderLivingEvent.Post владельца. От первого лица сам игрок не
+ * рендерится вообще, поэтому событие не приходило и остаточных изображений не было видно НИКОМУ (ни ему, ни
+ * по ощущениям — «след не остаётся»). Теперь силуэты рисуются отдельно, на стадии AFTER_ENTITIES
+ * (RenderLevelStageEvent), от любого лица, для всех игроков со Сандевистаном и для Батька.
+ * Отдельные сущности не создаются, сеть не нужна.
  */
 @Mod.EventBusSubscriber(modid = DFcraft.ID, value = Dist.CLIENT)
 public final class SandevistanAfterimages {
@@ -43,11 +49,13 @@ public final class SandevistanAfterimages {
     private static final ResourceLocation WHITE =
             ResourceLocation.fromNamespaceAndPath(DFcraft.ID, "textures/misc/white.png");
 
-    private record Ghost(UUID owner, long born, double x, double y, double z, float bodyYaw,
+    private record Ghost(LivingEntity entity, long born, double x, double y, double z, float bodyYaw,
                          float limbSwing, float limbSpeed, float age, float headYaw, float headPitch) {
     }
 
     private static final List<Ghost> GHOSTS = new ArrayList<>();
+    /** Время последнего клиентского тика — для плавного (дробного) затухания между тиками. */
+    private static long lastTickNanos = System.nanoTime();
 
     private SandevistanAfterimages() {
     }
@@ -71,6 +79,7 @@ public final class SandevistanAfterimages {
     @SubscribeEvent
     public static void onClientTick(TickEvent.ClientTickEvent.Post event) {
         Minecraft mc = Minecraft.getInstance();
+        lastTickNanos = System.nanoTime();
         if (mc.level == null || mc.isPaused()) {
             GHOSTS.clear();
             return;
@@ -88,78 +97,89 @@ public final class SandevistanAfterimages {
             if (dx * dx + dz * dz < 0.0064) {
                 continue; // стоит на месте — не оставляем «слипшихся» силуэтов
             }
-            GHOSTS.add(new Ghost(p.getUUID(), now, p.getX(), p.getY(), p.getZ(), p.yBodyRot,
+            GHOSTS.add(new Ghost(p, now, p.getX(), p.getY(), p.getZ(), p.yBodyRot,
                     p.walkAnimation.position(), p.walkAnimation.speed(), p.tickCount,
                     Mth.wrapDegrees(p.yHeadRot - p.yBodyRot), p.getXRot()));
         }
     }
 
     @SubscribeEvent
-    public static void onRenderLivingPost(RenderLivingEvent.Post<?, ?> event) {
-        drawGhosts(event);
+    public static void onRenderLevel(RenderLevelStageEvent event) {
+        if (event.getStage() != RenderLevelStageEvent.Stage.AFTER_ENTITIES || GHOSTS.isEmpty()) {
+            return;
+        }
+        Minecraft mc = Minecraft.getInstance();
+        if (mc.level == null) {
+            return;
+        }
+        try {
+            drawAll(event, mc);
+        } catch (RuntimeException ex) {
+            // след — чисто визуальный; никогда не роняем кадр
+            GHOSTS.clear();
+            com.mojang.logging.LogUtils.getLogger().error("Sandevistan afterimages failed", ex);
+        }
     }
 
-    private static <T extends LivingEntity, M extends EntityModel<T>> void drawGhosts(RenderLivingEvent.Post<T, M> event) {
-        if (GHOSTS.isEmpty()) {
-            return;
-        }
-        @SuppressWarnings("unchecked")
-        T entity = (T) event.getEntity();
-        Minecraft mc = Minecraft.getInstance();
-        if (mc.level == null || !(entity instanceof Player || entity instanceof NazarEntity)) {
-            return;
-        }
-        float partial = event.getPartialTick();
-        double px = Mth.lerp(partial, entity.xo, entity.getX());
-        double py = Mth.lerp(partial, entity.yo, entity.getY());
-        double pz = Mth.lerp(partial, entity.zo, entity.getZ());
-        float now = mc.level.getGameTime() + partial;
-        M model = event.getRenderer().getModel();
+    private static void drawAll(RenderLevelStageEvent event, Minecraft mc) {
         PoseStack pose = event.getPoseStack();
-        float scale = ghostScale(entity);
-
+        var cam = event.getCamera().getPosition();
+        MultiBufferSource.BufferSource buffers = mc.renderBuffers().bufferSource();
+        RenderType type = RenderType.entityTranslucent(WHITE);
+        float frac = Mth.clamp((System.nanoTime() - lastTickNanos) / 50_000_000.0F, 0.0F, 1.0F);
+        float now = mc.level.getGameTime() + frac;
         for (Ghost g : GHOSTS) {
-            if (!g.owner().equals(entity.getUUID())) {
-                continue;
-            }
             float life = (now - g.born()) / LIFE_TICKS;
-            if (life >= 1.0F) {
+            if (life >= 1.0F || life < 0.0F) {
                 continue;
             }
-            // Силуэты рядом с камерой закрывают обзор — не рисуем их вовсе.
-            var cam = mc.gameRenderer.getMainCamera().getPosition();
             double cdx = g.x() - cam.x, cdy = g.y() + 0.9 - cam.y, cdz = g.z() - cam.z;
-            if (cdx * cdx + cdy * cdy + cdz * cdz < 6.25) {
+            if (cdx * cdx + cdy * cdy + cdz * cdz < 3.24) {
+                continue; // силуэты вплотную к камере закрывают обзор
+            }
+            EntityRenderer<?> renderer = mc.getEntityRenderDispatcher().getRenderer(g.entity());
+            if (!(renderer instanceof LivingEntityRenderer<?, ?> living)) {
                 continue;
             }
-            // Синий (0x2E9BFF) -> сине-зелёный (0x25FFB4), светящийся (полная яркость, без затенения).
-            int r = (int) Mth.lerp(life, 0x2E, 0x25);
-            int gr = (int) Mth.lerp(life, 0x9B, 0xFF);
-            int b = (int) Mth.lerp(life, 0xFF, 0xB4);
-            float fade = (1.0F - life) * (1.0F - life);
-            int a = (int) (125 * fade);
-            int color = (a << 24) | (r << 16) | (gr << 8) | b;
-            int haloColor = ((int) (55 * fade) << 24) | (r << 16) | (gr << 8) | b;
-
-            pose.pushPose();
-            pose.translate(g.x() - px, g.y() - py, g.z() - pz);
-            // Те же преобразования, что в LivingEntityRenderer.render().
-            pose.mulPose(Axis.YP.rotationDegrees(180.0F - g.bodyYaw()));
-            pose.scale(-1.0F, -1.0F, 1.0F);
-            pose.scale(scale, scale, scale);
-            pose.translate(0.0F, -1.501F, 0.0F);
-            model.setupAnim(entity, g.limbSwing(), g.limbSpeed(), g.age(), g.headYaw(), g.headPitch());
-            VertexConsumer vc = event.getMultiBufferSource().getBuffer(RenderType.entityTranslucent(WHITE));
-            model.renderToBuffer(pose, vc, 0xF000F0, OverlayTexture.NO_OVERLAY, color);
-            // Мягкий ореол: тот же силуэт чуть крупнее и почти прозрачный — даёт эффект свечения.
-            pose.pushPose();
-            pose.translate(0.0F, 1.501F, 0.0F);
-            pose.scale(1.09F, 1.06F, 1.09F);
-            pose.translate(0.0F, -1.501F, 0.0F);
-            model.renderToBuffer(pose, vc, 0xF000F0, OverlayTexture.NO_OVERLAY, haloColor);
-            pose.popPose();
-            pose.popPose();
+            drawGhost(living, g, life, pose, buffers.getBuffer(type), cdx, g.y() - cam.y, cdz);
         }
+        buffers.endBatch(type);
+    }
+
+    @SuppressWarnings({"unchecked", "rawtypes"})
+    private static void drawGhost(LivingEntityRenderer living, Ghost g, float life, PoseStack pose,
+                                  VertexConsumer vc, double ox, double oy, double oz) {
+        EntityModel model = living.getModel();
+        model.attackTime = 0.0F;
+        model.riding = false;
+        model.young = false;
+        LivingEntity entity = g.entity();
+        float scale = ghostScale(entity);
+        // Синий (0x2E9BFF) -> сине-зелёный (0x25FFB4), светящийся (полная яркость, без затенения).
+        int r = (int) Mth.lerp(life, 0x2E, 0x25);
+        int gr = (int) Mth.lerp(life, 0x9B, 0xFF);
+        int b = (int) Mth.lerp(life, 0xFF, 0xB4);
+        float fade = (1.0F - life) * (1.0F - life);
+        int color = ((int) (125 * fade) << 24) | (r << 16) | (gr << 8) | b;
+        int haloColor = ((int) (55 * fade) << 24) | (r << 16) | (gr << 8) | b;
+
+        pose.pushPose();
+        pose.translate(ox, oy, oz);
+        // Те же преобразования, что в LivingEntityRenderer.render().
+        pose.mulPose(Axis.YP.rotationDegrees(180.0F - g.bodyYaw()));
+        pose.scale(-1.0F, -1.0F, 1.0F);
+        pose.scale(scale, scale, scale);
+        pose.translate(0.0F, -1.501F, 0.0F);
+        model.setupAnim(entity, g.limbSwing(), g.limbSpeed(), g.age(), g.headYaw(), g.headPitch());
+        model.renderToBuffer(pose, vc, 0xF000F0, OverlayTexture.NO_OVERLAY, color);
+        // Мягкий ореол: тот же силуэт чуть крупнее и почти прозрачный — эффект свечения.
+        pose.pushPose();
+        pose.translate(0.0F, 1.501F, 0.0F);
+        pose.scale(1.09F, 1.06F, 1.09F);
+        pose.translate(0.0F, -1.501F, 0.0F);
+        model.renderToBuffer(pose, vc, 0xF000F0, OverlayTexture.NO_OVERLAY, haloColor);
+        pose.popPose();
+        pose.popPose();
     }
 
     public static void clear() {
