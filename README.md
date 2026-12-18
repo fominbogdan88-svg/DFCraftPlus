@@ -50,6 +50,8 @@ cd forge-mod
 
 ## Документы
 
+- [docs/CONSTITUTION.md](docs/CONSTITUTION.md) — **конституция проекта**: инварианты, все системы,
+  правила, что и как должно работать.
 - [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) — карта кода и правила.
 - [docs/MECHANICS.md](docs/MECHANICS.md) — как работают механики сейчас.
 - [docs/BALANCE.md](docs/BALANCE.md) — параметры конфига.
