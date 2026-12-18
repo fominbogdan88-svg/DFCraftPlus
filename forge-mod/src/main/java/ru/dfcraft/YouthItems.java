@@ -109,6 +109,12 @@ public final class YouthItems {
             super(material, Type.BOOTS, props);
         }
 
+        /** Носимая 3D-модель кроссовок вместо ванильных сапог (клиентская часть вынесена в отдельный класс). */
+        @Override
+        public void initializeClient(java.util.function.Consumer<net.minecraftforge.client.extensions.common.IClientItemExtensions> consumer) {
+            consumer.accept(ru.dfcraft.client.SneakerClientExtension.INSTANCE);
+        }
+
         @Override public void appendHoverText(ItemStack stack, TooltipContext ctx, List<Component> tip, TooltipFlag flag) {
             tip.add(Component.translatable("item.dfcraft.cyber_sneakers.tooltip").withStyle(ChatFormatting.AQUA));
         }

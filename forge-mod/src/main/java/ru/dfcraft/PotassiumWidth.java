@@ -38,7 +38,8 @@ public final class PotassiumWidth {
     }
 
     public static void syncDimensions(Player player, int potassiumMg) {
-        EntityDimensions base = player.getDimensions(player.getPose()).scale((float) player.getScale());
+        // LivingEntity#getDimensions already applies the SCALE attribute; scaling again squared it.
+        EntityDimensions base = player.getDimensions(player.getPose());
         // Fat mode widens the hitbox by up to 25% on top of the potassium width, so the belly has room.
         double widthScale = NutritionSystem.potassiumWidthScale(potassiumMg)
             * NutritionSystem.fatHitboxScale(potassiumMg);

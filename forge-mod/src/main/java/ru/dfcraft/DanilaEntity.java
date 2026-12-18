@@ -14,6 +14,7 @@ import net.minecraft.world.InteractionResult;
 import net.minecraft.world.damagesource.DamageSource;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.EntityType;
+import net.minecraft.world.entity.Mob;
 import net.minecraft.world.entity.PathfinderMob;
 import net.minecraft.world.entity.ai.attributes.AttributeSupplier;
 import net.minecraft.world.entity.ai.attributes.Attributes;
@@ -38,9 +39,14 @@ public class DanilaEntity extends PathfinderMob {
     }
 
     public static AttributeSupplier.Builder attributes() {
-        return AttributeSupplier.builder()
+        // ВЫЛЕТ ПРИ ВЫЗОВЕ ДАНИЛА: раньше тут был пустой AttributeSupplier.builder() без FOLLOW_RANGE.
+        // PathfinderMob при создании навигации читает generic.follow_range и падает с
+        // IllegalArgumentException("Can't find attribute minecraft:generic.follow_range").
+        // Mob.createMobAttributes() добавляет follow_range и остальные базовые атрибуты мобов.
+        return Mob.createMobAttributes()
                 .add(Attributes.MAX_HEALTH, 20.0D)
-                .add(Attributes.MOVEMENT_SPEED, 0.0D);
+                .add(Attributes.MOVEMENT_SPEED, 0.0D)
+                .add(Attributes.FOLLOW_RANGE, 16.0D);
     }
 
     @Override

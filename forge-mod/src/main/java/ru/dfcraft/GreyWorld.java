@@ -72,9 +72,20 @@ public final class GreyWorld {
         }
     }
 
+    /** Невидимые источники света над площадкой: спавн больше не тонет в чёрной пустоте. */
+    private static void lightSpawn(ServerLevel grey, BlockPos spawn) {
+        var light = Blocks.LIGHT.defaultBlockState();
+        for (int dx : new int[]{-3, 0, 3}) {
+            for (int dz : new int[]{-3, 0, 3}) {
+                grey.setBlockAndUpdate(spawn.offset(dx, 3, dz), light);
+            }
+        }
+    }
+
     private static boolean teleportToSpawn(ServerPlayer p, ServerLevel grey) {
         BlockPos spawn = spawnPos(p);
         ensureSpawnPlatform(grey, spawn);
+        lightSpawn(grey, spawn);
         return p.teleportTo(grey, spawn.getX() + .5, SPAWN_Y, spawn.getZ() + .5, Set.of(), SPAWN_YAW, 0.0F);
     }
 
@@ -84,7 +95,10 @@ public final class GreyWorld {
             level.setBlockAndUpdate(pos(player, x, 64, z), Blocks.GRAY_CONCRETE.defaultBlockState());
             for (int y = 65; y <= 67; y++) level.setBlockAndUpdate(pos(player, x, y, z), Blocks.AIR.defaultBlockState());
         }
-        for (int x : LECTERN_X) level.setBlockAndUpdate(pos(player, x, 65, 4), Blocks.LECTERN.defaultBlockState());
+        for (int x : LECTERN_X) {
+            level.setBlockAndUpdate(pos(player, x, 65, 4), Blocks.LECTERN.defaultBlockState());
+            level.setBlockAndUpdate(pos(player, x, 68, 4), Blocks.LIGHT.defaultBlockState());
+        }
         int[] pool = new int[RussianTrial.count()];
         for (int i = 0; i < pool.length; i++) pool[i] = i;
         for (int i = 0; i < 3; i++) {
@@ -164,7 +178,7 @@ public final class GreyWorld {
         return false;
     }
 
-    private static void enter(ServerPlayer p, CompoundTag state) {
+    static void enter(ServerPlayer p, CompoundTag state) {
         PlotAllocator.note(p.getUUID());
         ServerLevel grey = p.getServer().getLevel(DIMENSION);
         if (grey == null) return;
@@ -245,7 +259,7 @@ public final class GreyWorld {
         closeTrialForBargain(p);
         PhoneNetwork.sync(p);
         PhoneNetwork.startDiAftermath(p, 200);
-        say(p, "Вы ударили Ди и вернулись. Мир навсегда серый и без музыки; дофамин дают товары и заряд OCTOPUS, а также сообщения в группе «дабл воперр».");
+        say(p, "Вы ударили Ди и вернулись. Мир навсегда серый и без музыки; дофамин дают товары и заряд OCTOPUS, а также сообщения в группе «Дабл Воппер».");
         ChatService.storyOctopus(p, "Мы видели, что произошло. Теперь вокруг всё кажется пустым? Не переживай. У нас есть то, что тебе нужно.");
         return true;
     }
@@ -297,6 +311,14 @@ public final class GreyWorld {
                 if (StringArgumentType.getString(c, "confirm").equals("yes")) exit(p, DFcraft.state(p));
                 return 1;
             })));
+        event.getDispatcher().register(Commands.literal("di_invite")
+            .then(Commands.argument("choice", StringArgumentType.word()).executes(c -> {
+                ServerPlayer p = c.getSource().getPlayerOrException();
+                String choice = StringArgumentType.getString(c, "choice");
+                if (choice.equals("accept")) return DiInvite.respond(p, true);
+                if (choice.equals("decline")) return DiInvite.respond(p, false);
+                return 0;
+            })));
         event.getDispatcher().register(Commands.literal("di_answer")
             .then(Commands.argument("choice", StringArgumentType.word()).executes(c ->
                 answer(c.getSource().getPlayerOrException(), StringArgumentType.getString(c, "choice")))));
@@ -318,6 +340,8 @@ public final class GreyWorld {
             if (p.tickCount % 20 != 0) return;
             int protection = s.getInt(DfKeys.DI_PROTECTION);
             if (protection > 0) s.putInt(DfKeys.DI_PROTECTION, protection - 1);
+            // Повторное падение дофамина: Ди зовёт с собой кнопками в чате; отказ — навсегда.
+            if (DiInvite.tick(p, s)) return;
             // Hitting Di is an irreversible ending; never start another transfer for this player.
             if (s.getBoolean(DfKeys.FREEDOM) || s.getBoolean(DfKeys.DI_BARGAIN)) {
                 s.putInt(DfKeys.DI_GLIMPSE, 0); s.putInt(DfKeys.DI_COUNTDOWN, 0); return;

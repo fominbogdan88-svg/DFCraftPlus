@@ -15,6 +15,7 @@ public final class DiEntity extends PathfinderMob {
     private UUID watchedPlayer;
     private boolean approaching;
     private int lifetime = 50;
+    private boolean inviting;
 
     public DiEntity(EntityType<? extends PathfinderMob> type, Level level) {
         super(type, level);
@@ -29,6 +30,18 @@ public final class DiEntity extends PathfinderMob {
         setNoAi(!approaching);
     }
 
+    /** Di stands right in front of the player and waits for the answer to the chat invitation. */
+    void configureInvite(ServerPlayer player) {
+        watchedPlayer = player.getUUID();
+        approaching = false;
+        inviting = true;
+        lifetime = DiInvite.INVITE_TICKS + 40;
+        setNoAi(true);
+        setPersistenceRequired();
+    }
+
+    boolean isInviting() { return inviting; }
+
     @Override public boolean hurt(DamageSource source, float amount) {
         if (amount > 0 && source.getEntity() instanceof ServerPlayer player &&
             player.getUUID().equals(watchedPlayer) && GreyWorld.inside(player) && GreyWorld.strikeDi(player)) {
@@ -42,6 +55,14 @@ public final class DiEntity extends PathfinderMob {
         super.tick();
         if (!(level() instanceof ServerLevel server)) return;
         if (tickCount >= lifetime) { discard(); return; }
+        if (inviting) {
+            ServerPlayer target = watchedPlayer == null ? null : server.getServer().getPlayerList().getPlayer(watchedPlayer);
+            if (target == null || target.level() != level() || !target.isAlive()) { discard(); return; }
+            getLookControl().setLookAt(target, 60.0f, 60.0f);
+            setYRot((float)(Math.atan2(target.getZ() - getZ(), target.getX() - getX()) * 180.0 / Math.PI) - 90.0f);
+            setYHeadRot(getYRot());
+            return;
+        }
         // Do not push, trap, or damage players: vanish when anyone gets too close.
         if (!level().dimension().equals(GreyWorld.DIMENSION)) for (ServerPlayer player : server.players()) {
             if (!player.isSpectator() && player.isAlive() && distanceToSqr(player) < 9.0) {

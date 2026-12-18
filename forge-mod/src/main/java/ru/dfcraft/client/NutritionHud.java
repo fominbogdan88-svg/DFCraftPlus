@@ -33,9 +33,12 @@ public final class NutritionHud {
             graphics.fill(px, py, px + pw, py + 14, 0xd0101626);
             graphics.drawCenteredString(mc.font, prompt, width / 2, py + 3, 0xffffe599);
         }
-        drawPixelMeter(graphics, mc, 6, 6, "K\u207A", state.potassiumMg(), NutritionSystem.MAX_POTASSIUM_MG,
+        // Правый нижний угол: верхний левый занят миникартой (Xaero), верхний правый — иконками других модов.
+        int meterX = width - (METER_WIDTH + 44);
+        int meterY = height - 40;
+        drawPixelMeter(graphics, mc, meterX, meterY, "K\u207A", state.potassiumMg(), NutritionSystem.MAX_POTASSIUM_MG,
             0xff53d7e8, 0xff1f6d7a);
-        drawPixelMeter(graphics, mc, 6, 20, "Б", state.proteinGrams(), NutritionSystem.MAX_PROTEIN_GRAMS,
+        drawPixelMeter(graphics, mc, meterX, meterY + 14, "Б", state.proteinGrams(), NutritionSystem.MAX_PROTEIN_GRAMS,
             0xffffbd58, 0xff7a5a1f);
     }
 
