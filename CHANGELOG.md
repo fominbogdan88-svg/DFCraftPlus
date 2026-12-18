@@ -4,6 +4,43 @@
 `[CI]` — зелёная сборка GitHub Actions, `[игра]` — проверено запуском игры (в песочнице игры нет,
 поэтому `[игра]` появляется только после проверки человеком).
 
+## PR «Данил, самокат, Мамо→Батёк, скрытый доступ» (после PR #9)
+
+- **H01** Данил уходит после сделки: `leaveTicks`/`startLeaving`/`isLeaving`/`vanishSoftly` (облако,
+  `HAPPY_VILLAGER`, тихий `AMETHYST_BLOCK_CHIME`), после выдачи подика `setBrewing(false)` +
+  синхронизация инвентаря + `startLeaving(60)`, «Мне уже пора» на повторный ПКМ; 4 минуты без
+  торговли — `startLeaving(40)` вместо мгновенного `discard()`. `mobInteract` реагирует только на
+  главную руку (клиент → `SUCCESS`, сервер → `CONSUME`), поэтому второй пакет от левой руки больше не
+  повторяет сделку. `[CI]`
+- **H02** Убраны телепорт каждые 6 с и страшные звуки: условие «стоит на месте» удалено (осталось
+  только «игрок дальше 40 блоков»), `ZOMBIE_VILLAGER_CONVERTED` заменён на `AMETHYST_BLOCK_CHIME` +
+  `VILLAGER_YES` + облако частиц, зацикленный звук в `rideTick` удалён. `[CI]`
+- **H03** Самокат: ПКМ по свободному — подобрать (в инвентарь, иначе дроп, `ITEM_PICKUP`, `discard()`),
+  Shift+ПКМ — сесть, занятый самокат отвечает `PASS`, только главная рука; подсказка обновлена в
+  `ru_ru` и `en_us`. `[CI]`
+- **H04** Мамо→Батёк: вызов босса идёт как `automatic` (арена молчит, без рассылки остальным игрокам),
+  креатив больше не блокирует принудительный вызов (`creativeBlocks = isCreative && !testing && !forcedByMamo`),
+  `NazarArena.hostBusy()` + удаление зависших `NazarEntity`, в `MamoService` try/catch с `LOGGER.error`,
+  повтор через `MAMO_BOSS_RETRY_SECONDS=15` со счётчиком `MAMO_BOSS_ATTEMPTS` (одна строка в чат раз
+  в 8 попыток) и самолечение «застрявшего» `MAMO_BOSS_TRIGGERED`, плюс `adminForceBoss`/`adminReset`. `[CI]`
+- **H05** Скрытая админка: команда владельца не регистрируется в Brigadier, перехватывается
+  `CommandEvent` с `priority = HIGHEST` + `setCanceled(true)`; неверный код, консоль и командный блок
+  получают точную копию ванильного `command.unknown.command` + `command.context.here`; три промаха —
+  тихая блокировка на 60 с; ничего не пишется в лог, код существует только как SHA-256
+  (`MessageDigest.isEqual`). Успех ставит флаг `SECRET_ADMIN` (при необходимости выдаёт op и помнит
+  `SECRET_ADMIN_GAVE_OP`), обновляет дерево команд и состояние телефона. `OwnerAccess` смотрит только
+  на флаг: op, имя, консоль и `adminUuids` доступа не дают; `debugCommands`/`adminUuids` помечены
+  DEPRECATED, корень `/dfcraft_admin` регистрируется всегда. `[CI]`
+- **H06** Меню читов в телефоне: бит 8 в `ExtraState.flags` (`ex.admin()`) вместо проверки ника,
+  страницы `admin` и `admin2`, все `admin_*` действия идут в `AdminCheats.handle`, где доступ
+  проверяется на каждое действие; добавлены `DanilaService.summonNow`, `MamoService.adminForceBoss`/
+  `adminReset`, `TestCommands.testKit` стал пакетным. `[CI]`
+- **H07** Справочные ключи `/dfcraft_admin help` удалены из `ru_ru`/`en_us` и README; описание доступа
+  переписано под флаг вместо имени/offline-UUID в README, `CONSTITUTION.md` (И-11), `ARCHITECTURE.md`,
+  `MECHANICS.md` и `AGENT_PROMPT.md`. `[CI]`
+- **H08** Новый скин Данила из присланного файла (64×64, классические руки — совпадает с
+  `PlayerModel(..., false)`). `[CI]`
+
 ## PR «Ди, фильтр, гелик, наркота, траки» (после PR #7)
 
 - **G01** Гром и молния (визуальная) при появлении Ди; пол Серого мира из смеси блоков + декор. `[CI]`

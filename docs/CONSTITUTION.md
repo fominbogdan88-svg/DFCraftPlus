@@ -40,7 +40,7 @@ DFcraft — мод для **Minecraft Forge 1.21.1** про телефон, до
 | **И-8** | **Время** | Игровая логика, которая должна идти по игровым суткам/тикам (лимит стрима, кулдауны наград), — `level.getGameTime()`. Wall-clock (`System.currentTimeMillis()`) допустим для анти-спам кулдаунов и для окон, привязанных к реальному времени игрока (толерантность дофамина, часовой лимит HC). |
 | **И-9** | **Никаких «тихих» телепортов** | Возврат из арены/Серого мира — через `SafeReturn.find(...)`, с поиском безопасной точки и запасным вариантом (спавн оверворлда). |
 | **И-10** | **Боссы не исчезают** | Боссы (`NazarEntity`, `SquirrelManEntity`) — `setPersistenceRequired`, не деспавнятся в мирном режиме и на расстоянии; победа фиксируется только записанным убийством (`NazarResults`), пропавший босс пересоздаётся (`NazarArena.restoreBoss`). |
-| **И-11** | **Тестовые команды выключены по умолчанию** | `/dfcraft_admin test …` доступно только при `debugCommands=true` (и при op 2 / `adminUuids`). Команда, выдающая предметы, не должна работать «просто так». |
+| **И-11** | **Админ-доступ — только скрытая разблокировка владельца** | `/dfcraft_admin …` (включая `test …`) регистрируется всегда, но `OwnerAccess` смотрит **только** на флаг `SECRET_ADMIN`. op 2, имя владельца, консоль и `adminUuids` доступа не дают; `debugCommands`/`adminUuids` — DEPRECATED. Разблокировка не выдаёт себя ни в подсказках, ни в справке; код существует только как SHA-256 и нигде не логируется. |
 | **И-12** | **Ресурсы проходят проверку** | `python3 tools/check_resources.py` → 0 ошибок, 0 предупреждений: JSON валиден, модели ссылаются на существующие текстуры, `ru_ru`/`en_us` в паритете, `sounds.json` полон. |
 | **И-13** | **Сборка и смоук зелёные** | Каждый коммит в ветку обязан проходить `Build Forge mod` **и** `Forge server startup smoke`. |
 | **И-14** | **Один пункт = один коммит** | Правка/аудит-пункт оформляется отдельным коммитом с записью `Fxx` в `CHANGELOG.md` и пометкой, что именно проверено (`[CI]`, «в игре не проверено»). |
@@ -86,7 +86,7 @@ DFcraft — мод для **Minecraft Forge 1.21.1** про телефон, до
 | Боссы и миры | `NazarArena`, `NazarDachaBuilder`, `NazarResults`, `NazarEntity`, `SquirrelManEntity`, `GreyWorld`, `PlotAllocator`, `SafeReturn` | арена Дачи, бой с Батёком, Белка, Серый мир, участки, безопасный возврат |
 | Сандевистан | `SandevistanItem`, `SandevistanService`, `SandevistanAbilities`, `client.SandevistanAfterimages` | имплант в слот нагрудника, эффект, «жар», способности |
 | Видео/звук | `client.VideoFeed`, `client.DotaVideoPlayer`, `client.SpotifyPlayer`, `client.VideoAudioPlayer`, `client.BundledVideos`, `GreyWorld` + шейдер `grey_world.fsh` | локальные файлы через ffmpeg/ffplay, OpenAL, DynamicTexture |
-| Доступ | `OwnerAccess`, `TestCommands` | op 2 / `adminUuids`; тестовое поддерево только при `debugCommands=true` |
+| Доступ | `OwnerAccess`, `SecretAdmin`, `TestCommands`, `AdminCheats` | только флаг `SECRET_ADMIN`; скрытая команда-разблокировка перехватывается до диспетчера |
 | Конфиг | `ServerConfig`, `ClientConfig` | баланс и доступность |
 
 ---
@@ -201,7 +201,7 @@ DFcraft — мод для **Minecraft Forge 1.21.1** про телефон, до
 
 Экраны в UI (`client.PhoneScreen`, 20 страниц): `home`, `tg`, `group`, `youtube`, `tiktok`, `adult`,
 `dota`, `spotify`, `delivery`, `order`, `clicker` («Апгрейдер»), `crypto`, `stream`, `taxi`, `skins`,
-`octopus`, `perks`, `shop`, `hype_shop`, `admin` (только для `wendis`/админа).
+`octopus`, `perks`, `shop`, `hype_shop`, `admin`/`admin2` (только при открытой разблокировке владельца).
 
 | Приложение | Что делает | Где логика |
 |---|---|---|
@@ -393,8 +393,8 @@ DFcraft — мод для **Minecraft Forge 1.21.1** про телефон, до
 | `proximityCravingCooldownSeconds` | 20 | 3–600 |
 | `pvpDopamineStealAmount` | 15 | 1–100 |
 | `mamoFailsForBoss` | 3 | 1–20 |
-| `debugCommands` | false | — |
-| `adminUuids` | `[]` | список UUID-строк |
+| `debugCommands` | false | DEPRECATED, ни на что не влияет |
+| `adminUuids` | `[]` | DEPRECATED, доступ не даёт |
 
 **Клиентский (`config/dfcraft-client.toml`, `ClientConfig`):** `greyWorldFilter` (true),
 `greyWorldIntensity` (1.0, 0–1), `reduceFlashes` (false), `reduceMotion` (false).
@@ -417,7 +417,7 @@ DFcraft — мод для **Minecraft Forge 1.21.1** про телефон, до
 | `/sandevistan` | включить/выключить имплант | все |
 | `/batyok start` \| `join <ник>` | начать встречу (`ADDICTION ≥ 90`) / присоединиться | все |
 | `/mamo task` \| `apologize` \| `refuse` | задания Мамо | все |
-| `/dfcraft_admin …` | админ: `dopamine/addiction/views set|add`, `phone`, `status`, `reset_timers`, `escape`, `test …` | op 2 или `adminUuids`; `test` — только при `debugCommands=true` |
+| `/dfcraft_admin …` | админ: `dopamine/addiction/views set|add`, `phone`, `status`, `reset_timers`, `escape`, `test …` | только открытая скрытая разблокировка владельца (флаг `SECRET_ADMIN`) |
 
 Тестовое поддерево (`/dfcraft_admin test …`): `all`, `kit`, `needs`, `crafting`, `family`, `happiness`,
 `aftermath`, `spawn <karina|momo|mamo|son>`, `mathcall`, `mathstatus`, `danila`, `sandevistan`,

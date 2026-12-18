@@ -30,7 +30,8 @@ public class DanilaEntity extends PathfinderMob {
 
     private Vec3 lastPos = Vec3.ZERO;
     private int stuckTicks;
-    private int soundTime;
+    /** -1 = stays; >= 0 = ticks left until Danila waves goodbye and vanishes (server only). */
+    private int leaveTicks = -1;
 
     public DanilaEntity(EntityType<? extends PathfinderMob> type, Level level) {
         super(type, level);
@@ -72,6 +73,12 @@ public class DanilaEntity extends PathfinderMob {
             discard();
             return;
         }
+        if (leaveTicks > 0) {
+            leaveTicks--;
+        } else if (leaveTicks == 0) {
+            vanishSoftly();
+            return;
+        }
         Entity vehicle = getVehicle();
         if (vehicle == null) {
             return;
@@ -111,12 +118,38 @@ public class DanilaEntity extends PathfinderMob {
 
     @Override
     protected InteractionResult mobInteract(Player player, InteractionHand hand) {
-        if (!level().isClientSide() && player instanceof ServerPlayer sp) {
-            if (DanilaService.talk((ServerLevel) level(), sp, this, position())) {
-                return InteractionResult.sidedSuccess(level().isClientSide());
-            }
+        // Only the main hand talks to Danila. Without this the off-hand packet re-ran the trade and
+        // spammed "your pod is still active" right after a successful deal.
+        if (hand != InteractionHand.MAIN_HAND) {
+            return InteractionResult.PASS;
         }
-        return super.mobInteract(player, hand);
+        if (level().isClientSide()) {
+            return InteractionResult.SUCCESS; // swallow the click on the client, the server decides
+        }
+        if (player instanceof ServerPlayer sp) {
+            DanilaService.talk((ServerLevel) level(), sp, this, position());
+        }
+        return InteractionResult.CONSUME;
+    }
+
+    /** Danila says goodbye: after {@code ticks} he disappears in a friendly puff of smoke. */
+    public void startLeaving(int ticks) {
+        if (leaveTicks < 0) {
+            leaveTicks = Math.max(1, ticks);
+        }
+    }
+
+    public boolean isLeaving() {
+        return leaveTicks >= 0;
+    }
+
+    private void vanishSoftly() {
+        if (level() instanceof ServerLevel server) {
+            server.sendParticles(ParticleTypes.CLOUD, getX(), getY() + 1.0, getZ(), 18, 0.35, 0.6, 0.35, 0.02);
+            server.sendParticles(ParticleTypes.HAPPY_VILLAGER, getX(), getY() + 1.6, getZ(), 6, 0.4, 0.4, 0.4, 0.0);
+            server.playSound(null, blockPosition(), SoundEvents.AMETHYST_BLOCK_CHIME, SoundSource.NEUTRAL, 0.6F, 1.5F);
+        }
+        discard();
     }
 
     @Override
@@ -172,12 +205,6 @@ public class DanilaEntity extends PathfinderMob {
                     passenger.setYBodyRot(vehicle.getYRot());
                     passenger.setYHeadRot(vehicle.getYRot());
                 }
-            }
-        }
-        if (vehicle.getDeltaMovement().horizontalDistanceSqr() < 1.0e-4) {
-            if (soundTime-- <= 0) {
-                level().playSound(null, blockPosition(), SoundEvents.ZOMBIE_VILLAGER_CONVERTED, SoundSource.NEUTRAL, 0.8F, 1.4F);
-                soundTime = 25;
             }
         }
     }

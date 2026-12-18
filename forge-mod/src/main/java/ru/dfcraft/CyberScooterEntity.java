@@ -86,21 +86,26 @@ public final class CyberScooterEntity extends PathfinderMob {
         callback.accept(passenger, getX() - fwdX * 0.12, getY() + 0.30, getZ() - fwdZ * 0.12);
     }
 
+    /**
+     * RMB on a free scooter folds it back into the inventory, Shift+RMB rides it. A scooter with a
+     * rider ignores the click (PASS) so nobody can steal it from under the driver.
+     */
     @Override public InteractionResult mobInteract(Player player, InteractionHand hand) {
         if (hand != InteractionHand.MAIN_HAND) return InteractionResult.PASS;
         if (level().isClientSide) return InteractionResult.SUCCESS;
-        if (player.isShiftKeyDown() && !isVehicle()) {
-            ItemStack item = new ItemStack(DFcraft.CYBER_SCOOTER_ITEM.get());
-            if (!player.getInventory().add(item)) player.drop(item, false);
-            level().playSound(null, blockPosition(), SoundEvents.ITEM_PICKUP, SoundSource.PLAYERS, 0.6f, 1.3f);
-            discard();
-            return InteractionResult.CONSUME;
+        if (isVehicle()) return InteractionResult.PASS;
+        if (player.isShiftKeyDown()) {
+            if (!player.isPassenger()) {
+                player.startRiding(this, true);
+                return InteractionResult.CONSUME;
+            }
+            return InteractionResult.PASS;
         }
-        if (!player.isPassenger() && !isVehicle()) {
-            player.startRiding(this, true);
-            return InteractionResult.CONSUME;
-        }
-        return InteractionResult.PASS;
+        ItemStack item = new ItemStack(DFcraft.CYBER_SCOOTER_ITEM.get());
+        if (!player.getInventory().add(item)) player.drop(item, false);
+        level().playSound(null, blockPosition(), SoundEvents.ITEM_PICKUP, SoundSource.PLAYERS, 0.6f, 1.3f);
+        discard();
+        return InteractionResult.CONSUME;
     }
 
     @Override public boolean hurt(DamageSource source, float amount) {

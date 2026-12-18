@@ -27,7 +27,7 @@
   "item.dfcraft.energy_drink": "Энергетик «HYPER MONSTER»",
   "item.dfcraft.energy_drink.tooltip": "45 с: Скорость II, Спешка II, Прыгучесть I, +15 дофамина и +15 HC.",
   "item.dfcraft.cyber_scooter": "Дрифт-Самокат «CYBER SCOOTER»",
-  "item.dfcraft.cyber_scooter.tooltip": "ПКМ на блок — поставить самокат. WASD, Sprint — турбо! Shift+ПКМ — убрать.",
+  "item.dfcraft.cyber_scooter.tooltip": "ПКМ на блок — поставить самокат. ПКМ по самокату — подобрать. Shift+ПКМ — сесть. WASD, Sprint — турбо!",
   "item.dfcraft.hype_crate": "Лутбокс «HYPE DROP»",
   "item.dfcraft.hype_crate.tooltip": "ПКМ — открыть редкий молодёжный дроп и Хайпкоины!",
   "item.dfcraft.cyber_sneakers": "Траки Назара",
@@ -105,7 +105,7 @@
   "dfcraft.lipstick.on": "LIPSTICK: включены праздничные эффекты.",
   "dfcraft.action.failed": "Действие не выполнено. Проверьте условия и используйте /dfcraft help.",
   "dfcraft.load.hint": "DFcraft загружен. Используйте /dfcraft help или откройте телефон ПКМ.",
-  "dfcraft.help.commands": "Команды: /dfcraft help, /dfcraft status, /dfcraft call danila|karina, /wopper <текст>, /octochat <текст>, /batyok [start|join <ник>] (совместимый псевдоним: /nazar), /di_return yes, /di_answer <ответ>, /podik (контакт Данила), /sandevistan. Тестовые команды владельца: /dfcraft_admin help.",
+  "dfcraft.help.commands": "Команды: /dfcraft help, /dfcraft status, /dfcraft call danila|karina, /wopper <текст>, /octochat <текст>, /batyok [start|join <ник>] (совместимый псевдоним: /nazar), /di_return yes, /di_answer <ответ>, /podik (контакт Данила), /sandevistan.",
   "dfcraft.hud.addiction": "Зависимость",
   "dfcraft.phone.new_contact": "☎ Новый контакт в чате: ",
   "dfcraft.danila.call": "[Позвонить Данилу]",
@@ -146,10 +146,6 @@
   "dfcraft.car.controls": "🚗 WASD: Езда | Space: Дрифт | H: Сигнал | L: Фары | R: Радио",
   "dfcraft.squirrel.name": "Белка · Горячка",
   "dfcraft.squirrel.defeated": "🐿 Белочка побеждена! +250 HC, Пауэрбанк, 2 Алмаза и 4 Золотые моркови!",
-  "dfcraft.admin.status_help": "Состояние: /dfcraft_admin status [player]; /dfcraft_admin reset_timers [player]; /dfcraft_admin phone.",
-  "dfcraft.admin.exit_tests": "Выход/визуальный тест: /dfcraft_admin escape <player>; /dfcraft_admin lipstick_alert.",
-  "dfcraft.admin.taxi_help": "Момо такси: /dfcraft_admin taxi <X> <Z>; /dfcraft_admin taxi_cancel.",
-  "dfcraft.admin.quick_tests": "Быстрые проверки: /dfcraft_admin test help или /dfcraft_admin test all.",
   "dfcraft.phone.after_freedom": "После «Свободы?» телефон больше не выдаётся.",
   "dfcraft.phone.pending_return": "Телефон уже ожидает возврата. Освободите ячейку инвентаря.",
   "dfcraft.phone.already_have": "Телефон уже находится у вас.",
@@ -274,5 +270,7 @@
   "block.dfcraft.ash_gravel": "Пепельный гравий",
   "block.dfcraft.cracked_concrete": "Потрескавшийся бетон",
   "dfcraft.drug.comedown_heavy": "Отходняк: тело ватное, в голове шумит.",
-  "dfcraft.drug.comedown_light": "Эффект спал: накатывает усталость."
+  "dfcraft.drug.comedown_light": "Эффект спал: накатывает усталость.",
+  "dfcraft.admin.unlocked": "Доступ владельца открыт. Телефон: приложение «Админ».",
+  "dfcraft.admin.relocked": "Доступ владельца закрыт."
 }

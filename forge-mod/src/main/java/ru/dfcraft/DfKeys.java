@@ -118,6 +118,7 @@ public final class DfKeys {
     public static final String MAMO_APOLOGIES_SINCE_VIOLATION = "mamoApologiesSinceViolation";
     public static final String MAMO_APOLOGY_NEXT_TICK = "mamoApologyNextTick";
     public static final String MAMO_ARC_COMPLETE = "mamoArcComplete";
+    public static final String MAMO_BOSS_ATTEMPTS = "mamoBossAttempts";
     public static final String MAMO_BOSS_RETRY_SECONDS = "mamoBossRetrySeconds";
     public static final String MAMO_BOSS_TRIGGERED = "mamoBossTriggered";
     public static final String MAMO_COMPLETED_TASKS = "mamoCompletedTasks";
@@ -202,6 +203,8 @@ public final class DfKeys {
     public static final String RETURN_Z = "returnZ";
     public static final String RHYTHM_COMBO = "rhythmCombo";
     public static final String SECONDS = "seconds";
+    public static final String SECRET_ADMIN = "secretAdmin";
+    public static final String SECRET_ADMIN_GAVE_OP = "secretAdminGaveOp";
     public static final String SESSION = "session";
     public static final String SESSIONS = "sessions";
     public static final String SESSION_TIMER = "sessionTimer";

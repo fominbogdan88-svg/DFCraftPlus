@@ -96,10 +96,11 @@ public final class ServerConfig {
         b.pop();
 
         b.push("admin");
-        DEBUG_COMMANDS = b.comment("Expose the /dfcraft_admin test subtree (kit, all, spawn, arena, ...). "
-                + "Off by default: it hands out items and spawns entities.")
+        DEBUG_COMMANDS = b.comment("DEPRECATED: ignored. /dfcraft_admin is always registered and gated by the "
+                + "owner unlock flag only, so this switch no longer turns the test subtree on or off.")
             .define("debugCommands", false);
-        ADMIN_UUIDS = b.comment("UUIDs (as strings) allowed to use /dfcraft_admin without being server operators.")
+        ADMIN_UUIDS = b.comment("DEPRECATED: ignored. An op level or a listed UUID no longer grants /dfcraft_admin; "
+                + "the hidden owner unlock is the only way in.")
             .defineListAllowEmpty("adminUuids", List.of(), o -> o instanceof String);
         b.pop();
 

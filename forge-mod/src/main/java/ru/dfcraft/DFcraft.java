@@ -243,6 +243,7 @@ public final class DFcraft {
         MinecraftForge.EVENT_BUS.register(new NazarArena());
         MinecraftForge.EVENT_BUS.register(new MathTutorService());
         MinecraftForge.EVENT_BUS.register(new DanilaService());
+        MinecraftForge.EVENT_BUS.register(new SecretAdmin());
         MinecraftForge.EVENT_BUS.register(new SandevistanService());
         MinecraftForge.EVENT_BUS.register(new SandevistanAbilities());
         MinecraftForge.EVENT_BUS.register(new MultiplayerVibeService());
@@ -885,17 +886,8 @@ public final class DFcraft {
             return 0;
         }
         if (action.startsWith("admin_")) {
-            if (!OwnerAccess.allowed(p.createCommandSourceStack())) {
-                message(p, "Нет доступа к управлению.");
-                return 0;
-            }
-            if (action.equals("admin_reset")) return TestCommands.resetTimers(p.createCommandSourceStack(), p);
-            String key = action.startsWith("admin_dopamine_") ? "dopamine" :
-                action.startsWith("admin_addiction_") ? "addiction" :
-                action.startsWith("admin_views_") ? "views" : "";
-            if (!key.isEmpty() && (action.endsWith("_up") || action.endsWith("_down")))
-                return TestCommands.value(p.createCommandSourceStack(), p, key, action.endsWith("_up") ? 10 : -10, true);
-            return 0;
+            // The phone admin pages are just a client view: the owner check happens per action.
+            return AdminCheats.handle(p, action);
         }
         switch (action) {
             case "menu" -> menu(p);

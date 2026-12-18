@@ -38,7 +38,8 @@
 - Батёк (`NazarEntity`) и Белка (`SquirrelManEntity`): `setPersistenceRequired`, не исчезают в мирном
   режиме и на расстоянии. Победа — только записанное убийство (`NazarResults`); пропавшая сущность
   босса пересоздаётся (`NazarArena.restoreBoss`).
-- Тестовые команды (`/dfcraft_admin test ...`) выключены по умолчанию (`debugCommands=false`).
+- `/dfcraft_admin ...` (включая `test ...`) виден всем в дереве, но работает только при открытой скрытой
+  разблокировке владельца; op, консоль и `adminUuids` доступа не дают.
 
 ## Миры
 

@@ -105,6 +105,10 @@ public final class DanilaService {
         CompoundTag s = DFcraft.state(sp);
         long now = player.level().getGameTime();
 
+        if (danila.isLeaving()) {
+            DFcraft.message(sp, "Данил: «Мне уже пора, брат — в следующий раз.»");
+            return true;
+        }
         if (hasActiveDanilaPod(sp)) {
             DFcraft.message(sp, "Ваш подик ещё держится (осталось " + danilaRemainingText(sp)
                 + ") — не тратьте лишнюю чекушку!");
@@ -133,6 +137,11 @@ public final class DanilaService {
         DFcraft.message(sp, "Данил: «Держи кремовый подик — сам варил. Только чур не жалуйся!»");
         lvl.playSound(null, player.blockPosition(), SoundEvents.VILLAGER_YES, SoundSource.NEUTRAL, 1.0F, 0.9F);
         lvl.sendParticles(ParticleTypes.HEART, danila.getX(), danila.getY() + 2.0, danila.getZ(), 4, 0.3, 0.2, 0.3, 0.0);
+        // ДАНИЛ УХОДИТ ПОСЛЕ СДЕЛКИ: сделка закрыта, стоять рядом больше незачем.
+        sp.getInventory().setChanged();
+        sp.inventoryMenu.broadcastChanges();
+        danila.setBrewing(false);
+        danila.startLeaving(60);
         return true;
     }
 
@@ -210,6 +219,17 @@ public final class DanilaService {
         return 1;
     }
 
+    /** Admin/test summon: Danila appears right now instead of the usual 6 s call delay. */
+    static boolean summonNow(ServerPlayer player) {
+        if (!(player.level() instanceof ServerLevel lvl) || !player.isAlive()) {
+            return false;
+        }
+        PENDING_CALLS.remove(player.getUUID());
+        LAST_CALL.put(player.getUUID(), System.currentTimeMillis());
+        startDanila(player);
+        return true;
+    }
+
     private static void startDanila(ServerPlayer player) {
         if (!(player.level() instanceof ServerLevel lvl) || !player.isAlive()) {
             return;
@@ -228,8 +248,9 @@ public final class DanilaService {
         danila.setInvulnerable(true);
         danila.setPersistenceRequired();
         danila.setPos(safe.getX() + 0.5, safe.getY(), safe.getZ() + 0.5);
-        lvl.playSound(null, safe, SoundEvents.ZOMBIE_VILLAGER_CONVERTED, SoundSource.NEUTRAL, 1.0F, 0.9F);
+        lvl.playSound(null, safe, SoundEvents.AMETHYST_BLOCK_CHIME, SoundSource.NEUTRAL, 0.9F, 1.2F);
         lvl.playSound(null, safe, SoundEvents.VILLAGER_YES, SoundSource.NEUTRAL, 1.0F, 1.1F);
+        lvl.sendParticles(ParticleTypes.CLOUD, safe.getX() + 0.5, safe.getY() + 1.0, safe.getZ() + 0.5, 12, 0.3, 0.4, 0.3, 0.02);
         danila.addEffect(new net.minecraft.world.effect.MobEffectInstance(net.minecraft.world.effect.MobEffects.MOVEMENT_SPEED, 200, 1, false, false));
         startBrewing(lvl, danila);
         DFcraft.message(player, "Данил: «Я уже подъехал, брат!»");
@@ -241,7 +262,8 @@ public final class DanilaService {
             return;
         }
         danila.teleportTo(target.getX() + 0.5, target.getY(), target.getZ() + 0.5);
-        lvl.playSound(null, target, SoundEvents.ZOMBIE_VILLAGER_CONVERTED, SoundSource.NEUTRAL, 0.8F, 1.0F);
+        lvl.sendParticles(ParticleTypes.CLOUD, target.getX() + 0.5, target.getY() + 1.0, target.getZ() + 0.5, 10, 0.3, 0.4, 0.3, 0.02);
+        lvl.playSound(null, target, SoundEvents.AMETHYST_BLOCK_CHIME, SoundSource.NEUTRAL, 0.7F, 1.3F);
     }
 
     @SubscribeEvent
@@ -295,8 +317,12 @@ public final class DanilaService {
             if (!danila.isAlive() || danila.getVehicle() != null) {
                 return;
             }
+            if (danila.isLeaving()) {
+                return;
+            }
             if (danila.tickCount > STAY_TICKS) {
-                danila.discard();
+                // Четыре минуты без сделки — Данил не исчезает молча, а прощается и уходит сам.
+                danila.startLeaving(40);
                 return;
             }
             ServerPlayer nearest = null;
@@ -311,10 +337,9 @@ public final class DanilaService {
             if (nearest == null) {
                 return;
             }
-            boolean far = nearestDist > 40.0 * 40.0;
-            boolean stuck = danila.tickCount % 120 == 0
-                    && danila.getDeltaMovement().horizontalDistanceSqr() < 1.0e-4;
-            if (far || stuck) {
+            // Только «игрок ушёл далеко». Прежнее условие по скорости телепортировало стоящего Данила
+            // каждые 6 секунд со страшным звуком — это и была жалоба.
+            if (nearestDist > 40.0 * 40.0) {
                 teleportNear(lvl, danila, nearest);
             }
         }

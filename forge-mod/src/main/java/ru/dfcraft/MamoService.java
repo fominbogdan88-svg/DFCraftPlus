@@ -19,6 +19,11 @@ import net.minecraftforge.eventbus.api.SubscribeEvent;
 
 /** Server-owned Mamo tasks, gear confiscation, apologies, and the linked Batyok finale. */
 public final class MamoService {
+    private static final org.slf4j.Logger LOGGER = com.mojang.logging.LogUtils.getLogger();
+    /** How long to wait before another try when the Batyok fight could not be started. */
+    static final int MAMO_BOSS_RETRY_SECONDS = 15;
+    /** One chat line per this many failed attempts, so a stuck boss does not spam the player. */
+    private static final int BOSS_ATTEMPT_REPORT_EVERY = 8;
     private static final int TASK_DURATION_SECONDS = 5 * 60;
     private static final int FIRST_VISIT_SECONDS = 45;
     private static final int REPEAT_VISIT_SECONDS = 5 * 60;
@@ -65,7 +70,17 @@ public final class MamoService {
     @SubscribeEvent
     public void tick(TickEvent.PlayerTickEvent.Post event) {
         if (!(event.player instanceof ServerPlayer player) || player.tickCount % 20 != 0) return;
+        try {
+            tickPlayer(player);
+        } catch (RuntimeException ex) {
+            // Один сломанный тик Мамо не должен ронять очередь тиков игрока: пишем в лог и живём дальше.
+            LOGGER.error("Mamo tick failed for {}", player.getGameProfile().getName(), ex);
+        }
+    }
+
+    private static void tickPlayer(ServerPlayer player) {
         CompoundTag state = DFcraft.state(player);
+        healStaleBossFlag(player, state);
 
         if (state.getBoolean(DfKeys.MAMO_PUNISHED)) enforceConfiscation(player, state);
         if (state.getBoolean(DfKeys.MAMO_TASK_ACTIVE) && !GreyWorld.inside(player) && !NazarArena.inside(player)) {
@@ -323,13 +338,71 @@ public final class MamoService {
         if (state.getBoolean(DfKeys.MAMO_ARC_COMPLETE) || state.getBoolean(DfKeys.MAMO_BOSS_TRIGGERED) ||
             state.getBoolean(DfKeys.MAMO_PUNISHED) || state.getBoolean(DfKeys.NAZAR_ACTIVE) ||
             state.getInt(DfKeys.MAMO_VIOLATIONS) < requiredViolations() ||
-            state.getInt(DfKeys.MAMO_BOSS_RETRY_SECONDS) > 0 || !player.isAlive() || player.isCreative() || player.isSpectator() ||
+            state.getInt(DfKeys.MAMO_BOSS_RETRY_SECONDS) > 0 || !player.isAlive() || player.isSpectator() ||
             GreyWorld.inside(player) || NazarArena.inside(player)) return;
         if (NazarArena.startFromMamo(player) == 1) {
+            state.putInt(DfKeys.MAMO_BOSS_ATTEMPTS, 0);
             state.putBoolean(DfKeys.MAMO_BOSS_TRIGGERED, true);
             state.putBoolean(DfKeys.MAMO_TASK_ACTIVE, false);
             say(player, "Три провала задания Момо/Мамо позади! Батёк вызывает вас на Дачу Назара!");
+            return;
         }
+        // Бой не начался (нет места, арена занята, телепорт не удался). Не теряем игрока и не молчим
+        // вечно: короткая повторная попытка, а в чат — одна строка раз в несколько попыток.
+        int attempts = state.getInt(DfKeys.MAMO_BOSS_ATTEMPTS) + 1;
+        state.putInt(DfKeys.MAMO_BOSS_ATTEMPTS, attempts);
+        state.putInt(DfKeys.MAMO_BOSS_RETRY_SECONDS, MAMO_BOSS_RETRY_SECONDS);
+        if (attempts % BOSS_ATTEMPT_REPORT_EVERY == 0) {
+            say(player, "Батёк не смог выйти на связь (попытка " + attempts +
+                "). Освободите место рядом с собой — попробую снова через " + MAMO_BOSS_RETRY_SECONDS + " с.");
+        }
+    }
+
+    /**
+     * Самолечение флага «Батёк вызван». Если бой так и не состоялся (сорванный телепорт, вылет,
+     * перезаход, чужой бой на арене), игрок оставался с MAMO_BOSS_TRIGGERED = true и без боя навсегда.
+     */
+    private static void healStaleBossFlag(ServerPlayer player, CompoundTag state) {
+        if (!state.getBoolean(DfKeys.MAMO_BOSS_TRIGGERED) || state.getBoolean(DfKeys.MAMO_ARC_COMPLETE)) return;
+        if (state.getBoolean(DfKeys.NAZAR_ACTIVE) || NazarArena.inside(player)) return;
+        state.putBoolean(DfKeys.MAMO_BOSS_TRIGGERED, false);
+        state.putInt(DfKeys.MAMO_BOSS_RETRY_SECONDS, MAMO_BOSS_RETRY_SECONDS);
+    }
+
+    /** Admin: bring the Batyok fight up right now, no violations and no retry delay. */
+    static int adminForceBoss(ServerPlayer player) {
+        CompoundTag state = DFcraft.state(player);
+        state.putBoolean(DfKeys.MAMO_BOSS_TRIGGERED, false);
+        state.putInt(DfKeys.MAMO_BOSS_RETRY_SECONDS, 0);
+        state.putInt(DfKeys.MAMO_BOSS_ATTEMPTS, 0);
+        if (NazarArena.startFromMamo(player) != 1) {
+            say(player, "Батёк сейчас недоступен: освободите место или выйдите из арены/Серого мира.");
+            return 0;
+        }
+        state.putBoolean(DfKeys.MAMO_BOSS_TRIGGERED, true);
+        state.putBoolean(DfKeys.MAMO_TASK_ACTIVE, false);
+        say(player, "Батёк вызван принудительно.");
+        return 1;
+    }
+
+    /** Admin: wipe the Mamo cycle, return the confiscated items and stop the boss retries. */
+    static int adminReset(ServerPlayer player) {
+        CompoundTag state = DFcraft.state(player);
+        if (state.getBoolean(DfKeys.MAMO_PUNISHED)) {
+            restoreConfiscatedItems(player, state);
+        }
+        state.putInt(DfKeys.MAMO_VIOLATIONS, 0);
+        state.putBoolean(DfKeys.MAMO_PUNISHED, false);
+        state.putBoolean(DfKeys.MAMO_TASK_ACTIVE, false);
+        state.putInt(DfKeys.MAMO_TASK_SECONDS, 0);
+        state.putInt(DfKeys.MAMO_APOLOGIES_SINCE_VIOLATION, 0);
+        state.putInt(DfKeys.MAMO_APOLOGIES_REQUIRED_CURRENT, 0);
+        state.putBoolean(DfKeys.MAMO_BOSS_TRIGGERED, false);
+        state.putInt(DfKeys.MAMO_BOSS_RETRY_SECONDS, 0);
+        state.putInt(DfKeys.MAMO_BOSS_ATTEMPTS, 0);
+        state.putInt(DfKeys.MAMO_NEXT_VISIT_SECONDS, FIRST_VISIT_SECONDS);
+        say(player, "Цикл Мамо сброшен: нарушения, задание и ожидание Батёка обнулены.");
+        return 1;
     }
 
     private static void say(ServerPlayer player, String text) {
