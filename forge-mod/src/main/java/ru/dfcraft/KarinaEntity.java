@@ -245,7 +245,8 @@ public class KarinaEntity extends PathfinderMob {
     private void tickFollowing(ServerLevel server) {
         ServerPlayer target = followTarget == null ? null : server.getServer().getPlayerList().getPlayer(followTarget);
         if (target == null || !target.isAlive() || target.isSpectator() || target.level() != server) {
-            target = KarinaService.randomPlayer(server);
+            // Патч P1: при потере цели берём игрока, за которым не идёт компаньон другого вида.
+            target = KarinaService.pickTargetAvoidingOther(server.players(), this instanceof MomoEntity, null);
             setFollowTarget(target == null ? null : target.getUUID());
         }
         if (target == null) {

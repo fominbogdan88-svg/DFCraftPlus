@@ -137,6 +137,8 @@ public final class DfKeys {
     public static final String MATH_SOLVED_TOTAL = "mathSolvedTotal";
     public static final String MATH_TUTOR_INDEX = "mathTutorIndex";
     public static final String MOMO_UNLOCKED = "momoUnlocked";
+    /** P8: игрок уже получил книгу «DFcraft для идиотов». */
+    public static final String GUIDE_BOOK_GIVEN = "guideBookGiven";
     public static final String NATURAL_CLOCK = "naturalClock";
     public static final String NATURAL_REWARD_TIMES = "naturalRewardTimes";
     public static final String NAZAR_ACTIVE = "nazarActive";

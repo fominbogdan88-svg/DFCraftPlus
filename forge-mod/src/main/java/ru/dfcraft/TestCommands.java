@@ -213,20 +213,44 @@ public final class TestCommands {
         return true;
     }
 
-    private static KarinaEntity spawnTestKarina(ServerPlayer player) {
-        if (!(player.level() instanceof ServerLevel level)) return null;
-        KarinaEntity entity = ModEntities.KARINA.get().create(level);
+    /** Патч P1: уже существующий тестовый спутник этого вида (в любом измерении), чтобы не плодить копии на каждого игрока. */
+    private static KarinaEntity findExistingTestCompanion(ServerPlayer player, boolean momo) {
+        var server = player.getServer();
+        if (server == null) return null;
+        for (ServerLevel lvl : server.getAllLevels()) {
+            for (net.minecraft.world.entity.Entity e : lvl.getAllEntities()) {
+                if (e instanceof KarinaEntity k && k.isAlive() && (k instanceof MomoEntity) == momo
+                    && k.getPersistentData().getBoolean(DEBUG_SPAWN_KEY)) return k;
+            }
+        }
+        return null;
+    }
+
+    private static KarinaEntity spawnTestCompanion(ServerPlayer tester, boolean momo) {
+        var server = tester.getServer();
+        // Один тестовый Момо и одна тестовая Карина на весь сервер; цель — игрок, за которым не идёт компаньон другого вида.
+        ServerPlayer owner = server == null ? tester
+            : java.util.Objects.requireNonNullElse(KarinaService.pickTargetAvoidingOther(server.getPlayerList().getPlayers(), momo, tester), tester);
+        KarinaEntity existing = findExistingTestCompanion(tester, momo);
+        if (existing != null) {
+            existing.setFollowTarget(owner.getUUID());
+            if (existing.level() == owner.level()) existing.moveTo(owner.getX() + 1.5, owner.getY(), owner.getZ(), owner.getYRot(), 0.0f);
+            else if (owner.level() instanceof ServerLevel target) existing.teleportTo(target, owner.getX() + 1.5, owner.getY(), owner.getZ(), java.util.Set.of(), owner.getYRot(), 0.0f);
+            return existing;
+        }
+        if (!(owner.level() instanceof ServerLevel level)) return null;
+        KarinaEntity entity = momo ? ModEntities.MOMO.get().create(level) : ModEntities.KARINA.get().create(level);
         if (entity == null) return null;
-        entity.setFollowTarget(player.getUUID());
-        return addTestMob(player, entity) ? entity : null;
+        entity.setFollowTarget(owner.getUUID());
+        return addTestMob(owner, entity) ? entity : null;
+    }
+
+    private static KarinaEntity spawnTestKarina(ServerPlayer player) {
+        return spawnTestCompanion(player, false);
     }
 
     private static MomoEntity spawnTestMomo(ServerPlayer player) {
-        if (!(player.level() instanceof ServerLevel level)) return null;
-        MomoEntity entity = ModEntities.MOMO.get().create(level);
-        if (entity == null) return null;
-        entity.setFollowTarget(player.getUUID());
-        return addTestMob(player, entity) ? entity : null;
+        return (MomoEntity) spawnTestCompanion(player, true);
     }
 
     private static MamoEntity spawnTestMamo(ServerPlayer player) {

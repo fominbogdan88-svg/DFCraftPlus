@@ -107,15 +107,57 @@ public final class MomoTaxiEntity extends AbstractCarEntity {
     @Override public boolean hurt(DamageSource source, float amount) { return false; }
     @Override public boolean isPushable() { return false; }
 
+    /** Патч P4: в салоне два места — владелец и один попутчик (см. AbstractCarEntity.positionRider). */
+    @Override
+    protected boolean canAddPassenger(net.minecraft.world.entity.Entity passenger) {
+        return getPassengers().size() < 2;
+    }
+
+    /**
+     * Патч P4: ПКМ по такси. Владелец садится обратно, а ЛЮБОЙ другой игрок может подсесть на пассажирское место
+     * к другу, пока такси в пути. Такси не получает урон и не управляется гостем: едет по маршруту владельца.
+     */
     @Override
     protected net.minecraft.world.InteractionResult mobInteract(net.minecraft.world.entity.player.Player player, net.minecraft.world.InteractionHand hand) {
         if (hand != net.minecraft.world.InteractionHand.MAIN_HAND) return net.minecraft.world.InteractionResult.PASS;
         if (level().isClientSide) return net.minecraft.world.InteractionResult.SUCCESS;
-        if (player instanceof ServerPlayer sp && isDriving() && belongsTo(sp) && !sp.isPassenger()) {
+        if (!(player instanceof ServerPlayer sp) || !isDriving() || sp.isPassenger() || sp.isSpectator()) {
+            return net.minecraft.world.InteractionResult.PASS;
+        }
+        if (belongsTo(sp)) {
             sp.startRiding(this, true);
             return net.minecraft.world.InteractionResult.CONSUME;
         }
+        if (getPassengers().size() >= 2) {
+            ChatService.taxiReply(sp, "В такси нет свободных мест.");
+            return net.minecraft.world.InteractionResult.CONSUME;
+        }
+        // Гостю можно сесть, только если владелец уже в машине (иначе «такси» ещё стоит пустым).
+        ServerPlayer ownerPlayer = owner == null || !(level() instanceof ServerLevel lv) ? null
+            : lv.getServer().getPlayerList().getPlayer(owner);
+        if (ownerPlayer == null || ownerPlayer.getVehicle() != this) {
+            return net.minecraft.world.InteractionResult.PASS;
+        }
+        if (sp.startRiding(this, true)) {
+            ChatService.taxiReply(sp, "Вы сели в такси к " + ownerPlayer.getGameProfile().getName() + ". Выйти — Shift.");
+            ChatService.taxiReply(ownerPlayer, sp.getGameProfile().getName() + " подсел к вам в такси.");
+            return net.minecraft.world.InteractionResult.CONSUME;
+        }
         return net.minecraft.world.InteractionResult.PASS;
+    }
+
+    /** Патч P4: высадить всех, кроме владельца, в точке посадки (или на текущем месте с медленным падением). */
+    private void ejectGuests(ServerLevel server, BlockPos landing) {
+        for (net.minecraft.world.entity.Entity rider : new java.util.ArrayList<>(getPassengers())) {
+            if (!(rider instanceof ServerPlayer guest) || (owner != null && owner.equals(guest.getUUID()))) continue;
+            guest.stopRiding();
+            if (landing != null) {
+                guest.teleportTo(server, landing.getX() + 1.5, landing.getY(), landing.getZ() + 0.5,
+                    java.util.Set.of(), guest.getYRot(), guest.getXRot());
+            }
+            guest.resetFallDistance();
+            guest.addEffect(new MobEffectInstance(MobEffects.SLOW_FALLING, 80, 0, true, false, false));
+        }
     }
 
     @Override public void tick() {
@@ -157,6 +199,14 @@ public final class MomoTaxiEntity extends AbstractCarEntity {
         if (passenger.getVehicle() != this) {
             dismiss("Поездка прервана: пассажир покинул такси.");
             return;
+        }
+        if (tickCount % 20 == 0) {
+            // Патч P4: попутчик в воздухе — подстраховка медленным падением, если он выйдет по Shift.
+            for (net.minecraft.world.entity.Entity rider : getPassengers()) {
+                if (rider instanceof ServerPlayer guest && !guest.getUUID().equals(owner)) {
+                    guest.addEffect(new MobEffectInstance(MobEffects.SLOW_FALLING, 60, 0, true, false, false));
+                }
+            }
         }
         double dx = destination.getX() + 0.5 - getX();
         double dz = destination.getZ() + 0.5 - getZ();
@@ -263,6 +313,7 @@ public final class MomoTaxiEntity extends AbstractCarEntity {
         }
         getNavigation().stop();
         honkHorn();
+        ejectGuests(server, landing);
         passenger.stopRiding();
         passenger.teleportTo(server, landing.getX() + 0.5, landing.getY(), landing.getZ() + 0.5,
             java.util.Set.of(), passenger.getYRot(), passenger.getXRot());
@@ -283,6 +334,7 @@ public final class MomoTaxiEntity extends AbstractCarEntity {
             return;
         }
         getNavigation().stop();
+        ejectGuests(server, landing);
         passenger.stopRiding();
         passenger.teleportTo(server, landing.getX() + 0.5, landing.getY(), landing.getZ() + 0.5,
             java.util.Set.of(), passenger.getYRot(), passenger.getXRot());
@@ -316,6 +368,7 @@ public final class MomoTaxiEntity extends AbstractCarEntity {
         Vec3 horizontal = new Vec3(momentum.x, 0.0, momentum.z);
         if (horizontal.lengthSqr() < 0.01) horizontal = forward.scale(0.28);
         else horizontal = horizontal.normalize().scale(0.32);
+        ejectGuests(server, exit);
         passenger.stopRiding();
         passenger.teleportTo(server, exit.getX() + 0.5, exit.getY(), exit.getZ() + 0.5,
             java.util.Set.of(), passenger.getYRot(), passenger.getXRot());
@@ -336,6 +389,7 @@ public final class MomoTaxiEntity extends AbstractCarEntity {
             if (passenger != null) ChatService.taxiReply(passenger, notice);
         }
         if (level() instanceof ServerLevel server) {
+            ejectGuests(server, null); // Патч P4: попутчик не должен исчезнуть вместе с такси — слезает на месте (медленное падение)
             server.sendParticles(ParticleTypes.CLOUD, getX(), getY() + 0.5, getZ(), 14, 0.3, 0.25, 0.3, 0.02);
             server.sendParticles(ParticleTypes.END_ROD, getX(), getY() + 0.6, getZ(), 6, 0.25, 0.35, 0.25, 0.015);
         }
