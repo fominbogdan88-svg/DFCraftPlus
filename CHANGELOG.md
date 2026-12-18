@@ -40,6 +40,11 @@
   `MECHANICS.md` и `AGENT_PROMPT.md`. `[CI]`
 - **H08** Новый скин Данила из присланного файла (64×64, классические руки — совпадает с
   `PlayerModel(..., false)`). `[CI]`
+- **H09** Участок называется «Дача Батёка»: сообщения входа и награды в `NazarArena`,
+  вызов от Мамо в `MamoService`, ачивка `batyok_defeated` (заголовок и описание), `CONSTITUTION.md`.
+  Внутренние ID и NBT-ключи (`dfcraft:nazar_arena`, `NazarArena`, `nazar*`) не тронуты. `[CI]`
+- **H10** Схема участка: `docs/nazar_dacha_plan.png` (рисует `tools/gen_nazar_plan.py` по числам
+  `NazarDachaBuilder`) + `docs/NAZAR_DACHA_PLAN.md` с таблицей координат и текстовой схемой по клеткам. `[CI]`
 
 ## PR «Ди, фильтр, гелик, наркота, траки» (после PR #7)
 

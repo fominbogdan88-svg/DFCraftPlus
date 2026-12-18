@@ -105,7 +105,7 @@ def main():
     f_leg_b = font(17, bold=True)
     f_mark = font(13, bold=True)
 
-    d.text((X0, 24), "Дача Назара — схема участка 49×49", font=f_title, fill=C["ink"])
+    d.text((X0, 24), "Дача Батёка — схема участка 49×49", font=f_title, fill=C["ink"])
     d.text((X0, 64), "вид сверху, север вверху; локальные координаты x/z, пол двора — y=65",
            font=f_sub, fill=C["dim"])
 

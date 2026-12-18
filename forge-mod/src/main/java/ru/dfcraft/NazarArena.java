@@ -82,7 +82,7 @@ public final class NazarArena {
         }
         if (!quiet) {
             p.playNotifySound(SoundEvents.ENDERMAN_STARE, SoundSource.AMBIENT, .45f, .7f);
-            say(p, "Вы на Даче Назара! На участке: жёлтый дом, синяя баня, оранжевый сарай, красная мангальная с верандой и зелёный бассейн.");
+            say(p, "Вы на Даче Батёка! На участке: жёлтый дом, синяя баня, оранжевый сарай, красная мангальная с верандой и зелёный бассейн.");
             say(p, "Батёк: Накосячил с заданиями Момо? Теперь поговорим по-мужски на даче!");
             say(p, "Во 2-й фазе отключите 3 реле (жёлтый дом, синяя баня, оранжевый сарай), в 3-й — ядро на белой площади в центре двора.");
         }
@@ -217,7 +217,7 @@ public final class NazarArena {
             }
             YouthSystems.addHypeCoins(p, 300);
             DFcraft.grantAdvancement(p, "batyok_defeated");
-            say(p, "Награда за победу на Даче Назара: Водка «Хаски», Пауэрбанк, 8 алмазов, 2 ЗЯ, 500 опыта и +300 HC!");
+            say(p, "Награда за победу на Даче Батёка: Водка «Хаски», Пауэрбанк, 8 алмазов, 2 ЗЯ, 500 опыта и +300 HC!");
         }
         if (victory && s.getBoolean(DfKeys.NAZAR_FROM_MAMO)) {
             s.putBoolean(DfKeys.NAZAR_FROM_MAMO, false);

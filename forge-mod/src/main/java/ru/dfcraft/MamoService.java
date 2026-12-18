@@ -344,7 +344,7 @@ public final class MamoService {
             state.putInt(DfKeys.MAMO_BOSS_ATTEMPTS, 0);
             state.putBoolean(DfKeys.MAMO_BOSS_TRIGGERED, true);
             state.putBoolean(DfKeys.MAMO_TASK_ACTIVE, false);
-            say(player, "Три провала задания Момо/Мамо позади! Батёк вызывает вас на Дачу Назара!");
+            say(player, "Три провала задания Момо/Мамо позади! Батёк вызывает вас на Дачу Батёка!");
             return;
         }
         // Бой не начался (нет места, арена занята, телепорт не удался). Не теряем игрока и не молчим
