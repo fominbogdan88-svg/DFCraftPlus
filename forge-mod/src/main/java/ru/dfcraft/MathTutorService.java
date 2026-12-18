@@ -19,6 +19,9 @@ import java.util.concurrent.ConcurrentHashMap;
 
 /** Periodic annoying phone calls from 9 distinct math tutors assigning Profile Math (ЕГЭ) questions. */
 public final class MathTutorService {
+    /** Идентификатор репетитора в NpcDialogGate. */
+    public static final String NPC = "tutor";
+
     private static final Logger LOGGER = LogUtils.getLogger();
     private static final Map<UUID, String> LAST_SKIP_REASON = new ConcurrentHashMap<>();
     private static int callsStarted;
@@ -82,8 +85,9 @@ public final class MathTutorService {
         // Receiving an annoying tutor call immediately drains a small amount of dopamine
         s.putInt(DfKeys.DOPAMINE, Math.max(0, s.getInt(DfKeys.DOPAMINE) - 3));
         PhoneAppsService.playRingtone(player, s, 1.25f);
-        player.sendSystemMessage(Component.translatable("dfcraft.auto.zvonit_repik_s_s_3_dofamina_otkr", MathTutorCatalog.tutorName(safeTutor), MathTutorCatalog.catchphrase(safeTutor))
-            .withStyle(ChatFormatting.YELLOW));
+        NpcDialogGate.begin(player, NPC);
+        NpcDialogGate.say(player, NPC, Component.translatable("dfcraft.auto.zvonit_repik_s_s_3_dofamina_otkr", MathTutorCatalog.tutorName(safeTutor), MathTutorCatalog.catchphrase(safeTutor))
+            .withStyle(ChatFormatting.YELLOW), false);
 
         callsStarted++;
         LOGGER.info("[MathTutor] звонок #{}: player={} tutor={} question={}",
@@ -198,14 +202,14 @@ public final class MathTutorService {
             if (solved >= 3) DFcraft.grantAdvancement(player, "math_survivor");
             player.playNotifySound(SoundEvents.PLAYER_LEVELUP, SoundSource.PLAYERS, 0.5f, 1.4f);
             DFcraft.message(player, "✓ Верно! " + tutorName + " доволен (+20 HC, +2 дофамина).");
-            player.sendSystemMessage(Component.translatable("dfcraft.auto.profmat_reshen_s_molodec_20_hc", tutorName)
-                .withStyle(ChatFormatting.GREEN));
+            NpcDialogGate.say(player, NPC, Component.translatable("dfcraft.auto.profmat_reshen_s_molodec_20_hc", tutorName)
+                .withStyle(ChatFormatting.GREEN), false);
         } else {
             int penalty = ServerConfig.mathTutorDopaminePenalty();
             s.putInt(DfKeys.DOPAMINE, Math.max(0, s.getInt(DfKeys.DOPAMINE) - penalty));
             player.playNotifySound(SoundEvents.VILLAGER_NO, SoundSource.PLAYERS, 0.7f, 0.9f);
             DFcraft.message(player, "✗ Ошибка! " + tutorName + " разочарован (−" + penalty + " дофамина).");
-            player.sendSystemMessage(Component.translatable("dfcraft.auto.s_opyat_mimo_s_takim_podhodom_10", tutorName, penalty).withStyle(ChatFormatting.RED));
+            NpcDialogGate.say(player, NPC, Component.translatable("dfcraft.auto.s_opyat_mimo_s_takim_podhodom_10", tutorName, penalty).withStyle(ChatFormatting.RED), false);
         }
         return 1;
     }
@@ -217,8 +221,8 @@ public final class MathTutorService {
         int penalty = ServerConfig.mathTutorDopaminePenalty();
         s.putInt(DfKeys.DOPAMINE, Math.max(0, s.getInt(DfKeys.DOPAMINE) - penalty));
         player.playNotifySound(SoundEvents.VILLAGER_NO, SoundSource.PLAYERS, 0.6f, 0.8f);
-        player.sendSystemMessage(Component.translatable("dfcraft.auto.s_s_zhaluetsya_roditelyam_s_dofa", reason, tutorName, penalty)
-            .withStyle(ChatFormatting.RED));
+        NpcDialogGate.say(player, NPC, Component.translatable("dfcraft.auto.s_s_zhaluetsya_roditelyam_s_dofa", reason, tutorName, penalty)
+            .withStyle(ChatFormatting.RED), false);
         PhoneNetwork.sync(player);
     }
 }

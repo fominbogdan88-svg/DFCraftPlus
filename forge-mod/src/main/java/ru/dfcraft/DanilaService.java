@@ -49,9 +49,14 @@ public final class DanilaService {
         return DanilaEntity.attributes();
     }
 
+    /** Идентификатор Данила в NpcDialogGate. */
+    public static final String NPC = "danila";
+
     public static void sendContactCard(ServerPlayer player) {
-        player.displayClientMessage(Component.translatable("dfcraft.danila.contact").withStyle(ChatFormatting.GOLD), false);
-        player.displayClientMessage(Component.translatable("dfcraft.danila.wrote"), false);
+        NpcDialogGate.begin(player, NPC);
+        NpcDialogGate.say(player, NPC,
+            Component.translatable("dfcraft.danila.contact").withStyle(ChatFormatting.GOLD), false);
+        NpcDialogGate.say(player, NPC, Component.translatable("dfcraft.danila.wrote"), false);
     }
 
     public static boolean hasActiveDanilaPod(ServerPlayer player) {
@@ -104,27 +109,28 @@ public final class DanilaService {
         if (!(player instanceof ServerPlayer sp)) return false;
         CompoundTag s = DFcraft.state(sp);
         long now = player.level().getGameTime();
+        NpcDialogGate.begin(sp, NPC);
 
         if (danila.isLeaving()) {
-            DFcraft.message(sp, "Данил: «Мне уже пора, брат — в следующий раз.»");
+            NpcDialogGate.sayPhone(sp, NPC, "Данил: «Мне уже пора, брат — в следующий раз.»", false);
             return true;
         }
         if (hasActiveDanilaPod(sp)) {
-            DFcraft.message(sp, "Ваш подик ещё держится (осталось " + danilaRemainingText(sp)
-                + ") — не тратьте лишнюю чекушку!");
+            NpcDialogGate.sayPhone(sp, NPC, "Ваш подик ещё держится (осталось " + danilaRemainingText(sp)
+                + ") — не тратьте лишнюю чекушку!", false);
             return true;
         }
         if (brewedToday(s, now) >= MAX_PODS_PER_DAY) {
-            DFcraft.message(sp, "Данил: «Сегодня столько же сварил — приходи завтра, а то вода кончится.»");
+            NpcDialogGate.sayPhone(sp, NPC, "Данил: «Сегодня столько же сварил — приходи завтра, а то вода кончится.»", false);
             return true;
         }
         ItemStack vodka = sp.getInventory().getSelected();
         if (vodka.isEmpty() || !vodka.is(DFcraft.VODKA_HUSKY.get())) {
-            DFcraft.message(sp, "Данил: «Давай чекушку — Водка «Хаски» в руках. Без неё не сварю.»");
+            NpcDialogGate.sayPhone(sp, NPC, "Данил: «Давай чекушку — Водка «Хаски» в руках. Без неё не сварю.»", false);
             return true;
         }
         if (sp.getInventory().getFreeSlot() < 0) {
-            DFcraft.message(sp, "Данил: «Руки заняты — освободи слот, мне подик некуда положить.»");
+            NpcDialogGate.sayPhone(sp, NPC, "Данил: «Руки заняты — освободи слот, мне подик некуда положить.»", false);
             return true;
         }
         // Take the vodka only if the pod was really issued.
@@ -134,7 +140,7 @@ public final class DanilaService {
             sp.getInventory().setItem(sp.getInventory().selected, ItemStack.EMPTY);
         }
 
-        DFcraft.message(sp, "Данил: «Держи кремовый подик — сам варил. Только чур не жалуйся!»");
+        NpcDialogGate.sayPhone(sp, NPC, "Данил: «Держи кремовый подик — сам варил. Только чур не жалуйся!»", false);
         lvl.playSound(null, player.blockPosition(), SoundEvents.VILLAGER_YES, SoundSource.NEUTRAL, 1.0F, 0.9F);
         lvl.sendParticles(ParticleTypes.HEART, danila.getX(), danila.getY() + 2.0, danila.getZ(), 4, 0.3, 0.2, 0.3, 0.0);
         // ДАНИЛ УХОДИТ ПОСЛЕ СДЕЛКИ: сделка закрыта, стоять рядом больше незачем.
@@ -205,16 +211,17 @@ public final class DanilaService {
         Long last = LAST_CALL.get(player.getUUID());
         if (last != null && now - last < 30_000L) {
             long left = (30_000L - (now - last) + 999L) / 1000L;
-            DFcraft.message(player, "Данил занят, подождите " + left + " с.");
+            NpcDialogGate.sayPhone(player, NPC, "Данил занят, подождите " + left + " с.", false);
             return 0;
         }
         if (PENDING_CALLS.containsKey(player.getUUID())) {
-            DFcraft.message(player, "Данил уже в пути — ещё немного.");
+            NpcDialogGate.sayPhone(player, NPC, "Данил уже в пути — ещё немного.", false);
             return 0;
         }
         LAST_CALL.put(player.getUUID(), now);
         PENDING_CALLS.put(player.getUUID(), now);
-        DFcraft.message(player, "Данил уже выезжает к вам! (≈6 с)");
+        NpcDialogGate.begin(player, NPC);
+        NpcDialogGate.sayPhone(player, NPC, "Данил уже выезжает к вам! (≈6 с)", false);
         player.playNotifySound(SoundEvents.VILLAGER_YES, SoundSource.PLAYERS, 1.0F, 1.1F);
         return 1;
     }
@@ -253,7 +260,7 @@ public final class DanilaService {
         lvl.sendParticles(ParticleTypes.CLOUD, safe.getX() + 0.5, safe.getY() + 1.0, safe.getZ() + 0.5, 12, 0.3, 0.4, 0.3, 0.02);
         danila.addEffect(new net.minecraft.world.effect.MobEffectInstance(net.minecraft.world.effect.MobEffects.MOVEMENT_SPEED, 200, 1, false, false));
         startBrewing(lvl, danila);
-        DFcraft.message(player, "Данил: «Я уже подъехал, брат!»");
+        NpcDialogGate.sayPhone(player, NPC, "Данил: «Я уже подъехал, брат!»", false);
     }
 
     private static void teleportNear(ServerLevel lvl, DanilaEntity danila, ServerPlayer player) {

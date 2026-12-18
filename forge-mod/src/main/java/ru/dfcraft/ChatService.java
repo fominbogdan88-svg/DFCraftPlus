@@ -99,7 +99,8 @@ final class ChatService {
         CompoundTag s = state(player);
         doubleWhopperLine(s, "Момо такси: " + text);
         message(player, text);
-        player.sendSystemMessage(Component.translatable("dfcraft.auto.momo_taksi_s", text).withStyle(ChatFormatting.LIGHT_PURPLE));
+        NpcDialogGate.say(player, "momo",
+            Component.translatable("dfcraft.auto.momo_taksi_s", text).withStyle(ChatFormatting.LIGHT_PURPLE), true);
         PhoneNetwork.sync(player);
     }
 
@@ -171,8 +172,9 @@ final class ChatService {
     /** Deliver story messages privately and retain them in the phone conversation. */
     static void storyOctopus(ServerPlayer p, String text) {
         octopusLine(state(p), "OCTOPUS: " + text);
-        p.sendSystemMessage(Component.literal("OCTOPUS: ").withStyle(ChatFormatting.AQUA, ChatFormatting.BOLD)
-            .append(Component.literal(text).withStyle(ChatFormatting.RESET)));
+        // Сюжетные сообщения OCTOPUS доставляются всегда (quest = true), но проходят через тот же шлюз.
+        NpcDialogGate.say(p, "octopus", Component.literal("OCTOPUS: ").withStyle(ChatFormatting.AQUA, ChatFormatting.BOLD)
+            .append(Component.literal(text).withStyle(ChatFormatting.RESET)), true);
         p.playNotifySound(SoundEvents.EXPERIENCE_ORB_PICKUP, SoundSource.PLAYERS, .25f, 1.4f);
     }
 

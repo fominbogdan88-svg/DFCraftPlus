@@ -51,16 +51,47 @@ public final class NpcDialogGate {
 
     public static boolean isEnded(ServerPlayer p, String npc) { return ENDED.contains(new Key(p.getUUID(), npc)); }
 
+    /** Куда NPC произносит реплику: чат, полоска над хотбаром или строка статуса в телефоне. */
+    public enum Channel { CHAT, ACTION_BAR, PHONE }
+
     /** @return true, если сообщение действительно отправлено. */
     public static boolean say(ServerPlayer p, String npc, Component text, boolean quest) {
+        return say(p, npc, text, quest, Channel.CHAT);
+    }
+
+    /** То же, но реплика уходит в полоску над хотбаром (так говорят компаньоны и репетитор). */
+    public static boolean sayActionBar(ServerPlayer p, String npc, Component text, boolean quest) {
+        return say(p, npc, text, quest, Channel.ACTION_BAR);
+    }
+
+    /** Реплика в строку статуса телефона (Данил и прочие «сообщения», а не чат). */
+    public static boolean sayPhone(ServerPlayer p, String npc, String text, boolean quest) {
         Key k = new Key(p.getUUID(), npc);
         if (!quest && ENDED.contains(k)) return false;
-        String plain = text.getString();
+        if (!accept(k, text, quest)) return false;
+        DFcraft.message(p, text);
+        return true;
+    }
+
+    /** @return true, если сообщение действительно отправлено. */
+    public static boolean say(ServerPlayer p, String npc, Component text, boolean quest, Channel channel) {
+        Key k = new Key(p.getUUID(), npc);
+        if (!quest && ENDED.contains(k)) return false;
+        if (!accept(k, text.getString(), quest)) return false;
+        switch (channel) {
+            case ACTION_BAR -> p.displayClientMessage(text, true);
+            case PHONE -> DFcraft.message(p, text.getString());
+            default -> p.sendSystemMessage(text);
+        }
+        return true;
+    }
+
+    /** Общая проверка «не дубль» и запись последней реплики для пары игрок- NPC. */
+    private static boolean accept(Key k, String plain, boolean quest) {
         Long last = LAST_TICK.get(k);
         if (!quest && plain.equals(LAST_TEXT.get(k)) && last != null && serverTicks - last < 40) return false;   // дубль
         LAST_TEXT.put(k, plain);
         LAST_TICK.put(k, serverTicks);
-        p.sendSystemMessage(text);
         return true;
     }
 
