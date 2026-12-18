@@ -272,5 +272,7 @@
   "dfcraft.auto.pet_sat_down": "%s села. Нажмите палкой ещё раз, чтобы она встала; Shift + ПКМ назначает цель следования.",
   "dfcraft.auto.pet_stood_up": "%s встала и следует за вами.",
   "block.dfcraft.ash_gravel": "Пепельный гравий",
-  "block.dfcraft.cracked_concrete": "Потрескавшийся бетон"
+  "block.dfcraft.cracked_concrete": "Потрескавшийся бетон",
+  "dfcraft.drug.comedown_heavy": "Отходняк: тело ватное, в голове шумит.",
+  "dfcraft.drug.comedown_light": "Эффект спал: накатывает усталость."
 }

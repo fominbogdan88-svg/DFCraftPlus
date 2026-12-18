@@ -272,5 +272,7 @@
   "dfcraft.auto.pet_sat_down": "%s sat down. Use the stick again to make her stand up; shift + right-click sets a follow target.",
   "dfcraft.auto.pet_stood_up": "%s stood up and follows you.",
   "block.dfcraft.ash_gravel": "Ash Gravel",
-  "block.dfcraft.cracked_concrete": "Cracked Concrete"
+  "block.dfcraft.cracked_concrete": "Cracked Concrete",
+  "dfcraft.drug.comedown_heavy": "Comedown: your body feels like cotton and your head is ringing.",
+  "dfcraft.drug.comedown_light": "The effect fades and fatigue sets in."
 }

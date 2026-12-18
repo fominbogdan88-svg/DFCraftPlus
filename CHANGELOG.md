@@ -27,6 +27,10 @@
   молния без звука раз в 40–90 с (20–40 блоков, частицы `FLASH`/`ELECTRIC_SPARK`/`LARGE_SMOKE`).
   Сущность `LightningBolt` не используется: она играет гром даже с `setVisualOnly`.
   Новый ключ `greyFlashTimer` (существующие ключи не переименованы). `[CI]`
+- **G12** «Отходняк» после Искры/Волны/Чёрной вынесен в `ServerConfig` (секция `drug_comedown`,
+  пять `defineInRange(..., 1, 600)` — слабость/голод для лёгких и тяжёлых, тошнота) и в
+  `docs/BALANCE.md`. Сообщения отходняка переведены на `Component.translatable`
+  (`dfcraft.drug.comedown_light` / `comedown_heavy` в `ru_ru` и `en_us`). `[CI]`
 
 ## Фаза P0 — стабильность и безопасность
 
