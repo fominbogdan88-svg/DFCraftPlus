@@ -21,6 +21,11 @@
 | `proximityCravingCooldownSeconds` | 20 | 3–600 | кулдаун импульсов |
 | `pvpDopamineStealAmount` | 15 | 1–100 | кража дофамина на PvP в аду Назара |
 | `mamoFailsForBoss` | 3 | 1–20 | провалов до появления Батёка |
+| `drugComedownLightWeaknessSeconds` | 12 | 1–600 | слабость после «Искры»/«Волны» |
+| `drugComedownLightHungerSeconds` | 10 | 1–600 | голод после «Искры»/«Волны» |
+| `drugComedownHeavyWeaknessSeconds` | 30 | 1–600 | слабость после «Чёрной» |
+| `drugComedownHeavyHungerSeconds` | 20 | 1–600 | голод после «Чёрной» |
+| `drugComedownHeavyConfusionSeconds` | 8 | 1–600 | тошнота после «Чёрной» |
 
 Клиентские (`config/dfcraft-client.toml`): `greyWorldFilter`, `greyWorldIntensity`, `reduceFlashes`,
 `reduceMotion`.

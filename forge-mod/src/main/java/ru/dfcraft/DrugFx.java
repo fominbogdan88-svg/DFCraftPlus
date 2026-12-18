@@ -82,11 +82,19 @@ final class DrugFx {
         int ended = before & ~now;
         if (ended == 0 || p.isCreative() || p.isSpectator() || GreyWorld.inside(p)) return;
         boolean heavy = (ended & 4) != 0;
-        p.addEffect(new MobEffectInstance(MobEffects.WEAKNESS, heavy ? 600 : 240, heavy ? 1 : 0, false, true, true));
-        p.addEffect(new MobEffectInstance(MobEffects.HUNGER, heavy ? 400 : 200, 0, false, true, true));
-        if (heavy) p.addEffect(new MobEffectInstance(MobEffects.CONFUSION, 160, 0, false, false, false));
-        p.displayClientMessage(Component.literal(heavy
-            ? "Отходняк: тело ватное, в голове шумит."
-            : "Эффект спал: накатывает усталость."), true);
+        // Длительности — из ServerConfig (G12), в тиках: секунды * 20.
+        int weakness = 20 * (heavy ? ServerConfig.drugComedownHeavyWeaknessSeconds()
+                                   : ServerConfig.drugComedownLightWeaknessSeconds());
+        int hunger = 20 * (heavy ? ServerConfig.drugComedownHeavyHungerSeconds()
+                                 : ServerConfig.drugComedownLightHungerSeconds());
+        p.addEffect(new MobEffectInstance(MobEffects.WEAKNESS, weakness, heavy ? 1 : 0, false, true, true));
+        p.addEffect(new MobEffectInstance(MobEffects.HUNGER, hunger, 0, false, true, true));
+        if (heavy) {
+            int confusion = 20 * ServerConfig.drugComedownHeavyConfusionSeconds();
+            p.addEffect(new MobEffectInstance(MobEffects.CONFUSION, confusion, 0, false, false, false));
+        }
+        p.displayClientMessage(Component.translatable(heavy
+            ? "dfcraft.drug.comedown_heavy"
+            : "dfcraft.drug.comedown_light"), true);
     }
 }

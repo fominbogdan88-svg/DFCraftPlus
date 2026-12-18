@@ -25,6 +25,11 @@ public final class ServerConfig {
     public static final ForgeConfigSpec.IntValue NO_PHONE_DRAIN_TICKS;
     public static final ForgeConfigSpec.IntValue CLICKER_COOLDOWN_MS;
     public static final ForgeConfigSpec.IntValue CLICKER_HOURLY_HC_CAP;
+    public static final ForgeConfigSpec.IntValue DRUG_COMEDOWN_LIGHT_WEAKNESS_SECONDS;
+    public static final ForgeConfigSpec.IntValue DRUG_COMEDOWN_LIGHT_HUNGER_SECONDS;
+    public static final ForgeConfigSpec.IntValue DRUG_COMEDOWN_HEAVY_WEAKNESS_SECONDS;
+    public static final ForgeConfigSpec.IntValue DRUG_COMEDOWN_HEAVY_HUNGER_SECONDS;
+    public static final ForgeConfigSpec.IntValue DRUG_COMEDOWN_HEAVY_CONFUSION_SECONDS;
     public static final ForgeConfigSpec.BooleanValue DEBUG_COMMANDS;
 
     static {
@@ -77,11 +82,25 @@ public final class ServerConfig {
             .defineInRange("mamoFailsForBoss", 3, 1, 20);
         b.pop();
 
+        b.push("drug_comedown");
+        DRUG_COMEDOWN_LIGHT_WEAKNESS_SECONDS = b.comment("Слабость после «Искры»/«Волны», секунды.")
+            .defineInRange("drugComedownLightWeaknessSeconds", 12, 1, 600);
+        DRUG_COMEDOWN_LIGHT_HUNGER_SECONDS = b.comment("Голод после «Искры»/«Волны», секунды.")
+            .defineInRange("drugComedownLightHungerSeconds", 10, 1, 600);
+        DRUG_COMEDOWN_HEAVY_WEAKNESS_SECONDS = b.comment("Слабость после «Чёрной», секунды.")
+            .defineInRange("drugComedownHeavyWeaknessSeconds", 30, 1, 600);
+        DRUG_COMEDOWN_HEAVY_HUNGER_SECONDS = b.comment("Голод после «Чёрной», секунды.")
+            .defineInRange("drugComedownHeavyHungerSeconds", 20, 1, 600);
+        DRUG_COMEDOWN_HEAVY_CONFUSION_SECONDS = b.comment("Тошнота после «Чёрной», секунды.")
+            .defineInRange("drugComedownHeavyConfusionSeconds", 8, 1, 600);
+        b.pop();
+
         b.push("admin");
-        DEBUG_COMMANDS = b.comment("Expose the /dfcraft_admin test subtree (kit, all, spawn, arena, ...). "
-                + "Off by default: it hands out items and spawns entities.")
+        DEBUG_COMMANDS = b.comment("DEPRECATED: ignored. /dfcraft_admin is always registered and gated by the "
+                + "owner unlock flag only, so this switch no longer turns the test subtree on or off.")
             .define("debugCommands", false);
-        ADMIN_UUIDS = b.comment("UUIDs (as strings) allowed to use /dfcraft_admin without being server operators.")
+        ADMIN_UUIDS = b.comment("DEPRECATED: ignored. An op level or a listed UUID no longer grants /dfcraft_admin; "
+                + "the hidden owner unlock is the only way in.")
             .defineListAllowEmpty("adminUuids", List.of(), o -> o instanceof String);
         b.pop();
 
@@ -160,5 +179,25 @@ public final class ServerConfig {
 
     public static int mamoFailsForBoss() {
         return SPEC.isLoaded() ? MAMO_FAILS_FOR_BOSS.get() : 3;
+    }
+
+    public static int drugComedownLightWeaknessSeconds() {
+        return SPEC.isLoaded() ? DRUG_COMEDOWN_LIGHT_WEAKNESS_SECONDS.get() : 12;
+    }
+
+    public static int drugComedownLightHungerSeconds() {
+        return SPEC.isLoaded() ? DRUG_COMEDOWN_LIGHT_HUNGER_SECONDS.get() : 10;
+    }
+
+    public static int drugComedownHeavyWeaknessSeconds() {
+        return SPEC.isLoaded() ? DRUG_COMEDOWN_HEAVY_WEAKNESS_SECONDS.get() : 30;
+    }
+
+    public static int drugComedownHeavyHungerSeconds() {
+        return SPEC.isLoaded() ? DRUG_COMEDOWN_HEAVY_HUNGER_SECONDS.get() : 20;
+    }
+
+    public static int drugComedownHeavyConfusionSeconds() {
+        return SPEC.isLoaded() ? DRUG_COMEDOWN_HEAVY_CONFUSION_SECONDS.get() : 8;
     }
 }

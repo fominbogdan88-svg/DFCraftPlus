@@ -2,8 +2,8 @@
   "parent": "dfcraft:first_phone",
   "display": {
     "icon": { "id": "dfcraft:nazar_badge" },
-    "title": { "text": "Хозяин Дачи Назара" },
-    "description": { "text": "Победите Батёка на Даче Назара после трёх провалов заданий." },
+    "title": { "text": "Хозяин Дачи Батёка" },
+    "description": { "text": "Победите Батёка на его Даче после трёх провалов заданий." },
     "frame": "challenge",
     "show_toast": true,
     "announce_to_chat": true

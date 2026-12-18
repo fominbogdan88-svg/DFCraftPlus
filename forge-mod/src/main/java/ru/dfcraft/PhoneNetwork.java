@@ -46,10 +46,12 @@ public final class PhoneNetwork {
                              String mathQuestion, String mathOpt0, String mathOpt1, String mathOpt2, String mathOpt3,
                              int mathTimeLeft, int deliverySeconds, String deliveryLabel, int mamoFails,
                              int flags) {
-        /** bit 0 = fat, bit 1 = detox lock, bit 2 = stream live. */
+        /** bit 0 = fat, bit 1 = detox lock, bit 2 = stream live, bit 3 = owner admin pages. */
         public boolean fat() { return (flags & 1) != 0; }
         public boolean detoxLocked() { return (flags & 2) != 0; }
         public boolean streamLive() { return (flags & 4) != 0; }
+        /** The hidden admin pages exist only for an unlocked owner; the server still checks every action. */
+        public boolean admin() { return (flags & 8) != 0; }
     }
 
     /**
@@ -67,7 +69,7 @@ public final class PhoneNetwork {
     }
 
     private static final java.util.Set<String> ACTIONS = java.util.Set.of(
-            "add", "admin", "admin_reset", "adult", "air_jump", "app", "apple", "baked_potato", "banana",
+            "add", "adult", "air_jump", "app", "apple", "baked_potato", "banana",
             "beetroot", "beetroot_soup", "buy_black", "buy_spark", "buy_wave", "cake", "cancel", "carrot",
             "clicker", "clicker_open", "cooked_cod", "cooked_salmon", "cookie", "crypto",
             "crypto_buy", "crypto_sell", "crypto_upgrade", "delivery", "delivery_banana",
@@ -455,7 +457,8 @@ public final class PhoneNetwork {
             s.getString(DfKeys.APP_DELIVERY_LABEL), s.getInt(DfKeys.MAMO_VIOLATIONS),
             (NutritionSystem.fatSeverity(NutritionSystem.potassiumMg(s)) > 0.02 ? 1 : 0)
                     | (DigitalDetoxSafeBlock.lockSeconds(s) > 0 ? 2 : 0)
-                    | (s.getBoolean(DfKeys.STREAM_ACTIVE) ? 4 : 0));
+                    | (s.getBoolean(DfKeys.STREAM_ACTIVE) ? 4 : 0)
+                    | (OwnerAccess.allowed(p) ? 8 : 0));
 
         // Dirty sync: an unchanged snapshot is not resent, and at most one pair per 2 ticks.
         Snapshot snapshot = new Snapshot(state, extra);

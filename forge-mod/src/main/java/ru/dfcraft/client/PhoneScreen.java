@@ -246,6 +246,7 @@ public final class PhoneScreen extends Screen {
             case "taxi" -> 0xffe23dcb;
             case "skins", "perks" -> 0xffbb78ff;
             case "octopus", "shop", "order" -> 0xff38e7bd;
+            case "admin", "admin2" -> 0xffffa502;
             default -> 0xff6b8cff;
         };
     }
@@ -414,6 +415,7 @@ public final class PhoneScreen extends Screen {
         String backTarget = switch (page) {
             case "taxi" -> "group";
             case "hype_shop" -> "crypto";
+            case "admin2" -> "admin";
             default -> "home";
         };
         pill("<", x + 10, y + 21, 22, 17, 0xff6b8cff, () -> go(backTarget));
@@ -448,9 +450,8 @@ public final class PhoneScreen extends Screen {
             String target = apps[i][2];
             appTile(apps[i], tx, ty, tw, th, accents[i], target);
         }
-        var player = Minecraft.getInstance().player;
-        boolean showManagement = player != null && player.getGameProfile().getName().equals("wendis") &&
-            player.getUUID().toString().equals("ff3ada44-d065-39ef-b22b-bff5504b91e8");
+        // Бит 8 приходит с сервера только владельцу со снятой блокировкой; сам по себе он ничего не даёт.
+        boolean showManagement = ex.admin();
         int lastTx = x + CX + 2 * (tw + gap), lastTy = gridTop + 3 * (th + vgap);
         if (stopSpotifyVisible) {
             addRenderableWidget(new AppTile("Стоп", "spotify", lastTx, lastTy, tw, th, 0xffff579f, false, () -> send("spotify_stop")));
@@ -608,7 +609,17 @@ public final class PhoneScreen extends Screen {
                 half("Завис. +10", 1, y + 82, acc, () -> send("admin_addiction_up"));
                 half("Просм. -10", 0, y + 106, acc, () -> send("admin_views_down"));
                 half("Просм. +10", 1, y + 106, acc, () -> send("admin_views_up"));
-                full("Сбросить таймеры", y + 132, acc, () -> send("admin_reset"));
+                half("Сбросить таймеры", 0, y + 130, acc, () -> send("admin_reset"));
+                half("Тест-набор", 1, y + 130, acc, () -> send("admin_kit"));
+                pill(">", x + PW - 32, y + 21, 22, 17, acc, () -> go("admin2"));
+            }
+            case "admin2" -> {
+                half("Данил", 0, y + 58, acc, () -> send("admin_danila"));
+                half("Батёк", 1, y + 58, acc, () -> send("admin_mamo_boss"));
+                half("Сброс Мамо", 0, y + 82, acc, () -> send("admin_mamo_reset"));
+                half("Заряд 100%", 1, y + 82, acc, () -> send("admin_charge"));
+                full("Арена (тест)", y + 106, acc, () -> send("admin_arena"));
+                full("Назад", y + 130, 0xff6b8cff, () -> go("admin"));
             }
             case "spotify" -> {
                 spotifyToggle = full("Включить", y + 82, acc, () -> {
@@ -737,7 +748,7 @@ public final class PhoneScreen extends Screen {
     private boolean statusPanelVisible() {
         return !PhoneClientState.get().status().isEmpty() && !PhoneClientState.get().status().startsWith(PhoneUpgrader.SPIN_TAG)
             && !page.equals("home") && !page.equals("shop") &&
-            !page.equals("admin") && !page.equals("group") && !page.equals("octopus") &&
+            !page.equals("admin") && !page.equals("admin2") && !page.equals("group") && !page.equals("octopus") &&
             !page.equals("spotify") && !page.equals("taxi") && !page.equals("hype_shop") &&
             !page.equals("clicker") && !page.equals("crypto");
     }
@@ -1067,6 +1078,7 @@ public final class PhoneScreen extends Screen {
             case "tg" -> "Telegram";
             case "skins" -> "Темы и звук";
             case "admin" -> "Управление";
+            case "admin2" -> "Управление 2";
             case "perks" -> "Плюшки";
             case "shop" -> "Магазин OCTOPUS";
             case "octopus", "order" -> "OCTOPUS";

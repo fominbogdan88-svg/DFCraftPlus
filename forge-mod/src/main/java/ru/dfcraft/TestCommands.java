@@ -43,16 +43,6 @@ public final class TestCommands {
         source.sendSuccess(() -> Component.translatable("dfcraft.auto.s_dofamin_ss_golod_s_20_zavisimo", player.getGameProfile().getName(), s.getInt(DfKeys.DOPAMINE), happinessStatus, player.getFoodData().getFoodLevel(), s.getInt(DfKeys.ADDICTION), NutritionSystem.proteinGrams(s), NutritionSystem.potassiumMg(s), s.getInt(DfKeys.VIEWS), s.getInt(DfKeys.COOLDOWN), mamoStatus, taxiStatus), false);
         return 1;
     }
-    private static int help(CommandSourceStack source) {
-        source.sendSuccess(() -> Component.literal("/dfcraft_admin dopamine set <0..100> [player]; /dfcraft_admin dopamine add <-100..100> [player]."), false);
-        source.sendSuccess(() -> Component.literal("/dfcraft_admin addiction set <0..100> [player]; /dfcraft_admin addiction add <-100..100> [player]."), false);
-        source.sendSuccess(() -> Component.literal("/dfcraft_admin views set <0..100> [player]; /dfcraft_admin views add <-100..100> [player]."), false);
-        source.sendSuccess(() -> Component.translatable("dfcraft.admin.status_help"), false);
-        source.sendSuccess(() -> Component.translatable("dfcraft.admin.exit_tests"), false);
-        source.sendSuccess(() -> Component.translatable("dfcraft.admin.taxi_help"), false);
-        source.sendSuccess(() -> Component.translatable("dfcraft.admin.quick_tests"), false);
-        return 1;
-    }
     static int resetTimers(CommandSourceStack source, ServerPlayer player) {
         var s = DFcraft.state(player);
         for (String key : new String[]{"cooldown", "restCooldown", "foodCooldown", "craftCooldown", "walkCooldown",
@@ -109,7 +99,7 @@ public final class TestCommands {
         if (!player.getInventory().add(stack)) player.drop(stack, false);
     }
 
-    private static int testKit(CommandSourceStack source, ServerPlayer player) {
+    static int testKit(CommandSourceStack source, ServerPlayer player) {
         var items = DFcraft.userFacingCustomItems();
         for (Item item : items) give(player, item, 1);
         give(player, Items.WHEAT, 12);
@@ -354,13 +344,8 @@ public final class TestCommands {
 
     @SubscribeEvent public void register(RegisterCommandsEvent event) {
         var root = Commands.literal("dfcraft_admin").requires(OwnerAccess::allowed);
-        root.then(Commands.literal("help").executes(c -> help(c.getSource())));
-        if (!ServerConfig.debugCommands()) {
-            // Test commands hand out items and spawn entities: they stay invisible unless the server
-            // owner turns them on in the config (debugCommands=true).
-            event.getDispatcher().register(root);
-            return;
-        }
+        // The whole subtree is always registered: what used to be a config switch is now the owner
+        // unlock flag, checked by OwnerAccess on the root literal.
         var test = Commands.literal("test").executes(c -> testHelp(c.getSource()));
         test.then(Commands.literal("help").executes(c -> testHelp(c.getSource())));
         test.then(Commands.literal("all").executes(c -> testAll(c.getSource(), c.getSource().getPlayerOrException())));

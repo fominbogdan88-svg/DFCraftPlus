@@ -9,6 +9,7 @@ import net.minecraft.network.chat.ClickEvent;
 import net.minecraft.network.chat.Component;
 import net.minecraft.resources.ResourceKey;
 import net.minecraft.resources.ResourceLocation;
+import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.sounds.SoundEvents;
@@ -65,6 +66,9 @@ public final class NazarArena {
         NazarDachaBuilder.build(level, host);
     }
     private static boolean rememberAndMove(ServerPlayer p, ServerLevel arena, UUID host, UUID bossId) {
+        return rememberAndMove(p, arena, host, bossId, false);
+    }
+    private static boolean rememberAndMove(ServerPlayer p, ServerLevel arena, UUID host, UUID bossId, boolean quiet) {
         CompoundTag s = DFcraft.state(p);
         s.putString(DfKeys.NAZAR_RETURN_DIM, p.level().dimension().location().toString());
         s.putDouble(DfKeys.NAZAR_RETURN_X, p.getX()); s.putDouble(DfKeys.NAZAR_RETURN_Y, p.getY()); s.putDouble(DfKeys.NAZAR_RETURN_Z, p.getZ());
@@ -76,14 +80,35 @@ public final class NazarArena {
             s.putBoolean(DfKeys.NAZAR_ACTIVE, false);
             return false;
         }
-        p.playNotifySound(SoundEvents.ENDERMAN_STARE, SoundSource.AMBIENT, .45f, .7f);
-        say(p, "Вы на Даче Назара! На участке: жёлтый дом, синяя баня, оранжевый сарай, красная мангальная с верандой и зелёный бассейн.");
-        say(p, "Батёк: Накосячил с заданиями Момо? Теперь поговорим по-мужски на даче!");
-        say(p, "Во 2-й фазе отключите 3 реле (жёлтый дом, синяя баня, оранжевый сарай), в 3-й — ядро на белой площади в центре двора.");
+        if (!quiet) {
+            p.playNotifySound(SoundEvents.ENDERMAN_STARE, SoundSource.AMBIENT, .45f, .7f);
+            say(p, "Вы на Даче Батёка! На участке: жёлтый дом, синяя баня, оранжевый сарай, красная мангальная с верандой и зелёный бассейн.");
+            say(p, "Батёк: Накосячил с заданиями Момо? Теперь поговорим по-мужски на даче!");
+            say(p, "Во 2-й фазе отключите 3 реле (жёлтый дом, синяя баня, оранжевый сарай), в 3-й — ядро на белой площади в центре двора.");
+        }
         return true;
     }
+    /** True while a real player is still inside a fight hosted by {@code host}. */
+    static boolean hostBusy(MinecraftServer server, UUID host) {
+        // Snapshot: the list is a live view of the player list.
+        for (ServerPlayer other : new java.util.ArrayList<>(server.getPlayerList().getPlayers())) {
+            CompoundTag s = DFcraft.state(other);
+            if (s.getBoolean(DfKeys.NAZAR_ACTIVE) && s.hasUUID(DfKeys.NAZAR_HOST) && s.getUUID(DfKeys.NAZAR_HOST).equals(host)) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    /** «Зависшие» боссы: сущности остались, а боя за этим участком нет — убираем их. */
+    private static void clearStaleBosses(ServerLevel arena, UUID host, AABB bounds) {
+        java.util.List<NazarEntity> leftovers = arena.getEntitiesOfClass(NazarEntity.class, bounds);
+        if (leftovers.isEmpty() || hostBusy(arena.getServer(), host)) return;
+        for (NazarEntity leftover : leftovers) leftover.discard();
+    }
+
     static int start(ServerPlayer p) { return start(p, false, false, false); }
-    static int startFromMamo(ServerPlayer p) { return start(p, false, true, false); }
+    static int startFromMamo(ServerPlayer p) { return start(p, true, true, false); }
     static int startForTesting(ServerPlayer p) { return start(p, false, false, true); }
 
     private static int start(ServerPlayer p, boolean automatic, boolean forcedByMamo) {
@@ -100,34 +125,44 @@ public final class NazarArena {
             say(p, "Первая встреча начнётся автоматически после минуты в обычном мире.");
             return 0;
         }
-        if (!p.isAlive() || p.isCreative() || p.isSpectator() || GreyWorld.inside(p) || inside(p) || s.getBoolean(DfKeys.NAZAR_ACTIVE)) {
+        // Креатив не пускает в бой, но принудительный вызов от Мамо и тестовая арена обязаны работать
+        // и в креативе — иначе босс «не приходит» именно у того, кто строит и проверяет.
+        boolean creativeBlocks = p.isCreative() && !testing && !forcedByMamo;
+        if (!p.isAlive() || creativeBlocks || p.isSpectator() || GreyWorld.inside(p) || inside(p) || s.getBoolean(DfKeys.NAZAR_ACTIVE)) {
             if (!automatic) say(p, "Встреча сейчас недоступна.");
             return 0;
         }
         ServerLevel arena = p.getServer().getLevel(DIMENSION);
-        if (arena == null) { say(p, "Офис сейчас недоступен."); return 0; }
+        if (arena == null) { if (!automatic) say(p, "Офис сейчас недоступен."); return 0; }
         UUID host = p.getUUID();
         BlockPos middle = pos(host, 24, 65, 24);
         AABB bounds = new AABB(middle).inflate(48);
+        // Зависшие боссы прошлых попыток не должны блокировать встречу навсегда.
+        clearStaleBosses(arena, host, bounds);
         // Do not overwrite an ongoing fight belonging to this host.
-        if (!arena.getEntitiesOfClass(NazarEntity.class,bounds).isEmpty()) { say(p, "Встреча уже идёт."); return 0; }
+        if (!arena.getEntitiesOfClass(NazarEntity.class,bounds).isEmpty()) {
+            if (!automatic) say(p, "Встреча уже идёт.");
+            return 0;
+        }
         build(arena,host);
         NazarEntity n = ModEntities.NAZAR.get().create(arena);
-        if (n == null) { say(p, "Не удалось подготовить встречу."); return 0; }
+        if (n == null) { if (!automatic) say(p, "Не удалось подготовить встречу."); return 0; }
         BlockPos bossSpawn = pos(host, NazarDachaBuilder.BOSS_SPAWN[0], NazarDachaBuilder.BOSS_SPAWN[1], NazarDachaBuilder.BOSS_SPAWN[2]);
         n.getPersistentData().putInt(DfKeys.NAZAR_ORIGIN_X, ox(host));
         n.getPersistentData().putInt(DfKeys.NAZAR_ORIGIN_Z, oz(host));
         n.moveTo(bossSpawn.getX()+.5, bossSpawn.getY(), bossSpawn.getZ()+.5, 0, 0);
         if (!arena.addFreshEntity(n)) { n.discard(); return 0; }
-        if (!rememberAndMove(p,arena,host,n.getUUID())) { n.discard(); say(p, "Не удалось телепортироваться в офис."); return 0; }
+        if (!rememberAndMove(p,arena,host,n.getUUID(),automatic)) { n.discard(); if (!automatic) say(p, "Не удалось телепортироваться в офис."); return 0; }
         s.putBoolean(DfKeys.NAZAR_AUTO_ENCOUNTERED, true);
         s.putInt(DfKeys.NAZAR_AUTO_SECONDS, 0);
         if (forcedByMamo) s.putBoolean(DfKeys.NAZAR_FROM_MAMO, true);
         PhoneNetwork.sync(p);
-        for (ServerPlayer other : p.getServer().getPlayerList().getPlayers()) {
-            if (other == p) continue;
-            other.sendSystemMessage(Component.translatable("dfcraft.auto.s_uchastvuet_v_boyu_s_batekom_pr", p.getGameProfile().getName(), p.getGameProfile().getName()));
-            PhoneNetwork.sync(other);
+        if (!automatic) {
+            for (ServerPlayer other : p.getServer().getPlayerList().getPlayers()) {
+                if (other == p) continue;
+                other.sendSystemMessage(Component.translatable("dfcraft.auto.s_uchastvuet_v_boyu_s_batekom_pr", p.getGameProfile().getName(), p.getGameProfile().getName()));
+                PhoneNetwork.sync(other);
+            }
         }
         return 1;
     }
@@ -182,7 +217,7 @@ public final class NazarArena {
             }
             YouthSystems.addHypeCoins(p, 300);
             DFcraft.grantAdvancement(p, "batyok_defeated");
-            say(p, "Награда за победу на Даче Назара: Водка «Хаски», Пауэрбанк, 8 алмазов, 2 ЗЯ, 500 опыта и +300 HC!");
+            say(p, "Награда за победу на Даче Батёка: Водка «Хаски», Пауэрбанк, 8 алмазов, 2 ЗЯ, 500 опыта и +300 HC!");
         }
         if (victory && s.getBoolean(DfKeys.NAZAR_FROM_MAMO)) {
             s.putBoolean(DfKeys.NAZAR_FROM_MAMO, false);
