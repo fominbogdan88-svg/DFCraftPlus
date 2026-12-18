@@ -76,7 +76,7 @@ public final class VodkaHuskyItem extends Item {
         boss.setHallucinationTarget(sp.getUUID());
         boss.moveTo(pos.getX() + 0.5, pos.getY(), pos.getZ() + 0.5, sp.getYRot() + 180f, 0.0f);
         if (srv.addFreshEntity(boss)) {
-            srv.sendParticles(ParticleTypes.EXPLOSION, boss.getX(), boss.getY() + 1.0, boss.getZ(), 2, 0.2, 0.2, 0.2, 0);
+            srv.sendParticles(sp, ParticleTypes.EXPLOSION, false, boss.getX(), boss.getY() + 1.0, boss.getZ(), 2, 0.2, 0.2, 0.2, 0); // P5: видит только пьющий
         } else {
             boss.discard();
         }
