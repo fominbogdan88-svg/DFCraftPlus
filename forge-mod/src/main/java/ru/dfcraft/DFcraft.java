@@ -153,8 +153,6 @@ public final class DFcraft {
         new PowerbankItem(new Item.Properties().stacksTo(1).durability(3)));
     public static final RegistryObject<Item> VODKA_HUSKY = ITEMS.register("vodka_husky", () ->
         new VodkaHuskyItem(new Item.Properties().stacksTo(16)));
-    public static final RegistryObject<Item> SPORTS_CAR_ITEM = ITEMS.register("sports_car", () ->
-        new YouthItems.SportsCarItem(new Item.Properties().stacksTo(1)));
     public static final RegistryObject<Item> CYBER_SCOOTER_ITEM = ITEMS.register("cyber_scooter", () ->
         new YouthItems.CyberScooterItem(new Item.Properties().stacksTo(1)));
     public static final RegistryObject<Item> HYPE_CRATE = ITEMS.register("hype_crate", () ->
@@ -260,7 +258,6 @@ public final class DFcraft {
         event.put(SON.get(), SonEntity.attributes().build());
         event.put(MAMO.get(), MamoEntity.attributes().build());
         event.put(CYBER_SCOOTER.get(), CyberScooterEntity.attributes().build());
-        event.put(SPORTS_CAR.get(), SportsCarEntity.attributes().build());
         event.put(MATH_TUTOR.get(), MathTutorEntity.attributes().build());
         event.put(DANILA.get(), DanilaEntity.attributes().build());
         event.put(SQUIRREL_MAN.get(), SquirrelManEntity.attributes().build());
@@ -1235,6 +1232,15 @@ public final class DFcraft {
         s.putInt(DfKeys.DOPAMINE, 60);
         s.putInt(DfKeys.DOPAMINE_DRAIN_SECONDS, 0);
         s.putInt(DfKeys.SUGAR_VISION_SECONDS, 0);
+        // «Свобода» отменяет и сделку с Ди: раньше DI_BARGAIN оставался true — мир навсегда серел,
+        // Октопус продолжал рассылать «мир поблек», а зависимость в телефоне стояла на 100%.
+        s.putBoolean(DfKeys.DI_BARGAIN, false);
+        s.putInt(DfKeys.ADDICTION, 0);
+        s.putInt(DfKeys.OCTOPUS_MESSAGE_TIMER, 0);
+        s.putInt(DfKeys.SPARK_EFFECT_SECONDS, 0);
+        s.putInt(DfKeys.WAVE_EFFECT_SECONDS, 0);
+        s.putInt(DfKeys.BLACK_EFFECT_SECONDS, 0);
+        DiInvite.markFreed(s);
         s.putBoolean(DfKeys.HAPPINESS_BAR_CONVERTED, false);
         s.putBoolean(DfKeys.CONFIRM, false);
         s.putInt(DfKeys.ORDER_CONFIRM, 0);
@@ -1787,12 +1793,24 @@ public final class DFcraft {
             state.putInt(DfKeys.WAVE_EFFECT_SECONDS, 0);
             state.putInt(DfKeys.BLACK_EFFECT_SECONDS, 0);
         }
-        applyEffectSet(sparkEffects, player, state.getInt(DfKeys.SPARK_EFFECT_SECONDS),
+        applyEffectSetAmp(sparkEffects, player, state.getInt(DfKeys.SPARK_EFFECT_SECONDS), 1,
             MobEffects.MOVEMENT_SPEED, MobEffects.JUMP);
         applyEffectSet(waveEffects, player, state.getInt(DfKeys.WAVE_EFFECT_SECONDS),
             MobEffects.DIG_SPEED, MobEffects.NIGHT_VISION);
-        applyEffectSet(blackEffects, player, state.getInt(DfKeys.BLACK_EFFECT_SECONDS),
+        applyEffectSetAmp(blackEffects, player, state.getInt(DfKeys.BLACK_EFFECT_SECONDS), 1,
             MobEffects.DAMAGE_BOOST, MobEffects.DAMAGE_RESISTANCE);
+        DrugFx.tick(player, state); // доп. эффекты, частицы, звук и «отходняк» для Искры / Волны / Чёрной
+    }
+
+    /** Как applyEffectSet, но с усилением (amplifier): «Искра» и «Чёрная» бьют сильнее обычных. */
+    @SafeVarargs
+    private static void applyEffectSetAmp(Map<ServerPlayer, Map<Holder<MobEffect>, MobEffectInstance>> owned,
+            ServerPlayer player, int remainingSeconds, int amplifier, Holder<MobEffect>... effects) {
+        if (remainingSeconds <= 0) {
+            clearOwnedEffects(owned, player);
+            return;
+        }
+        for (Holder<MobEffect> effect : effects) maintainEffect(owned, player, effect, 6, amplifier);
     }
 
     static void applyNazarPodEffects(ServerPlayer player, CompoundTag state) {

@@ -24,6 +24,14 @@ void main() {
                  + step(0.99999, texture(DiffuseDepthSampler, texCoord + vec2(0.0, px.y)).r)
                  + step(0.99999, texture(DiffuseDepthSampler, texCoord - vec2(0.0, px.y)).r);
     sky = max(sky, step(3.5, around));
-    float worldAmount = amount * (1.0 - sky);
-    fragColor = vec4(mix(scene.rgb, grey, worldAmount), scene.a);
+    // Горизонт: далёкая суша/вода тонет в тумане цвета неба. Раньше фильтр красил этот пояс в
+    // серый вместе с мёртвой «чёрной» полосой на стыке с небом. Теперь серость плавно сходит на нет
+    // к дальней плоскости (depth 0.9997..0.9999 ≈ 125..250 блоков), а альфа всегда 1.0 — иначе прозрачные пиксели
+    // неба при блите в main превращались в чёрный пояс.
+    float horizonFade = 1.0 - smoothstep(0.9997, 0.9999, depth);
+    float worldAmount = amount * (1.0 - sky) * horizonFade;
+    // Не даём фильтру уходить глубже тёмно-серого: чистый чёрный в мире не нужен.
+    vec3 lifted = max(grey, vec3(0.06)) ;
+    vec3 outRgb = mix(scene.rgb, mix(grey, lifted, step(luminance, 0.02)), worldAmount);
+    fragColor = vec4(outRgb, 1.0);
 }

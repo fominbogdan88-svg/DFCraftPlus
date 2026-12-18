@@ -21,7 +21,6 @@ public final class ClientEvents {
         event.registerEntityRenderer(ModEntities.DI.get(), DiRenderer::new);
         event.registerEntityRenderer(ModEntities.NAZAR.get(), NazarRenderer::new);
         event.registerEntityRenderer(ModEntities.MOMO_TAXI.get(), GelikRenderer::new);
-        event.registerEntityRenderer(ModEntities.SPORTS_CAR.get(), FlagshipCarRenderer::new);
         event.registerEntityRenderer(ModEntities.KARINA.get(), KarinaRenderer::new);
         event.registerEntityRenderer(ModEntities.MOMO.get(), MomoRenderer::new);
         event.registerEntityRenderer(ModEntities.SON.get(), SonRenderer::new);
@@ -33,7 +32,6 @@ public final class ClientEvents {
     }
 
     @SubscribeEvent public static void layerDefinitions(EntityRenderersEvent.RegisterLayerDefinitions event) {
-        event.registerLayerDefinition(FlagshipCarModel.LAYER_LOCATION, FlagshipCarModel::createBodyLayer);
         event.registerLayerDefinition(CyberScooterModel.LAYER_LOCATION, CyberScooterModel::createBodyLayer);
         event.registerLayerDefinition(BatyokBossModel.LAYER_LOCATION, BatyokBossModel::createBodyLayer);
         event.registerLayerDefinition(MathTutorModel.LAYER_LOCATION, MathTutorModel::createBodyLayer);

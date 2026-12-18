@@ -44,6 +44,17 @@ final class DiInvite {
 
     static boolean hasLeft(CompoundTag s) { return s.getBoolean(LEFT); }
 
+    /** Игрок получил «Свободу»: Ди больше не приходит, приглашение и ожидание сбрасываются. */
+    static void markFreed(CompoundTag s) {
+        s.putBoolean(LEFT, true);
+        s.putInt(PENDING, 0);
+        s.putBoolean(INVITED_NOW, false);
+        s.remove(ENTITY);
+        s.putInt(DfKeys.DI_GLIMPSE, 0);
+        s.putInt(DfKeys.DI_COUNTDOWN, 0);
+        s.putInt(DfKeys.DI_APPROACH_STAGE, 0);
+    }
+
     private static String gibberish(ServerPlayer p, int words) {
         StringBuilder sb = new StringBuilder();
         for (int i = 0; i < words; i++) {
@@ -69,6 +80,7 @@ final class DiInvite {
      * @return {@code true}, если старая логика Ди (силуэты, принудительный перенос) должна быть пропущена
      */
     static boolean tick(ServerPlayer p, CompoundTag s) {
+        if (s.getBoolean(DfKeys.FREEDOM) && !s.getBoolean(LEFT)) markFreed(s); // старые сохранения
         if (s.getBoolean(LEFT)) {
             s.putInt(DfKeys.DI_GLIMPSE, 0);
             s.putInt(DfKeys.DI_COUNTDOWN, 0);
@@ -122,6 +134,7 @@ final class DiInvite {
                 di.setYHeadRot(yaw);
                 if (!level.addFreshEntity(di)) continue;
                 s.putUUID(ENTITY, di.getUUID());
+                DiThunder.strike(level, p, x + .5, pos.getY(), z + .5, true);
                 s.putInt(PENDING, INVITE_TICKS / 20);
                 level.sendParticles(ParticleTypes.PORTAL, x + .5, pos.getY() + 1.0, z + .5, 40, 0.3, 0.8, 0.3, 0.2);
                 p.playNotifySound(SoundEvents.ENDERMAN_STARE, SoundSource.AMBIENT, 0.6f, 0.6f);

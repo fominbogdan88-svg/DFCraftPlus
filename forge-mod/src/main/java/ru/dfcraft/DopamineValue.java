@@ -37,7 +37,7 @@ public final class DopamineValue {
         fixed("dfcraft:holed_melon", 12); fixed("dfcraft:octopus_banner", 10);
         fixed("dfcraft:sugar_spark", 25); fixed("dfcraft:sugar_wave", 40); fixed("dfcraft:sugar_black", 60);
         fixed("dfcraft:nazar_pod", 70); fixed("dfcraft:danila_pod", 70); fixed("dfcraft:nazar_badge", 150);
-        fixed("dfcraft:cyber_scooter", 220); fixed("dfcraft:sports_car", 350); fixed("dfcraft:hype_crate", 80);
+        fixed("dfcraft:cyber_scooter", 220); fixed("dfcraft:hype_crate", 80);
         fixed("dfcraft:cyber_sneakers", 130); fixed("dfcraft:stream_camera", 110);
         fixed("dfcraft:surge_pickaxe", 110); fixed("dfcraft:surge_axe", 110); fixed("dfcraft:surge_shovel", 60);
         fixed("dfcraft:surge_hoe", 70); fixed("dfcraft:surge_sword", 100);
