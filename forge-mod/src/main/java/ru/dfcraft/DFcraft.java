@@ -240,6 +240,7 @@ public final class DFcraft {
         MinecraftForge.EVENT_BUS.register(new KarinaService());
         MinecraftForge.EVENT_BUS.register(new FamilyService());
         MinecraftForge.EVENT_BUS.register(new MomoService());
+        MinecraftForge.EVENT_BUS.register(new GuideBook()); // P8: книга «для идиотов» каждому игроку
         MinecraftForge.EVENT_BUS.register(new MamoService());
         MinecraftForge.EVENT_BUS.register(new NazarArena());
         MinecraftForge.EVENT_BUS.register(new MathTutorService());
