@@ -44,6 +44,8 @@ public final class GreyWorld {
         ResourceLocation.fromNamespaceAndPath("dfcraft", "grey_world"));
 
     static boolean inside(Player player) { return player.level().dimension().equals(DIMENSION) || player.level().dimension().equals(LEGACY); }
+    /** Игрок именно в измерении испытания ({@code dfcraft:grey_pit}), а не в старой пустоте. */
+    static boolean inTrialDimension(Player player) { return player.level().dimension().equals(DIMENSION); }
     private static void say(ServerPlayer p, String text) { p.sendSystemMessage(Component.literal(text)); }
     private static int originX(UUID id) { return PlotAllocator.originX(id); }
     private static int originZ(UUID id) { return PlotAllocator.originZ(id); }
@@ -537,15 +539,16 @@ public final class GreyWorld {
     }
 
     @SubscribeEvent public void use(PlayerInteractEvent.RightClickBlock event) {
-        Player player = event.getEntity();
-        if (!inside(player) || event.getHand() != InteractionHand.MAIN_HAND) return;
+        if (!(event.getEntity() instanceof ServerPlayer p) || event.getHand() != InteractionHand.MAIN_HAND) return;
+        CompoundTag s = DFcraft.state(p);
+        // Правила «блоки не трогаем» действуют только внутри испытания: в сером измерении теперь ещё и
+        // город заброшенных земель, где сундуки, таблички и алтарь должны работать как в обычном мире.
+        if (!inside(p) || !s.getBoolean(DfKeys.GREY_ACTIVE)) return;
         // Deny only the block. Cancelling the whole event also blocked the held item, so the phone
         // could not be opened while looking at a block, and the client predicted the vanilla click.
         event.setUseBlock(Event.Result.DENY);
         event.setUseItem(Event.Result.ALLOW);
-        if (!(player instanceof ServerPlayer p)) return;
-        CompoundTag s = DFcraft.state(p);
-        if (!s.getBoolean(DfKeys.GREY_ACTIVE) || !p.level().dimension().equals(DIMENSION)) return;
+        if (!p.level().dimension().equals(DIMENSION)) return;
         for (int i = 0; i < LECTERN_X.length; i++) {
             BlockPos lectern = pos(p, LECTERN_X[i], 65, 4);
             if (!event.getPos().equals(lectern) || !near(p, lectern)) continue;
@@ -561,10 +564,12 @@ public final class GreyWorld {
     }
 
     @SubscribeEvent public void preventBreak(BlockEvent.BreakEvent e) {
-        if (e.getPlayer() instanceof ServerPlayer p && inside(p)) e.setCanceled(true);
+        if (e.getPlayer() instanceof ServerPlayer p && inside(p) && DFcraft.state(p).getBoolean(DfKeys.GREY_ACTIVE))
+            e.setCanceled(true);
     }
     @SubscribeEvent public void preventPlace(BlockEvent.EntityPlaceEvent e) {
-        if (e.getEntity() instanceof ServerPlayer p && inside(p)) e.setCanceled(true);
+        if (e.getEntity() instanceof ServerPlayer p && inside(p) && DFcraft.state(p).getBoolean(DfKeys.GREY_ACTIVE))
+            e.setCanceled(true);
     }
     /**
      * Респавн после смерти не должен оживлять игрока в Сером мире по устаревшему флагу.

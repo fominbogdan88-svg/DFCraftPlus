@@ -30,7 +30,12 @@ final class DimRescue {
         if (!(event.player instanceof ServerPlayer p) || p.tickCount % 20 != 0) return;
         CompoundTag s = DFcraft.state(p);
         if (GreyWorld.inside(p)) {
-            if (s.getBoolean(DfKeys.GREY_ACTIVE) && p.getY() >= FLOOR_Y) return;
+            // В сером измерении теперь ещё и город заброшенных земель, поэтому без активного испытания
+            // оттуда не вытаскиваем — только при падении в пустоту. Старая пустота (dfcraft:grey_world)
+            // осталась без рельефа: из неё вытаскиваем всегда, если испытание не идёт.
+            boolean trial = GreyWorld.inTrialDimension(p);
+            boolean rescue = p.getY() < FLOOR_Y || (!trial && !s.getBoolean(DfKeys.GREY_ACTIVE));
+            if (!rescue) return;
             if (!GreyWorld.rescue(p)) sendHome(p);
             return;
         }

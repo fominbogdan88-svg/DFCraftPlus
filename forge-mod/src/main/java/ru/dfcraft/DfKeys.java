@@ -192,6 +192,12 @@ public final class DfKeys {
     public static final String PUSH_NOTIF_TTL = "pushNotifTtl";
     public static final String PUSH_SENDER = "pushSender";
     public static final String PUSH_TEXT = "pushText";
+    public static final String LANDS_RETURN_DIM = "landsReturnDim";
+    public static final String LANDS_RETURN_X = "landsReturnX";
+    public static final String LANDS_RETURN_Y = "landsReturnY";
+    public static final String LANDS_RETURN_Z = "landsReturnZ";
+    public static final String LANDS_RETURN_YAW = "landsReturnYaw";
+    public static final String LANDS_RETURN_PITCH = "landsReturnPitch";
     public static final String PVP_STEAL_HIT_READY_MS = "pvpStealHitReadyMs";
     public static final String RECEIVED_NAZAR_POD = "receivedNazarPod";
     public static final String RECEIVED_PHONE = "receivedPhone";

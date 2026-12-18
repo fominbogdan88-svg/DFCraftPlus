@@ -22,7 +22,8 @@ public final class CryptEntrance {
     public static void use(PlayerInteractEvent.RightClickBlock e) {
         if (!(e.getEntity() instanceof ServerPlayer p) || !(p.level() instanceof ServerLevel lv)) return;
         if (e.getHand() != InteractionHand.MAIN_HAND || !p.isShiftKeyDown() || !p.getMainHandItem().isEmpty()) return;
-        AbandonedLands.Data d = AbandonedLands.data(lv.getServer().overworld());
+        // Деревни теперь стоят в сером измерении Ди, поэтому и данные земель лежат на его уровне.
+        AbandonedLands.Data d = AbandonedLands.data(AbandonedLands.levels(lv.getServer()));
         if (d.crypt == Long.MIN_VALUE) return;
         BlockPos altar = BlockPos.of(d.crypt);
         if (!e.getPos().equals(altar) || !lv.getBlockState(altar).is(Blocks.CHISELED_STONE_BRICKS)) return;

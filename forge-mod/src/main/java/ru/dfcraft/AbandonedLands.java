@@ -89,6 +89,18 @@ public final class AbandonedLands {
         return l.getDataStorage().computeIfAbsent(new SavedData.Factory<>(Data::new, Data::load, null), "dfcraft_lands");
     }
 
+    /**
+     * Мир, в котором стоят заброшенные деревни: серое измерение Ди ({@code dfcraft:grey_pit}).
+     *
+     * <p>Раньше деревни строились в обычном мире рядом со спавном — из-за этого на спавне был туман земель
+     * и постоянная гроза. Теперь «город» живёт там же, где и остальной Мир Ди, а обычный спавн остаётся
+     * ванильным. Если измерение почему-то недоступно, возвращаем обычный мир, чтобы мод не падал.
+     */
+    static ServerLevel levels(net.minecraft.server.MinecraftServer server) {
+        ServerLevel lands = server.getLevel(GreyWorld.DIMENSION);
+        return lands != null ? lands : server.overworld();
+    }
+
     private static String key(Village v) { return v.id() + ":" + VERSION; }
 
     // ------------------------------------------------------------------ запуск
@@ -96,23 +108,25 @@ public final class AbandonedLands {
 
     @SubscribeEvent
     public static void started(ServerStartedEvent e) {
-        ServerLevel ow = e.getServer().overworld();
-        Data d = data(ow);
+        ServerLevel lands = levels(e.getServer());
+        Data d = data(lands);
         QUEUE.clear();
-        // Спавн больше не в Выселках, поэтому деревню не строим синхронно при старте: все три идут через
-        // очередь (одна постройка за тик), иначе старт сервера подтормаживал на ровном месте.
-        for (Village v : ALL) if (!d.built.contains(key(v))) QUEUE.addAll(new Gen(ow, v).jobs());
-        LandsSpawn.ensureNormalSpawn(ow);                                                           // спавн — в обычном мире, вне земель
+        // Все три деревни идут через очередь (одна постройка за тик), иначе старт сервера подтормаживал.
+        for (Village v : ALL) if (!d.built.contains(key(v))) QUEUE.addAll(new Gen(lands, v).jobs());
+        // В старых сохранёнках деревни уже стоят в обычном мире: уводим спавн из них. В новых мирах
+        // деревни строятся в сером измерении, и спавн остаётся обычным, ванильным.
+        ServerLevel ow = e.getServer().overworld();
+        if (ow != null && !data(ow).built.isEmpty()) LandsSpawn.ensureNormalSpawn(ow);
     }
 
     @SubscribeEvent
     public static void tick(TickEvent.ServerTickEvent.Post e) {
-        ServerLevel ow = e.getServer().overworld();
-        if (ow == null) return;
+        ServerLevel lands = levels(e.getServer());
+        if (lands == null) return;
         Runnable job = QUEUE.poll();                                                                // одна постройка за тик
         if (job != null) job.run();
-        if (e.getServer().getTickCount() % 40 == 0) flicker(ow);
-        if (e.getServer().getTickCount() % 400 == 0) atmosphere(ow);
+        if (e.getServer().getTickCount() % 40 == 0) flicker(lands);
+        if (e.getServer().getTickCount() % 400 == 0) atmosphere(lands);
     }
 
     /** Фонари мерцают. */
@@ -157,7 +171,10 @@ public final class AbandonedLands {
 
     // ====================================================================== генератор одной деревни
     private static final class Gen {
-        final ServerLevel lv; final Village v; final Random r;
+        /** Верхний блок бетонного пола серого измерения: деревня строится на нём. */
+        private static final int GREY_FLOOR = 64;
+
+        final ServerLevel lv; final Village v; final Random r; final boolean grey;
         final List<int[]> houses = new ArrayList<>();
         final List<int[]> reserved = new ArrayList<>();
         int budget;
@@ -165,6 +182,7 @@ public final class AbandonedLands {
 
         Gen(ServerLevel lv, Village v) {
             this.lv = lv; this.v = v; this.r = new Random(v.seed()); this.budget = v.crosses();
+            this.grey = lv.dimension().equals(GreyWorld.DIMENSION);
             int cx = v.cx(), cz = v.cz();
             reserved.add(new int[]{cx - 10, cz - 10, cx + 10, cz + 10});                              // площадь/колодец
             reserved.add(new int[]{cx - 4, cz - 30, cx + 4, cz - 10});                                // въездная дорога
@@ -213,6 +231,7 @@ public final class AbandonedLands {
         void setU(int x, int y, int z, net.minecraft.world.level.block.Block b) { lv.setBlock(bp(x, y, z), b.defaultBlockState(), 3); }
 
         int ground(int x, int z) {
+            if (grey) return GREY_FLOOR;                          // в сером измерении земля — бетонная плита
             int y = lv.getHeight(Heightmap.Types.WORLD_SURFACE_WG, x, z);
             for (; y > lv.getMinBuildHeight(); y--) {
                 BlockState s = lv.getBlockState(bp(x, y, z));
@@ -224,16 +243,22 @@ public final class AbandonedLands {
 
         BlockState soil() {
             int p = r.nextInt(10);
+            if (grey) {                                           // мёртвая земля Мира Ди: пепел, бетон, гравий
+                if (p < 4) return ModBlocks.ASH_GRAVEL.get().defaultBlockState();
+                if (p < 7) return ModBlocks.CRACKED_CONCRETE.get().defaultBlockState();
+                return (p < 9 ? Blocks.GRAVEL : Blocks.COARSE_DIRT).defaultBlockState();
+            }
             return (p < 4 ? Blocks.COARSE_DIRT : p < 8 ? Blocks.GRASS_BLOCK : p < 9 ? Blocks.PODZOL : Blocks.GRAVEL).defaultBlockState();
         }
 
         /** Выровнять площадку и вернуть уровень верхнего блока земли (стройка начинается с y+1). */
         int flatten(int x1, int z1, int x2, int z2) {
             int sum = ground(x1, z1) + ground(x2, z1) + ground(x1, z2) + ground(x2, z2) + ground((x1 + x2) / 2, (z1 + z2) / 2);
-            int y = Math.max(Math.round(sum / 5f), lv.getSeaLevel());
+            int y = grey ? GREY_FLOOR : Math.max(Math.round(sum / 5f), lv.getSeaLevel());
             for (int x = x1; x <= x2; x++) for (int z = z1; z <= z2; z++) {
                 int g = ground(x, z);
-                for (int yy = Math.min(g, y) - 2; yy < y; yy++) set(x, yy, z, Blocks.DIRT);
+                for (int yy = Math.min(g, y) - 2; yy < y; yy++)
+                    set(x, yy, z, grey ? ModBlocks.CRACKED_CONCRETE.get() : Blocks.DIRT);
                 set(x, y, z, soil());
                 for (int yy = y + 1; yy <= y + 14; yy++) set(x, yy, z, Blocks.AIR);
             }
