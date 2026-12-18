@@ -75,7 +75,7 @@ final class DiInvite {
     }
 
     /**
-     * Вызывается раз в секунду, пока игрок вне Серого мира.
+     * Вызывается раз в секунду, пока игрок вне Заброшенного мира.
      *
      * @return {@code true}, если старая логика Ди (силуэты, принудительный перенос) должна быть пропущена
      */
@@ -87,7 +87,7 @@ final class DiInvite {
             return true;
         }
         if (!s.contains(CRASHES) && (s.getBoolean(DfKeys.FREEDOM) || s.getBoolean(DfKeys.DI_BARGAIN))) {
-            // Игрок уже проходил Серый мир до этого обновления: следующее падение — повторное.
+            // Игрок уже проходил Заброшенный мир до этого обновления: следующее падение — повторное.
             s.putInt(CRASHES, 1);
         }
         boolean low = s.getInt(DfKeys.DOPAMINE) <= 15;
@@ -151,7 +151,7 @@ final class DiInvite {
             .withColor(ChatFormatting.GREEN).withBold(true)
             .withClickEvent(new ClickEvent(ClickEvent.Action.RUN_COMMAND, "/di_invite accept"))
             .withHoverEvent(new HoverEvent(HoverEvent.Action.SHOW_TEXT,
-                Component.literal("Ди заберёт вас в Серый мир. Нужно будет решить задания."))));
+                Component.literal("Ди заберёт вас в Заброшенный мир. Нужно будет решить задания."))));
         Component decline = Component.literal("[ Отказаться ]").withStyle(st -> st
             .withColor(ChatFormatting.RED).withBold(true)
             .withClickEvent(new ClickEvent(ClickEvent.Action.RUN_COMMAND, "/di_invite decline"))
@@ -195,7 +195,7 @@ final class DiInvite {
         if (accept) {
             p.sendSystemMessage(line(p, 3));
             vanish(p, di);
-            GreyWorld.enter(p, s);
+            AbandonedWorld.enter(p, s);
             return 1;
         }
         s.putBoolean(LEFT, true);

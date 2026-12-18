@@ -3,7 +3,7 @@
 
 Единственный источник правды — код: `PhoneNetwork.ACTIONS` (действия телефона, которые
 принимает `/dfcraft <action>`) и регистрации Brigadier в `DfCommands`, `MamoService`,
-`NazarArena`, `GreyWorld`, `TestCommands`, `SecretAdmin`.
+`NazarArena`, `AbandonedWorld`, `TestCommands`, `SecretAdmin`.
 
 Скрипт перезаписывает блок между маркерами `<!-- ACTIONS:BEGIN -->` и `<!-- ACTIONS:END -->`,
 остальной документ (описания, админские команды) правится руками.

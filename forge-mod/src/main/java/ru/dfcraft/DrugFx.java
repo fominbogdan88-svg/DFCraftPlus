@@ -28,7 +28,7 @@ final class DrugFx {
     private DrugFx() { }
 
     static void tick(ServerPlayer p, CompoundTag s) {
-        boolean active = s.getInt(DfKeys.SUGAR_VISION_SECONDS) > 0 && !GreyWorld.inside(p);
+        boolean active = s.getInt(DfKeys.SUGAR_VISION_SECONDS) > 0 && !AbandonedWorld.inside(p);
         boolean spark = active && s.getInt(DfKeys.SPARK_EFFECT_SECONDS) > 0;
         boolean wave = active && s.getInt(DfKeys.WAVE_EFFECT_SECONDS) > 0;
         boolean black = active && s.getInt(DfKeys.BLACK_EFFECT_SECONDS) > 0;
@@ -89,7 +89,7 @@ final class DrugFx {
         if ((started & 4) != 0) PhoneNetwork.sendDrugTrip(p, 3, s.getInt(DfKeys.BLACK_EFFECT_SECONDS) * 20);
         if ((~now & before) != 0) PhoneNetwork.sendDrugTrip(p, 0, 0);
         int ended = before & ~now;
-        if (ended == 0 || p.isCreative() || p.isSpectator() || GreyWorld.inside(p)) return;
+        if (ended == 0 || p.isCreative() || p.isSpectator() || AbandonedWorld.inside(p)) return;
         boolean heavy = (ended & 4) != 0;
         // Длительности — из ServerConfig (G12), в тиках: секунды * 20.
         int weakness = 20 * (heavy ? ServerConfig.drugComedownHeavyWeaknessSeconds()

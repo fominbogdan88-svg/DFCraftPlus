@@ -37,7 +37,7 @@ public final class ModBlocks {
     public static final RegistryObject<Item> HOLED_MELON_ITEM = ITEMS.register("holed_melon", () ->
         new BlockItem(HOLED_MELON.get(), new Item.Properties()));
 
-    /// Тёмные блоки Серого мира (G10): пепельный гравий и потрескавшийся бетон.
+    /// Тёмные блоки (G10): пепельный гравий и потрескавшийся бетон.
     /// Текстуры рисует tools/gen_grey_blocks.py.
     public static final RegistryObject<Block> ASH_GRAVEL = BLOCKS.register("ash_gravel", () ->
         new Block(BlockBehaviour.Properties.of().strength(0.6f).sound(SoundType.GRAVEL)));

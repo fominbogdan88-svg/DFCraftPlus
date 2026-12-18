@@ -7,7 +7,7 @@ import java.util.concurrent.ConcurrentHashMap;
 import com.mojang.logging.LogUtils;
 
 /**
- * Single source of truth for the per-player plot offset used by Nazar's dacha and the grey pit.
+ * Single source of truth for the per-player plot offset used by Nazar's dacha and the abandoned world.
  *
  * <p>The offset is derived from the player UUID: 18 bits per axis, 64 blocks per plot. Two different
  * players can therefore land on the same plot (birthday collision over 2^36 cells), which used to be

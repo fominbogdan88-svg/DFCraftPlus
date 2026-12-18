@@ -27,7 +27,7 @@ public final class FamilyService {
     public FamilyService() { }
 
     static void companionFedShawarma(KarinaEntity companion, ServerPlayer player) {
-        if (player.isSpectator() || GreyWorld.inside(player) ||
+        if (player.isSpectator() || AbandonedWorld.inside(player) ||
             NazarArena.inside(player) || !(companion.level() instanceof ServerLevel level)) return;
 
         CompoundTag data = companion.getPersistentData();
@@ -49,7 +49,7 @@ public final class FamilyService {
 
     /** Called only after Minecraft confirms the player has actually eaten the shawarma. */
     static void playerAteShawarma(ServerPlayer player) {
-        if (player.isSpectator() || GreyWorld.inside(player) ||
+        if (player.isSpectator() || AbandonedWorld.inside(player) ||
             NazarArena.inside(player) || !(player.level() instanceof ServerLevel level)) return;
 
         long now = level.getGameTime();

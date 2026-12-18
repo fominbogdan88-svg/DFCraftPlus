@@ -76,7 +76,7 @@ public final class YouthSystems {
 
     static boolean drinkEnergy(ServerPlayer player) {
         CompoundTag s = DFcraft.state(player);
-        if (GreyWorld.inside(player) || NazarArena.inside(player)) {
+        if (AbandonedWorld.inside(player) || NazarArena.inside(player)) {
             player.displayClientMessage(Component.translatable("dfcraft.energy.no_effect"), true);
             return false;
         }
@@ -162,7 +162,7 @@ public final class YouthSystems {
     }
 
     static void startStream(ServerPlayer player) {
-        if (GreyWorld.inside(player) || NazarArena.inside(player)) {
+        if (AbandonedWorld.inside(player) || NazarArena.inside(player)) {
             player.displayClientMessage(Component.translatable("dfcraft.stream.no_signal"), true);
             return;
         }
@@ -455,7 +455,7 @@ public final class YouthSystems {
     }
 
     private static void tickStream(ServerPlayer player, CompoundTag s) {
-        if (GreyWorld.inside(player) || NazarArena.inside(player)) {
+        if (AbandonedWorld.inside(player) || NazarArena.inside(player)) {
             s.putBoolean(DfKeys.STREAM_ACTIVE, false);
             s.putInt(DfKeys.STREAM_TIMER, 0);
             s.putInt(DfKeys.STREAM_COOLDOWN, 45);

@@ -183,7 +183,7 @@ public final class PhoneNetwork {
     static int dispatch(ServerPlayer p, String act, String text) {
         if (text == null) text = "";
         switch (act) {
-            case "trial_answer" -> { GreyWorld.answer(p, text); return 1; }
+            case "trial_answer" -> { AbandonedWorld.answer(p, text); return 1; }
             case "air_jump" -> { YouthSystems.handleAirJump(p); return 1; }
             case "math_answer", "math_ignore" -> { MathTutorService.handleAction(p, act, text); return 1; }
             case "taxi_request" -> { MomoTaxiService.request(p, text); return 1; }
@@ -195,7 +195,7 @@ public final class PhoneNetwork {
             default -> { }
         }
         if (isPhoneAppsAction(act)) {
-            if (GreyWorld.inside(p) || NazarArena.inside(p)) { DFcraft.message(p, "Телефон здесь не работает."); return 0; }
+            if (AbandonedWorld.inside(p) || NazarArena.inside(p)) { DFcraft.message(p, "Телефон здесь не работает."); return 0; }
             if (!DFcraft.hasPhone(p)) { DFcraft.message(p, "Нужен телефон в инвентаре."); return 0; }
             return PhoneAppsService.handleAction(p, act, text);
         }

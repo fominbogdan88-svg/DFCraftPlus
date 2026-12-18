@@ -15,11 +15,10 @@ import net.minecraftforge.eventbus.api.SubscribeEvent;
 import net.minecraftforge.fml.common.Mod;
 import ru.dfcraft.DFcraft;
 
-/** Smoothly muffles ambient/world audio in GreyWorld or severe low-dopamine, keeping footsteps, heartbeat & calls clear. */
+/** Smoothly muffles ambient/world audio in AbandonedWorld or severe low-dopamine, keeping footsteps, heartbeat & calls clear. */
 @Mod.EventBusSubscriber(modid = DFcraft.ID, value = Dist.CLIENT)
 public final class GreyWorldAudioMuffle {
-    private static final ResourceLocation GREY_PIT = ResourceLocation.fromNamespaceAndPath(DFcraft.ID, "grey_pit");
-    private static final ResourceLocation GREY_WORLD = ResourceLocation.fromNamespaceAndPath(DFcraft.ID, "grey_world");
+    private static final ResourceLocation ABANDONED_WORLD = ResourceLocation.fromNamespaceAndPath(DFcraft.ID, "abandoned_world");
 
     private GreyWorldAudioMuffle() { }
 
@@ -29,7 +28,7 @@ public final class GreyWorldAudioMuffle {
         if (mc.level == null || mc.player == null) return;
         ResourceLocation dim = mc.level.dimension().location();
         int dop = PhoneClientState.get().dopamine();
-        boolean active = GREY_PIT.equals(dim) || GREY_WORLD.equals(dim) || (dop >= 0 && dop < 12);
+        boolean active = ABANDONED_WORLD.equals(dim) || (dop >= 0 && dop < 12);
         if (!active) return;
 
         SoundInstance orig = event.getSound();

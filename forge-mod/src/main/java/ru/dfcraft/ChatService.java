@@ -106,7 +106,7 @@ final class ChatService {
 
     /** The group replaces submitted text; repeated attempts during cooldown trigger a temporary group mute. */
     static int doubleWhopperChat(ServerPlayer sender, String text) {
-        if (GreyWorld.inside(sender) || NazarArena.inside(sender)) {
+        if (AbandonedWorld.inside(sender) || NazarArena.inside(sender)) {
             message(sender, "Telegram здесь недоступен."); return 0;
         }
         if (!hasPhone(sender)) { message(sender, "Для чата нужен телефон."); return 0; }
@@ -180,7 +180,7 @@ final class ChatService {
 
     /** A private scripted conversation; not a player-to-player broadcast or a command. */
     static int octopusChat(ServerPlayer p, String text) {
-        if (GreyWorld.inside(p) || NazarArena.inside(p) || !hasPhone(p)) {
+        if (AbandonedWorld.inside(p) || NazarArena.inside(p) || !hasPhone(p)) {
             message(p, "Телефон сейчас недоступен."); return 0;
         }
         text = text.strip().replace('\n', ' ').replace('\r', ' ');

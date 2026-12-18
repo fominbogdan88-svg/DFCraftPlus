@@ -10,10 +10,8 @@
 
 ## Что уже сделано в патче (проверь, что собирается, и доведи)
 1. **Гром при появлении Ди** — `DiThunder.strike(...)`: визуальная молния (`setVisualOnly(true)`, без огня/урона) + `LIGHTNING_BOLT_THUNDER/IMPACT`,
-   искры/дым, на стадии ≥2 и при приглашении — вспышка `DARKNESS` на 1,5 с. Вызывается из `GreyWorld.apparition` и `DiInvite.invite`.
-2. **Измерение Ди (Серый мир)** — `GreyWorld.floorBlock/decorBlock`: пол больше не из одного серого бетона, а из шума (stone, andesite,
-   polished andesite, gravel, cobblestone, tuff, smooth basalt, light-gray concrete) + редкий декор (снег, паутина, обломки стен, ковры).
-   Декор не ставится на линию кафедр. TODO для тебя: ещё новые текстуры — см. раздел «Доделать».
+   искры/дым, на стадии ≥2 и при приглашении — вспышка `DARKNESS` на 1,5 с. Вызывается из `AbandonedWorld.apparition` и `DiInvite.invite`.
+2. **Измерение Ди (Заброшенный мир)** — `AbandonedMap` (карта `dfcraft_maps/abandoned_world_v1.json`; раньше — шум пола `floorBlock/decorBlock`, удалён). Блоки карты правятся в JSON, не в Java.
 3. **Серый фильтр / чёрный горизонт** — `shaders/program/grey_world.fsh`: серость плавно сходит на нет к дальней плоскости
    (`smoothstep(0.9997, 0.9999, depth)`), альфа выхода всегда `1.0` (прозрачные пиксели неба при блите давали чёрную полосу),
    чистый чёрный в мире приподнят до тёмно-серого.
@@ -47,7 +45,7 @@
 - Серый фильтр: если чёрный горизонт остаётся с Oculus/Iris — это шейдерпак; отключи `OptiFineCompat.shouldDisableOwnPostProcessing()` только для них.
   Для проверки: `/dfcraft_admin test` (при открытой разблокировке владельца) и `GREY_INTENSITY=1.0`.
 - Измерение Ди: добавить (а) тёмные `.png`-варианты блоков через ресурспак-шаблон `forge-mod/resource-pack-template` (серый «пепельный» гравий, потрескавшийся
-  бетон), (б) облака пепла (`ParticleTypes.ASH`) вокруг игрока в `GreyWorld.tick`, (в) молния без звука вдали раз в 40–90 с. Всё — только в Сером мире.
+  бетон), (б) облака пепла (`ParticleTypes.ASH`) вокруг игрока в `AbandonedWorld.tick`, (в) молния без звука вдали раз в 40–90 с. Всё — только в Сером мире.
 - Баланс «отходняка» вынести в `ServerConfig` (`defineInRange`, минимум 1) + строка в `docs/BALANCE.md`.
 - Добавь запись в `CHANGELOG.md` (формат `Fxx`) по каждому пункту выше.
 

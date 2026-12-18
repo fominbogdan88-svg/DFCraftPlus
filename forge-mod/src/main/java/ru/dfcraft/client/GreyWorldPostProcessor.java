@@ -9,12 +9,11 @@ import net.minecraftforge.event.TickEvent;
 import org.slf4j.Logger;
 import ru.dfcraft.ClientConfig;
 
-/** Renderer-specific post-processing supporting GreyWorld desaturation and Vodka Husky hallucination shader. */
+/** Renderer-specific post-processing supporting AbandonedWorld desaturation and Vodka Husky hallucination shader. */
 final class GreyWorldPostProcessor {
     private static final Logger LOGGER = LogUtils.getLogger();
     private static final ResourceLocation GREY = ResourceLocation.fromNamespaceAndPath("dfcraft", "shaders/post/grey_world.json");
     private static final ResourceLocation VODKA = ResourceLocation.fromNamespaceAndPath("dfcraft", "shaders/post/vodka_trip.json");
-    private static final ResourceLocation DIMENSION = ResourceLocation.fromNamespaceAndPath("dfcraft", "grey_pit");
     private static PostChain chain;
     private static ResourceLocation loaded;
     private static ResourceLocation failed;
@@ -54,7 +53,8 @@ final class GreyWorldPostProcessor {
 
         int vodkaTicks = PhoneClientState.extra().vodkaTripTicks();
         boolean vodkaTrip = vodkaTicks > 0;
-        boolean grey = mc.level.dimension().location().equals(DIMENSION);
+        // Заброшенный мир цветной: серый фильтр включают только механики Ди (торг, низкий дофамин).
+        boolean grey = false;
         int dopamine = PhoneClientState.get().dopamine();
         boolean free = PhoneClientState.get().dopamine() < 0; // сервер шлёт -1 после «Свободы»
         boolean bargain = PhoneClientState.get().diBargain() && !free;

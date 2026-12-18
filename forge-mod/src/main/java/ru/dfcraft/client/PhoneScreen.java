@@ -33,8 +33,7 @@ import java.util.List;
  */
 public final class PhoneScreen extends Screen {
     private static final ResourceLocation NAZAR_ARENA = ResourceLocation.fromNamespaceAndPath("dfcraft", "nazar_arena");
-    private static final ResourceLocation GREY_PIT = ResourceLocation.fromNamespaceAndPath("dfcraft", "grey_pit");
-    private static final ResourceLocation LEGACY_GREY_WORLD = ResourceLocation.fromNamespaceAndPath("dfcraft", "grey_world");
+    private static final ResourceLocation ABANDONED_WORLD = ResourceLocation.fromNamespaceAndPath("dfcraft", "abandoned_world");
 
     private static final int PW = 232;
     private static final int PH = 284;
@@ -105,7 +104,7 @@ public final class PhoneScreen extends Screen {
     private static boolean phoneDisabled(Minecraft mc) {
         if (mc.level == null) return false;
         ResourceLocation dimension = mc.level.dimension().location();
-        return NAZAR_ARENA.equals(dimension) || GREY_PIT.equals(dimension) || LEGACY_GREY_WORLD.equals(dimension);
+        return NAZAR_ARENA.equals(dimension) || ABANDONED_WORLD.equals(dimension);
     }
 
     // ------------------------------------------------------------------ рисование примитивов

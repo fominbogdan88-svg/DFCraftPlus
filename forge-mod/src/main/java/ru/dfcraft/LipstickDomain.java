@@ -107,7 +107,7 @@ public final class LipstickDomain {
             player.getOffhandItem().is(DFcraft.PHONE.get());
         return hasPhone && !state.getBoolean(DfKeys.FREEDOM) && !state.getBoolean(DfKeys.DI_BARGAIN) &&
             state.getBoolean(DfKeys.SPOTIFY_ACTIVE) && !state.getBoolean(DfKeys.SPOTIFY_PAUSED) &&
-            state.getInt(DfKeys.LIPSTICK_LEASE) > 0 && !GreyWorld.inside(player) && !NazarArena.inside(player);
+            state.getInt(DfKeys.LIPSTICK_LEASE) > 0 && !AbandonedWorld.inside(player) && !NazarArena.inside(player);
     }
 
     @SubscribeEvent

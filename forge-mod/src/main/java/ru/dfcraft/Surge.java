@@ -49,7 +49,7 @@ public final class Surge {
         return tag.hasUUID(DfKeys.SURGE_OWNER) && tag.getUUID(DfKeys.SURGE_OWNER).equals(p.getUUID()) &&
             tag.hasUUID(DfKeys.SURGE_TOKEN) && state.hasUUID(DfKeys.SURGE_TOKEN) &&
             tag.getUUID(DfKeys.SURGE_TOKEN).equals(state.getUUID(DfKeys.SURGE_TOKEN)) &&
-            state.getInt(DfKeys.SURGE_REMAINING) > 0 && state.getInt(DfKeys.DOPAMINE) >= 70 && !GreyWorld.inside(p);
+            state.getInt(DfKeys.SURGE_REMAINING) > 0 && state.getInt(DfKeys.DOPAMINE) >= 70 && !AbandonedWorld.inside(p);
     }
 
     private static Component choice(String label, String action) {
@@ -64,7 +64,7 @@ public final class Surge {
     }
     static void request(ServerPlayer p, int choice) {
         CompoundTag s = DFcraft.state(p);
-        if (GreyWorld.inside(p)) { say(p, "В Сером мире инструменты недоступны."); return; }
+        if (AbandonedWorld.inside(p)) { say(p, "В Заброшенном мире инструменты недоступны."); return; }
         int dopamine = s.getInt(DfKeys.DOPAMINE);
         if (dopamine < 85) { say(p, "Для получения нужен заряд не ниже 85."); return; }
         if (choice == 3 && dopamine < 90) { say(p, "Для меча нужен заряд не ниже 90."); return; }
@@ -140,7 +140,7 @@ public final class Surge {
     @SubscribeEvent public void tick(TickEvent.PlayerTickEvent.Post event) {
         if (!(event.player instanceof ServerPlayer p)) return;
         CompoundTag s = DFcraft.state(p);
-        if (s.getInt(DfKeys.SURGE_REMAINING) > 0 && (s.getInt(DfKeys.DOPAMINE) < 70 || GreyWorld.inside(p))) {
+        if (s.getInt(DfKeys.SURGE_REMAINING) > 0 && (s.getInt(DfKeys.DOPAMINE) < 70 || AbandonedWorld.inside(p))) {
             s.putInt(DfKeys.SURGE_REMAINING, 0);
             say(p, "Временный набор исчез: заряд упал или вы покинули обычный мир.");
         }

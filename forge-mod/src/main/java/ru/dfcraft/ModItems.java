@@ -59,7 +59,7 @@ public final class ModItems {
             ItemStack stack = player.getItemInHand(hand);
             if (!(player instanceof ServerPlayer p)) return InteractionResultHolder.sidedSuccess(stack, level.isClientSide());
             CompoundTag s = state(p);
-            if (GreyWorld.inside(p)) { message(p, "Наркота здесь не действует."); return InteractionResultHolder.fail(stack); }
+            if (AbandonedWorld.inside(p)) { message(p, "Наркота здесь не действует."); return InteractionResultHolder.fail(stack); }
             if (s.getInt(DfKeys.SUGAR_COOLDOWN) > 0) {
                 message(p, "Наркоту пока нельзя использовать снова.");
                 return InteractionResultHolder.fail(stack);
@@ -140,7 +140,7 @@ public final class ModItems {
         @Override public InteractionResultHolder<ItemStack> use(Level level, Player player, InteractionHand hand) {
             ItemStack stack = player.getItemInHand(hand);
             if (!(player instanceof ServerPlayer p)) return InteractionResultHolder.sidedSuccess(stack, level.isClientSide());
-            if (GreyWorld.inside(p)) {
+            if (AbandonedWorld.inside(p)) {
                 message(p, "Подик здесь не действует.");
                 return InteractionResultHolder.fail(stack);
             }
@@ -202,7 +202,7 @@ public final class ModItems {
             ItemStack stack = player.getItemInHand(hand);
             if (!(player instanceof ServerPlayer p)) return InteractionResultHolder.sidedSuccess(stack, level.isClientSide());
             CompoundTag s = state(p);
-            if (GreyWorld.inside(p)) {
+            if (AbandonedWorld.inside(p)) {
                 message(p, "Подик здесь не действует.");
                 return InteractionResultHolder.fail(stack);
             }

@@ -150,12 +150,12 @@ final class DfCommands {
     /**
      * Въезд в заброшенные земли.
      *
-     * <p>Деревни живут в сером измерении Ди ({@code dfcraft:grey_pit}), пешком из обычного мира туда не
+     * <p>Деревни живут в Заброшенном мире Ди ({@code dfcraft:abandoned_world}), пешком из обычного мира туда не
      * дойти, поэтому вход — команда {@code /dfcraft lands <деревня>}, а обратно — {@code /dfcraft lands home}.
      */
     private static int landsTravel(ServerPlayer p, AbandonedLands.Village v) {
         CompoundTag s = state(p);
-        if (GreyWorld.inside(p) && s.getBoolean(DfKeys.GREY_ACTIVE)) {
+        if (AbandonedWorld.inside(p) && s.getBoolean(DfKeys.GREY_ACTIVE)) {
             p.sendSystemMessage(Component.literal("Сначала закончите испытание Ди: земли откроются после него."));
             return 0;
         }
@@ -175,6 +175,14 @@ final class DfCommands {
             s.putDouble(DfKeys.LANDS_RETURN_Z, p.getZ());
             s.putFloat(DfKeys.LANDS_RETURN_YAW, p.getYRot());
             s.putFloat(DfKeys.LANDS_RETURN_PITCH, p.getXRot());
+            // Та же точка, но для страховки DimRescue: если игрок свалится с площадки деревни,
+            // его вернёт туда, откуда он вошёл, а не на мировой спавн.
+            s.putString(DfKeys.RETURN_DIMENSION, s.getString(DfKeys.LANDS_RETURN_DIM));
+            s.putDouble(DfKeys.RETURN_X, s.getDouble(DfKeys.LANDS_RETURN_X));
+            s.putDouble(DfKeys.RETURN_Y, s.getDouble(DfKeys.LANDS_RETURN_Y));
+            s.putDouble(DfKeys.RETURN_Z, s.getDouble(DfKeys.LANDS_RETURN_Z));
+            s.putFloat(DfKeys.RETURN_YAW, s.getFloat(DfKeys.LANDS_RETURN_YAW));
+            s.putFloat(DfKeys.RETURN_PITCH, s.getFloat(DfKeys.LANDS_RETURN_PITCH));
         }
         BlockPos entrance = LandsSpawn.entrance(lands, v);                    // высота считается по земле/бетону
         BlockPos safe = SafeReturn.find(lands, entrance.getX() + .5, entrance.getY() + 1, entrance.getZ() + .5, 12);

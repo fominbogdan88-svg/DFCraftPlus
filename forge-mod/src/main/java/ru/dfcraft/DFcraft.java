@@ -229,7 +229,7 @@ public final class DFcraft {
         MinecraftForge.EVENT_BUS.register(new PotassiumWidth());
         MinecraftForge.EVENT_BUS.register(new FatSystem());
         MinecraftForge.EVENT_BUS.register(new YouthSystems());
-        MinecraftForge.EVENT_BUS.register(new GreyWorld());
+        MinecraftForge.EVENT_BUS.register(new AbandonedWorld());
         MinecraftForge.EVENT_BUS.register(new DimRescue());
         MinecraftForge.EVENT_BUS.register(new OreHistory());
         MinecraftForge.EVENT_BUS.register(new Surge());
@@ -451,14 +451,14 @@ public final class DFcraft {
             if (active) message(p, "Телефонные приложения отключены на время встречи.");
             return;
         }
-        if (GreyWorld.inside(p)) {
+        if (AbandonedWorld.inside(p)) {
             if (s.getBoolean(DfKeys.TIKTOK_FEED_ACTIVE)) {
                 stopTikTokFeed(s);
-                message(p, "Лента TikTok отключена в Сером мире.");
+                message(p, "Лента TikTok отключена в Заброшенном мире.");
             }
             if (s.getBoolean(DfKeys.YOUTUBE_ACTIVE)) {
                 stopYouTubePlayback(s);
-                message(p, "Видео YouTube отключено в Сером мире.");
+                message(p, "Видео YouTube отключено в Заброшенном мире.");
             }
         }
         CompoundTag sessions = s.getCompound(DfKeys.SESSIONS);
@@ -487,7 +487,7 @@ public final class DFcraft {
         advanceYouTubePlayback(p, s);
         String session = s.getString(DfKeys.SESSION);
         if (s.getBoolean(DfKeys.SPOTIFY_ACTIVE)) {
-            if (GreyWorld.inside(p) || NazarArena.inside(p) || s.getBoolean(DfKeys.DI_BARGAIN) || s.getInt(DfKeys.SPOTIFY_LEASE) <= 0) {
+            if (AbandonedWorld.inside(p) || NazarArena.inside(p) || s.getBoolean(DfKeys.DI_BARGAIN) || s.getInt(DfKeys.SPOTIFY_LEASE) <= 0) {
                 s.putBoolean(DfKeys.SPOTIFY_ACTIVE, false); s.putBoolean(DfKeys.SPOTIFY_PAUSED, false);
                 s.putString(DfKeys.SESSION, "");
                 s.putInt(DfKeys.SPOTIFY_LEASE, 0); s.putInt(DfKeys.LIPSTICK_LEASE, 0);
@@ -547,7 +547,7 @@ public final class DFcraft {
     }
 
     private static void beginTikTokVideo(ServerPlayer p, CompoundTag s, String durationText) {
-        if (NazarArena.inside(p) || GreyWorld.inside(p) || !hasPhone(p)) {
+        if (NazarArena.inside(p) || AbandonedWorld.inside(p) || !hasPhone(p)) {
             message(p, "TikTok сейчас недоступен.");
             return;
         }
@@ -621,7 +621,7 @@ public final class DFcraft {
             message(p, "Для YouTube нужен телефон в инвентаре.");
             return;
         }
-        if (NazarArena.inside(p) || GreyWorld.inside(p)) {
+        if (NazarArena.inside(p) || AbandonedWorld.inside(p)) {
             message(p, "YouTube отключён в этой зоне.");
             return;
         }
@@ -640,7 +640,7 @@ public final class DFcraft {
     }
 
     private static void beginYouTubeVideo(ServerPlayer p, CompoundTag s, String durationText) {
-        if (!hasPhone(p) || NazarArena.inside(p) || GreyWorld.inside(p)) {
+        if (!hasPhone(p) || NazarArena.inside(p) || AbandonedWorld.inside(p)) {
             message(p, "YouTube недоступен в этой зоне.");
             return;
         }
@@ -692,7 +692,7 @@ public final class DFcraft {
             message(p, "Нет активного видео YouTube для завершения.");
             return;
         }
-        if (!hasPhone(p) || NazarArena.inside(p) || GreyWorld.inside(p)) {
+        if (!hasPhone(p) || NazarArena.inside(p) || AbandonedWorld.inside(p)) {
             stopYouTubePlayback(s);
             message(p, "Просмотр YouTube прерван вне допустимых условий.");
             return;
@@ -878,7 +878,7 @@ public final class DFcraft {
     }
 
     static int action(ServerPlayer p, String action, String text) {
-        if (GreyWorld.inside(p) || NazarArena.inside(p)) { message(p, "Телефон здесь не работает."); return 0; }
+        if (AbandonedWorld.inside(p) || NazarArena.inside(p)) { message(p, "Телефон здесь не работает."); return 0; }
         if (action.equals("karina_signal")) return signalKarinaForProtein(p);
         if (!hasPhone(p)) { message(p, "Нужен телефон в инвентаре."); return 0; }
         CompoundTag s = state(p);
@@ -1030,7 +1030,7 @@ public final class DFcraft {
             }
             case "youtube_video_abort" -> {
                 boolean wasInProgress = s.getBoolean(DfKeys.YOUTUBE_VIDEO_IN_PROGRESS);
-                if (wasInProgress && hasPhone(p) && !NazarArena.inside(p) && !GreyWorld.inside(p))
+                if (wasInProgress && hasPhone(p) && !NazarArena.inside(p) && !AbandonedWorld.inside(p))
                     advanceYouTubePlayback(p, s);
                 clearYouTubeVideo(s);
                 if (wasInProgress) message(p, "Видео YouTube остановлено; неполная секунда не засчитана.");
@@ -1038,7 +1038,7 @@ public final class DFcraft {
             case "youtube_video_stop" -> {
                 boolean wasActive = s.getBoolean(DfKeys.YOUTUBE_ACTIVE);
                 if (s.getBoolean(DfKeys.YOUTUBE_VIDEO_IN_PROGRESS) && hasPhone(p) &&
-                    !NazarArena.inside(p) && !GreyWorld.inside(p)) advanceYouTubePlayback(p, s);
+                    !NazarArena.inside(p) && !AbandonedWorld.inside(p)) advanceYouTubePlayback(p, s);
                 stopYouTubePlayback(s);
                 if (wasActive) message(p, "YouTube закрыт.");
             }
@@ -1112,7 +1112,7 @@ public final class DFcraft {
     }
 
     @SubscribeEvent public void readOctopusBanner(PlayerInteractEvent.RightClickBlock event) {
-        if (!(event.getEntity() instanceof ServerPlayer p) || GreyWorld.inside(p) ||
+        if (!(event.getEntity() instanceof ServerPlayer p) || AbandonedWorld.inside(p) ||
             !event.getLevel().getBlockState(event.getPos()).is(OCTOPUS_BANNER.get())) return;
         event.setCanceled(true);
         boolean won = state(p).getBoolean(DfKeys.STORY_NAZAR_VICTORY);
@@ -1132,7 +1132,7 @@ public final class DFcraft {
             }
             return;
         }
-        if (GreyWorld.inside(p) || s.getBoolean(DfKeys.GREY_ACTIVE) || s.getBoolean(DfKeys.DI_BARGAIN))
+        if (AbandonedWorld.inside(p) || s.getBoolean(DfKeys.GREY_ACTIVE) || s.getBoolean(DfKeys.DI_BARGAIN))
             s.putBoolean(DfKeys.ADDICTION_BAR_UNLOCKED, true);
         if (!s.getBoolean(DfKeys.ADDICTION_BAR_UNLOCKED)) {
             if (dependency != null) {
@@ -1489,7 +1489,7 @@ public final class DFcraft {
         if (event.getItem().is(SHAWARMA.get())) FamilyService.playerAteShawarma(p);
         if (p.isCreative()) return;
         NutritionSystem.consume(p, event.getItem());
-        if (GreyWorld.inside(p)) return;
+        if (AbandonedWorld.inside(p)) return;
         CompoundTag s = state(p);
         if (s.getInt(DfKeys.FOOD_COOLDOWN) > 0) return;
         NutritionSystem.FoodCategory cat = NutritionSystem.category(event.getItem());
@@ -1500,7 +1500,7 @@ public final class DFcraft {
                 p.displayClientMessage(Component.translatable("dfcraft.auto.fastfud_s_dofamina_ozhidaetsya_s", gain), true);
             } else if (cat == NutritionSystem.FoodCategory.HEALTHY) {
                 int gain = addToleratedDopamine(s, "healthy_food", 6);
-                s.putInt(DfKeys.HEALTHY_CALM_SECONDS, 120); // Slower GreyWorld decay
+                s.putInt(DfKeys.HEALTHY_CALM_SECONDS, 120); // Slower AbandonedWorld decay
                 p.displayClientMessage(Component.translatable("dfcraft.auto.poleznaya_eda_s_dofamina_zamedle", gain), true);
             } else {
                 addToleratedDopamine(s, "food", 4);
@@ -1532,7 +1532,7 @@ public final class DFcraft {
             click.getLevel().getBlockState(click.getPos()).is(Blocks.CAKE)) return;
         ItemStack stack = player.getItemInHand(event.getHand());
         if (!(stack.getItem() instanceof BlockItem) || !player.getFoodData().needsFood() ||
-            player.isCreative() || player.isSpectator() || GreyWorld.inside(player) ||
+            player.isCreative() || player.isSpectator() || AbandonedWorld.inside(player) ||
             NazarArena.inside(player)) return;
         NutritionSystem.BlockMeal meal = NutritionSystem.blockMeal(stack);
         if (meal == null) return;
@@ -1553,7 +1553,7 @@ public final class DFcraft {
 
     // A deliberately narrow allowlist avoids rewarding reversible packing recipes.
     @SubscribeEvent public void crafted(PlayerEvent.ItemCraftedEvent event) {
-        if (!(event.getEntity() instanceof ServerPlayer p) || GreyWorld.inside(p)) return;
+        if (!(event.getEntity() instanceof ServerPlayer p) || AbandonedWorld.inside(p)) return;
         ItemStack item = event.getCrafting();
         if (item.is(SHAWARMA.get())) {
             if (p.isCreative() || p.isSpectator()) return;
@@ -1861,7 +1861,7 @@ public final class DFcraft {
 
     static void applyDopamineEffects(ServerPlayer player, int dopamine) {
         CompoundTag s = state(player);
-        boolean enabled = !s.getBoolean(DfKeys.FREEDOM) && !GreyWorld.inside(player) && !player.isCreative() && !player.isSpectator();
+        boolean enabled = !s.getBoolean(DfKeys.FREEDOM) && !AbandonedWorld.inside(player) && !player.isCreative() && !player.isSpectator();
         int mask = !enabled ? 0 : (dopamine >= 70 ? 1 : 0) | (dopamine >= 85 ? 2 : 0) |
             (dopamine >= 95 ? 4 : 0) | (dopamine < 9 ? 8 : 0) | (dopamine < 9 ? 16 : 0);
         int newlyActive = mask & ~s.getInt(DfKeys.DOPAMINE_EFFECT_NOTICE_MASK);
@@ -1946,7 +1946,7 @@ public final class DFcraft {
         };
         if (item == null) return;
         if (s.getBoolean(DfKeys.DI_BARGAIN)) {
-            if (GreyWorld.inside(p) || NazarArena.inside(p)) return;
+            if (AbandonedWorld.inside(p) || NazarArena.inside(p)) return;
             var level = (net.minecraft.server.level.ServerLevel)p.level();
             for (int attempt = 0; attempt < 80; attempt++) {
                 double angle = p.getRandom().nextDouble() * Math.PI * 2;

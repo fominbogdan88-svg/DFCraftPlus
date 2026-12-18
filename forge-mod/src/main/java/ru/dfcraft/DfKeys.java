@@ -95,14 +95,13 @@ public final class DfKeys {
     public static final String GREY_ACTIVE = "greyActive";
     public static final String GREY_BUILD_VERSION = "greyBuildVersion";
     public static final String GREY_DI_TIMER = "greyDiTimer";
-    /** Тики до следующей далёкой вспышки молнии в Сером мире (G11). */
+    /** Тики до следующей далёкой вспышки молнии в Заброшенном мире (G11). */
     public static final String GREY_FLASH_TIMER = "greyFlashTimer";
     public static final String GREY_QUESTION = "greyQuestion";
     public static final String GREY_SELECTED = "greySelected";
     public static final String GREY_SIT = "greySit";
     public static final String GREY_SOLVED = "greySolved";
     public static final String GREY_STAGE = "greyStage";
-    public static final String GREY_VILLAGE_VERSION = "greyVillageVersion";
     public static final String HAPPINESS_BAR_CONVERTED = "happinessBarConverted";
     public static final String HEALTHY_CALM_SECONDS = "healthyCalmSeconds";
     public static final String HEARTBEAT = "heartbeat";

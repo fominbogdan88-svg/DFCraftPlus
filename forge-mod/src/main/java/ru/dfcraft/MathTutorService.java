@@ -50,7 +50,7 @@ public final class MathTutorService {
             }
             return;
         }
-        if (s.getBoolean(DfKeys.FREEDOM) || GreyWorld.inside(player) || NazarArena.inside(player)
+        if (s.getBoolean(DfKeys.FREEDOM) || AbandonedWorld.inside(player) || NazarArena.inside(player)
             || !DFcraft.hasPhone(player) || !PhoneBatteryService.hasPower(player)
             || player.isCreative() || player.isSpectator()) {
             return;
@@ -174,7 +174,7 @@ public final class MathTutorService {
     static String skipReason(ServerPlayer player) {
         CompoundTag s = DFcraft.state(player);
         if (s.getBoolean(DfKeys.FREEDOM)) return "freedom";
-        if (GreyWorld.inside(player)) return "grey";
+        if (AbandonedWorld.inside(player)) return "grey";
         if (NazarArena.inside(player)) return "nazar";
         if (!DFcraft.hasPhone(player)) return "no_phone";
         if (!PhoneBatteryService.hasPower(player)) return "no_power";

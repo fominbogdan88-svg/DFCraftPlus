@@ -38,9 +38,9 @@ final class DiRelapse {
         return s.getBoolean(DfKeys.DI_BARGAIN) && !s.getBoolean(CURED);
     }
 
-    /** Раз в секунду, вне Серого мира и арены. */
+    /** Раз в секунду, вне Заброшенного мира и арены. */
     static void tick(ServerPlayer p, CompoundTag s) {
-        if (!eligible(s) || GreyWorld.inside(p) || NazarArena.inside(p)) return;
+        if (!eligible(s) || AbandonedWorld.inside(p) || NazarArena.inside(p)) return;
         int addiction = s.getInt(DfKeys.ADDICTION);
         if (s.getBoolean(CURED)) {
             // Зависимость выросла сама (приложения, наркотики): флаг больше не нужен.

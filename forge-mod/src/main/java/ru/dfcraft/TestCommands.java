@@ -195,7 +195,7 @@ public final class TestCommands {
     }
 
     private static boolean addTestMob(ServerPlayer player, Mob mob) {
-        if (GreyWorld.inside(player) || NazarArena.inside(player) || !(player.level() instanceof ServerLevel level)) {
+        if (AbandonedWorld.inside(player) || NazarArena.inside(player) || !(player.level() instanceof ServerLevel level)) {
             mob.discard();
             return false;
         }
@@ -408,7 +408,7 @@ public final class TestCommands {
         root.then(Commands.literal("escape")
             .then(Commands.argument("player", EntityArgument.player()).executes(c -> {
                 ServerPlayer target = EntityArgument.getPlayer(c, "player");
-                int result = GreyWorld.emergencyEscape(target);
+                int result = AbandonedWorld.emergencyEscape(target);
                 if (result == 0) result = NazarArena.emergencyEscape(target);
                 if (result == 0 && DimRescue.sendHome(target)) result = 1;
                 return result;

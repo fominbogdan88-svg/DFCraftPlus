@@ -53,8 +53,10 @@ public final class AbandonedLands {
     public static final Village KAMENKA = new Village("kamenka", -380, 520, 30, 58, 12, 3303L, false, true);
     public static final Village[] ALL = {VYSELKI, POGOST, KAMENKA};
     static final int VERSION = 1;
+    /** Верхний блок площадки, на которой стоят деревни и карта Ди (см. {@code AbandonedMap}). */
+    public static final int GROUND_Y = 64;
 
-    /** ЗАМЕНИТЬ: тексты табличек «Кафедры 3» из GreyWorld.java (4 строки на табличку). Кафедру 3 не менять! */
+    /** ЗАМЕНИТЬ: тексты табличек «Кафедры 3» из AbandonedWorld.java (4 строки на табличку). Кафедру 3 не менять! */
     static final String[][] HINTS = {
             {"[подсказка 1]", "", "", ""}, {"[подсказка 2]", "", "", ""}, {"[подсказка 3]", "", "", ""},
             {"[подсказка 4]", "", "", ""}, {"[подсказка 5]", "", "", ""}, {"[подсказка 6]", "", "", ""},
@@ -90,14 +92,14 @@ public final class AbandonedLands {
     }
 
     /**
-     * Мир, в котором стоят заброшенные деревни: серое измерение Ди ({@code dfcraft:grey_pit}).
+     * Мир, в котором стоят заброшенные деревни: Заброшенный мир Ди ({@code dfcraft:abandoned_world}).
      *
      * <p>Раньше деревни строились в обычном мире рядом со спавном — из-за этого на спавне был туман земель
      * и постоянная гроза. Теперь «город» живёт там же, где и остальной Мир Ди, а обычный спавн остаётся
      * ванильным. Если измерение почему-то недоступно, возвращаем обычный мир, чтобы мод не падал.
      */
     static ServerLevel levels(net.minecraft.server.MinecraftServer server) {
-        ServerLevel lands = server.getLevel(GreyWorld.DIMENSION);
+        ServerLevel lands = server.getLevel(AbandonedWorld.DIMENSION);
         return lands != null ? lands : server.overworld();
     }
 
@@ -171,8 +173,8 @@ public final class AbandonedLands {
 
     // ====================================================================== генератор одной деревни
     private static final class Gen {
-        /** Верхний блок бетонного пола серого измерения: деревня строится на нём. */
-        private static final int GREY_FLOOR = 64;
+        /** Бетонная площадка заброшенного мира: под ней пустота, поэтому деревня строится строго на ней. */
+        private static final int GREY_FLOOR = GROUND_Y;
 
         final ServerLevel lv; final Village v; final Random r; final boolean grey;
         final List<int[]> houses = new ArrayList<>();
@@ -182,7 +184,7 @@ public final class AbandonedLands {
 
         Gen(ServerLevel lv, Village v) {
             this.lv = lv; this.v = v; this.r = new Random(v.seed()); this.budget = v.crosses();
-            this.grey = lv.dimension().equals(GreyWorld.DIMENSION);
+            this.grey = lv.dimension().equals(AbandonedWorld.DIMENSION);
             int cx = v.cx(), cz = v.cz();
             reserved.add(new int[]{cx - 10, cz - 10, cx + 10, cz + 10});                              // площадь/колодец
             reserved.add(new int[]{cx - 4, cz - 30, cx + 4, cz - 10});                                // въездная дорога
@@ -208,6 +210,7 @@ public final class AbandonedLands {
 
         List<Runnable> jobs() {
             List<Runnable> j = new ArrayList<>();
+            j.addAll(base());
             j.add(this::square);
             if (v.church()) j.add(this::church);
             if (v.school()) j.add(this::school);
@@ -222,6 +225,56 @@ public final class AbandonedLands {
             j.add(this::deadTrees);
             j.add(() -> { Data d = data(lv); d.built.add(key(v)); d.setDirty(); });
             return j;
+        }
+
+        /**
+         * Бетонная площадка посёлка: в заброшенном мире под деревней нет рельефа, только пустота.
+         *
+         * <p>Старый серый мир генерировал пол целиком; теперь мир — плоская пустота с островом карты Ди,
+         * поэтому под каждой деревней нужно насыпать свою площадку. Чтобы не подвешивать сервер, работа
+         * режется на полосы по {@value #STRIP} блоков: одна полоса — одна порция очереди (один тик).
+         */
+        private static final int STRIP = 8;
+
+        private List<Runnable> base() {
+            List<Runnable> jobs = new ArrayList<>();
+            if (!grey) return jobs;                                       // старые сохранёнки: деревни в обычном мире
+            int radius = v.houses() >= 20 ? 130 : 95;
+            int cx = v.cx(), cz = v.cz();
+            int[] wobble = new int[360];                                  // рваный край, чтобы не читался квадрат
+            for (int a = 0; a < 360; a++)
+                wobble[a] = (int) Math.round(Math.sin(Math.toRadians(a * 3)) * 5 + Math.sin(Math.toRadians(a * 7 + 31)) * 4);
+            for (int x0 = cx - radius; x0 <= cx + radius; x0 += STRIP) {
+                final int from = x0, to = Math.min(x0 + STRIP - 1, cx + radius);
+                jobs.add(() -> {
+                    for (int x = from; x <= to; x++) {
+                        for (int z = cz - radius; z <= cz + radius; z++) {
+                            double d = Math.hypot(x - cx, z - cz);
+                            int deg = (int) Math.toDegrees(Math.atan2(z - cz, x - cx));
+                            if (deg < 0) deg += 360;
+                            if (d > radius + wobble[deg]) continue;
+                            plate(x, z);
+                        }
+                    }
+                });
+            }
+            return jobs;
+        }
+
+        /** Столбик площадки: бетон сверху, камень под ним, бедрок в основании — падать некуда. */
+        private void plate(int x, int z) {
+            int h = Math.abs((x * 31 + z * 17) % 97);
+            BlockState top = h < 6 ? Blocks.GRAY_CONCRETE.defaultBlockState()
+                    : h < 14 ? Blocks.STONE_BRICKS.defaultBlockState()
+                    : h < 22 ? Blocks.COBBLESTONE.defaultBlockState()
+                    : Blocks.LIGHT_GRAY_CONCRETE.defaultBlockState();
+            if (lv.getBlockState(bp(x, GREY_FLOOR, z)).is(top.getBlock())) return;   // уже на месте
+            set(x, GREY_FLOOR, z, top);
+            set(x, GREY_FLOOR - 1, z, h < 30 ? Blocks.STONE_BRICKS : Blocks.STONE);
+            set(x, GREY_FLOOR - 2, z, Blocks.STONE);
+            set(x, GREY_FLOOR - 3, z, Blocks.STONE);
+            set(x, GREY_FLOOR - 4, z, Blocks.COBBLESTONE);
+            set(x, GREY_FLOOR - 5, z, Blocks.BEDROCK);
         }
 
         // ------------------------------------------------------------ примитивы
