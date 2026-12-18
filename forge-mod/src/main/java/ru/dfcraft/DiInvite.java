@@ -68,7 +68,7 @@ final class DiInvite {
         return sb.toString();
     }
 
-    private static Component line(ServerPlayer p, int words) {
+    static Component line(ServerPlayer p, int words) {
         MutableComponent speech = Component.literal(gibberish(p, words)).withStyle(style -> style
             .withFont(ResourceLocation.withDefaultNamespace("alt")).withColor(ChatFormatting.GRAY));
         return Component.literal("<Ди> ").withStyle(ChatFormatting.DARK_GRAY).append(speech);
@@ -134,7 +134,6 @@ final class DiInvite {
                 di.setYHeadRot(yaw);
                 if (!level.addFreshEntity(di)) continue;
                 s.putUUID(ENTITY, di.getUUID());
-                DiThunder.strike(level, p, x + .5, pos.getY(), z + .5, true);
                 s.putInt(PENDING, INVITE_TICKS / 20);
                 level.sendParticles(ParticleTypes.PORTAL, x + .5, pos.getY() + 1.0, z + .5, 40, 0.3, 0.8, 0.3, 0.2);
                 p.playNotifySound(SoundEvents.ENDERMAN_STARE, SoundSource.AMBIENT, 0.6f, 0.6f);
@@ -204,6 +203,7 @@ final class DiInvite {
         s.putInt(DfKeys.DI_COUNTDOWN, 0);
         s.putInt(DfKeys.DI_APPROACH_STAGE, 0);
         p.sendSystemMessage(line(p, 4));
+        DiThunder.onRefusal(p, di);
         vanish(p, di);
         p.sendSystemMessage(Component.literal("Ди покинул этот мир навсегда.").withStyle(ChatFormatting.DARK_GRAY, ChatFormatting.ITALIC));
         return 1;

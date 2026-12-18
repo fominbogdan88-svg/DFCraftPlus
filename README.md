@@ -55,6 +55,8 @@ cd forge-mod
 - [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) — карта кода и правила.
 - [docs/MECHANICS.md](docs/MECHANICS.md) — как работают механики сейчас.
 - [docs/BALANCE.md](docs/BALANCE.md) — параметры конфига.
+- [docs/COMMANDS.md](docs/COMMANDS.md) — полный список команд и действий телефона.
+- [docs/COMPAT.md](docs/COMPAT.md) — совместимость (JEI/REI, OptiFine/Iris, клиент/сервер).
 - [forge-mod/README.md](forge-mod/README.md) — детали по модулю (частично устарел, см. docs/).
 
 Старый датапак-прототип удалён из корня и остаётся только в истории git.

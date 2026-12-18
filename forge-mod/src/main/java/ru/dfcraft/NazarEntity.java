@@ -11,6 +11,11 @@ import net.minecraft.server.level.ServerBossEvent;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.sounds.SoundEvents;
+import net.minecraft.tags.DamageTypeTags;
+import net.minecraft.world.effect.MobEffectInstance;
+import net.minecraft.world.effect.MobEffects;
+import net.minecraft.world.entity.projectile.Projectile;
+import net.minecraft.world.phys.AABB;
 import net.minecraft.sounds.SoundSource;
 import net.minecraft.world.BossEvent;
 import net.minecraft.world.damagesource.DamageSource;
@@ -42,6 +47,19 @@ public final class NazarEntity extends Monster {
         NazarEntity.class, EntityDataSerializers.BYTE);
     private static final EntityDataAccessor<Byte> TELEGRAPH = SynchedEntityData.defineId(
         NazarEntity.class, EntityDataSerializers.BYTE);
+    /** 0 — ничего, 1 — Батёк зеркалит Сандевистан игрока, 2 — собственный киберимплант (почти стоп-время). */
+    private static final EntityDataAccessor<Byte> SAND_MODE = SynchedEntityData.defineId(
+        NazarEntity.class, EntityDataSerializers.BYTE);
+
+    private static final int CYBER_DURATION_TICKS = 20 * 6;
+    private static final int CYBER_COOLDOWN_TICKS = 20 * 24;
+    private static final double CYBER_FIELD_RADIUS = 40.0;
+
+    /** Тики до реплики Батька в диалоге про Сандевистан; -1 — диалог не идёт. */
+    private int sandTalkTicks = -1;
+    private String sandTalkPlayer = "";
+    private int cyberTicks;
+    private int cyberCooldown = 40;
 
     private static final DustParticleOptions LASER = new DustParticleOptions(new Vector3f(1.0f, 0.08f, 0.08f), 1.4f);
     private static final DustParticleOptions WARNING_RING = new DustParticleOptions(new Vector3f(0.95f, 0.12f, 0.72f), 1.6f);
@@ -84,6 +102,7 @@ public final class NazarEntity extends Monster {
         super.defineSynchedData(builder);
         builder.define(PHASE, (byte) 0);
         builder.define(TELEGRAPH, (byte) 0);
+        builder.define(SAND_MODE, (byte) 0);
     }
 
     @Override
@@ -104,13 +123,23 @@ public final class NazarEntity extends Monster {
     public void setFinalScreen() { getPersistentData().putBoolean(DfKeys.NAZAR_FINAL_SCREEN, true); }
     public boolean isDecoy() { return getPersistentData().getBoolean(DfKeys.NAZAR_DECOY); }
     public boolean isOverclocked() { return entityData.get(PHASE) >= 2; }
+    /** 0 — нет, 1 — зеркальный Сандевистан, 2 — киберимплант (клиент использует для частиц). */
+    public int sandMode() { return entityData.get(SAND_MODE); }
+    /** После диалога Батёк не попадает под поле времени чужого Сандевистана. */
+    public boolean timeImmune() {
+        return !isDecoy() && getPersistentData().getBoolean(DfKeys.NAZAR_SAND_TALK) && sandTalkTicks <= 0;
+    }
     public boolean isTelegraphing() { return entityData.get(TELEGRAPH) != 0; }
 
     @Override
     public boolean hurt(DamageSource source, float amount) {
         if (isDecoy()) return super.hurt(source, amount);
+        // /kill, пустота и т.п. всегда проходят — босс не должен становиться «бессмертным».
+        if (source.is(DamageTypeTags.BYPASSES_INVULNERABILITY)) return super.hurt(source, amount);
         if (overclockBurstTicks > 0) return false;
-        if (!(source.getEntity() instanceof ServerPlayer attacker) || !participant(attacker)) return false;
+        // Раньше бить мог только «участник» (не креатив, совпадающий UUID босса) — отсюда «невозможно атаковать
+        // на 1-й стадии». Теперь бьёт любой живой не-наблюдатель на арене и любой участник.
+        if (!(source.getEntity() instanceof ServerPlayer attacker) || !canHit(attacker)) return false;
         float max = getMaxHealth(), health = getHealth();
         float second = max * 2.0f / 3.0f, third = max / 3.0f;
         if (health <= second && screenMask() != 7) return false;
@@ -138,6 +167,98 @@ public final class NazarEntity extends Monster {
         if (!(level() instanceof ServerLevel server)) return;
         for (ServerPlayer p : server.players())
             if (participant(p) && p.distanceToSqr(this) < 64 * 64) p.sendSystemMessage(Component.literal(text));
+    }
+
+    private void sayNear(Component line) {
+        if (!(level() instanceof ServerLevel server)) return;
+        for (ServerPlayer p : server.players())
+            if (participant(p) && p.distanceToSqr(this) < 64 * 64) p.sendSystemMessage(line);
+    }
+
+    /** «Сандевистан»: реплика игрока, затем ответ Батька; после этого он зеркалит чип игрока и не попадает под его поле. */
+    private void tickSandevistan(ServerLevel server, boolean third) {
+        ServerPlayer user = null;
+        boolean implantOwned = false;
+        for (ServerPlayer p : server.players()) {
+            if (!participant(p)) continue;
+            if (SandevistanService.isInstalled(p)) implantOwned = true;
+            if (user == null && SandevistanService.hasSand(p)) user = p;
+        }
+
+        if (user != null && !getPersistentData().getBoolean(DfKeys.NAZAR_SAND_TALK)) {
+            getPersistentData().putBoolean(DfKeys.NAZAR_SAND_TALK, true);
+            sandTalkTicks = 40;
+            sandTalkPlayer = user.getGameProfile().getName();
+            sayNear(Component.literal("<" + sandTalkPlayer + "> ").append(Component.translatable("dfcraft.boss.sand.question")));
+            server.playSound(null, blockPosition(), SoundEvents.NOTE_BLOCK_BIT.value(), SoundSource.HOSTILE, 1.0f, 1.4f);
+        }
+        if (sandTalkTicks > 0) {
+            sandTalkTicks--;
+            if (sandTalkTicks == 20) {
+                sayNear(Component.literal("<").append(Component.translatable("dfcraft.boss.name")).append("> ")
+                    .append(Component.translatable("dfcraft.boss.sand.answer")));
+                server.playSound(null, blockPosition(), SoundEvents.NOTE_BLOCK_BASS.value(), SoundSource.HOSTILE, 1.0f, 0.7f);
+            }
+        }
+
+        boolean mirror = user != null && timeImmune();
+        if (mirror && tickCount % 5 == 0) {
+            // Тот же эффект, что у игрока, но выдаётся мобу: «отдачи» (кровь из носа, голод, замедление) у него нет.
+            addEffect(new MobEffectInstance(SandevistanService.sand(), 12, 0, false, false, false));
+        }
+
+        // Киберимплант на последней стадии — только если у игроков нет Сандевистана.
+        if (cyberTicks > 0) {
+            cyberTicks--;
+            tickCyberTimeStop(server);
+            if (cyberTicks == 0) {
+                sayNear(Component.translatable("dfcraft.boss.cyber.end"));
+                server.playSound(null, blockPosition(), SoundEvents.BEACON_DEACTIVATE, SoundSource.HOSTILE, 1.0f, 1.5f);
+            }
+        } else if (third && !implantOwned && user == null) {
+            if (cyberCooldown > 0) cyberCooldown--;
+            else if (getTarget() instanceof ServerPlayer t && participant(t)) {
+                cyberTicks = CYBER_DURATION_TICKS;
+                cyberCooldown = CYBER_COOLDOWN_TICKS;
+                sayNear(Component.translatable("dfcraft.boss.cyber.start"));
+                server.playSound(null, blockPosition(), SoundEvents.WARDEN_SONIC_CHARGE, SoundSource.HOSTILE, 1.2f, 0.6f);
+                server.sendParticles(ParticleTypes.REVERSE_PORTAL, getX(), getY() + 1.5, getZ(), 60, 1.2, 1.2, 1.2, 0.2);
+            }
+        }
+        entityData.set(SAND_MODE, (byte) (cyberTicks > 0 ? 2 : mirror ? 1 : 0));
+    }
+
+    /** Время почти замирает для всех, кроме Батька: сильное замедление, потеря темпа атак, снаряды «застывают». */
+    private void tickCyberTimeStop(ServerLevel server) {
+        // Только бафф скорости — Сандевистан-урон/сила не нужны, и никаких дебафов Батьку.
+        addEffect(new MobEffectInstance(MobEffects.MOVEMENT_SPEED, 6, 3, false, false, false));
+        addEffect(new MobEffectInstance(MobEffects.DIG_SPEED, 6, 2, false, false, false));
+        AABB box = getBoundingBox().inflate(CYBER_FIELD_RADIUS);
+        if (tickCount % 2 == 0) {
+            for (LivingEntity other : server.getEntitiesOfClass(LivingEntity.class, box,
+                    e -> e != this && e.isAlive() && !(e instanceof NazarEntity)
+                        && e.distanceToSqr(this) <= CYBER_FIELD_RADIUS * CYBER_FIELD_RADIUS)) {
+                other.addEffect(new MobEffectInstance(MobEffects.MOVEMENT_SLOWDOWN, 8, 5, false, false, false));
+                other.addEffect(new MobEffectInstance(MobEffects.DIG_SLOWDOWN, 8, 2, false, false, false));
+            }
+        }
+        for (Projectile projectile : server.getEntitiesOfClass(Projectile.class, box, pr -> pr.getOwner() != this)) {
+            projectile.setDeltaMovement(projectile.getDeltaMovement().scale(0.2));
+            projectile.hasImpulse = true;
+        }
+    }
+
+    @Override
+    public void aiStep() {
+        super.aiStep();
+        if (!level().isClientSide || isDecoy()) return;
+        int mode = sandMode();
+        if (mode == 0) return;
+        if (tickCount % 2 == 0)
+            level().addParticle(mode == 2 ? ParticleTypes.REVERSE_PORTAL : ParticleTypes.END_ROD,
+                getRandomX(0.7), getY() + random.nextDouble() * 3.2, getRandomZ(0.7), 0, 0.02, 0);
+        if (mode == 1 && tickCount % 3 == 0)
+            level().addParticle(ParticleTypes.ELECTRIC_SPARK, getRandomX(0.9), getY() + random.nextDouble() * 3.0, getRandomZ(0.9), 0, 0, 0);
     }
 
     private void spawnAlgorithmBots(ServerLevel server, int maxCount) {
@@ -242,9 +363,13 @@ public final class NazarEntity extends Monster {
         }
     }
 
+    private boolean canHit(ServerPlayer attacker) {
+        return attacker.isAlive() && !attacker.isSpectator() && (participant(attacker) || NazarArena.inside(attacker));
+    }
+
     private boolean participant(ServerPlayer p) {
         var state = DFcraft.state(p);
-        return p.isAlive() && !p.isCreative() && !p.isSpectator() && state.getBoolean(DfKeys.NAZAR_ACTIVE) &&
+        return p.isAlive() && !p.isSpectator() && state.getBoolean(DfKeys.NAZAR_ACTIVE) &&
             state.hasUUID(DfKeys.NAZAR_BOSS) && state.getUUID(DfKeys.NAZAR_BOSS).equals(getUUID());
     }
 
@@ -358,6 +483,7 @@ public final class NazarEntity extends Monster {
         }
         tickShieldFailsafe(server, second, third);
         tickPotassiumDrain(server);
+        tickSandevistan(server, third);
 
         if (second && !getPersistentData().getBoolean(DfKeys.NAZAR_WARNED_SECOND)) {
             getPersistentData().putBoolean(DfKeys.NAZAR_WARNED_SECOND, true);

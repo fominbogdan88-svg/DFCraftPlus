@@ -79,6 +79,15 @@ final class DrugFx {
         int before = s.getInt(MASK);
         if (now == before) return;
         s.putInt(MASK, now);
+        // B3/B4: клиентские галлюцинации и «я рыба» — только в момент, когда эффект начался.
+        int started = ~before & now;
+        if ((started & 1) != 0) PhoneNetwork.sendDrugTrip(p, 1, s.getInt(DfKeys.SPARK_EFFECT_SECONDS) * 20);
+        if ((started & 2) != 0) {
+            PhoneNetwork.sendDrugTrip(p, 2, s.getInt(DfKeys.WAVE_EFFECT_SECONDS) * 20);
+            FishTrip.start(p);
+        }
+        if ((started & 4) != 0) PhoneNetwork.sendDrugTrip(p, 3, s.getInt(DfKeys.BLACK_EFFECT_SECONDS) * 20);
+        if ((~now & before) != 0) PhoneNetwork.sendDrugTrip(p, 0, 0);
         int ended = before & ~now;
         if (ended == 0 || p.isCreative() || p.isSpectator() || GreyWorld.inside(p)) return;
         boolean heavy = (ended & 4) != 0;

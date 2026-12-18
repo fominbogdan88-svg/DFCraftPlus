@@ -26,6 +26,9 @@ public final class PhoneNetwork {
     public record CarInputPacket(int entityId, boolean handbrake, boolean horn, boolean toggleLights, boolean toggleRadio, int turnSignal) { }
     public record ProteinTransferPacket(int targetEntityId, int blockX, int blockY, int blockZ, int amount) { }
     public record HallucinationCuePacket(int kind, int intensity) { }
+    public record DrugTripPacket(int tier, int ticks) { }
+    /** mode: 1 = старт «я рыба», 0 = всплыл (плавно), -1 = снять сразу (смерть/урон/выход). */
+    public record FishPacket(int mode, int ticks) { }
 
     public record State(int dopamine, String status, String session, int timer, int cooldown, int views,
                         int dotaChoice, int dotaStep, boolean dotaCompleted, String octopusChat,
@@ -83,7 +86,7 @@ public final class PhoneNetwork {
             "karina_signal", "lipstick_heartbeat", "lipstick_resume", "lipstick_start", "mamo", "math_answer",
             "math_ignore", "melon_slice", "menu", "momo", "mushroom_stew", "nazar", "nazar_start", "netherite",
             "no", "notif_block", "notif_ignore", "notif_reply", "octo_message", "octopus", "order", "order_no",
-            "order_yes", "perks", "powerbank", "pumpkin_pie", "rabbit_stew", "rest", "shawarma", "shop",
+            "order_yes", "perks", "phone_opened", "powerbank", "pumpkin_pie", "rabbit_stew", "rest", "shawarma", "shop",
             "shop_crate", "shop_detox", "shop_energy", "shop_scooter", "shop_sneakers", "skins", "slime_block",
             "son", "sponge", "spotify", "spotify_heartbeat", "spotify_pause", "spotify_resume",
             "spotify_start", "spotify_stop", "spotify_track_normal", "squirrel", "stream", "stream_start",
@@ -183,6 +186,7 @@ public final class PhoneNetwork {
             case "group_message" -> { ChatService.doubleWhopperChat(p, text); return 1; }
             case "octo_message" -> { ChatService.octopusChat(p, text); return 1; }
             case "sync" -> { return 1; }
+            case "phone_opened" -> { DiRelapse.onPhoneOpened(p); return 1; }
             default -> { }
         }
         if (isPhoneAppsAction(act)) {
@@ -196,7 +200,7 @@ public final class PhoneNetwork {
     private static final org.slf4j.Logger LOGGER = com.mojang.logging.LogUtils.getLogger();
 
     private static final SimpleChannel CHANNEL = ChannelBuilder.named("dfcraft:phone")
-        .networkProtocolVersion(21).simpleChannel();
+        .networkProtocolVersion(22).simpleChannel();
 
     static {
         CHANNEL.messageBuilder(Action.class, NetworkDirection.PLAY_TO_SERVER)
@@ -346,6 +350,20 @@ public final class PhoneNetwork {
                 if (p != null && consumeToken(p)) DFcraft.handleProteinTransfer(p, msg.targetEntityId(), msg.blockX(), msg.blockY(), msg.blockZ(), msg.amount());
             }).add();
 
+        CHANNEL.messageBuilder(DrugTripPacket.class, NetworkDirection.PLAY_TO_CLIENT)
+            .encoder((msg, buf) -> { buf.writeVarInt(msg.tier()); buf.writeVarInt(msg.ticks()); })
+            .decoder(buf -> new DrugTripPacket(buf.readVarInt(), buf.readVarInt()))
+            .consumerMainThread((msg, ctx) -> DistExecutor.unsafeRunWhenOn(Dist.CLIENT,
+                () -> () -> ru.dfcraft.client.DrugTripFx.receive(msg.tier(), msg.ticks())))
+            .add();
+
+        CHANNEL.messageBuilder(FishPacket.class, NetworkDirection.PLAY_TO_CLIENT)
+            .encoder((msg, buf) -> { buf.writeVarInt(msg.mode() + 1); buf.writeVarInt(msg.ticks()); })
+            .decoder(buf -> new FishPacket(buf.readVarInt() - 1, buf.readVarInt()))
+            .consumerMainThread((msg, ctx) -> DistExecutor.unsafeRunWhenOn(Dist.CLIENT,
+                () -> () -> ru.dfcraft.client.FishCamera.receive(msg.mode(), msg.ticks())))
+            .add();
+
         CHANNEL.messageBuilder(HallucinationCuePacket.class, NetworkDirection.PLAY_TO_CLIENT)
             .encoder((msg, buf) -> { buf.writeVarInt(msg.kind()); buf.writeVarInt(msg.intensity()); })
             .decoder(buf -> new HallucinationCuePacket(buf.readVarInt(), buf.readVarInt()))
@@ -364,6 +382,12 @@ public final class PhoneNetwork {
     }
     public static void sendProteinTransfer(int entityId, int bx, int by, int bz, int amount) {
         CHANNEL.send(new ProteinTransferPacket(entityId, bx, by, bz, amount), PacketDistributor.SERVER.noArg());
+    }
+    public static void sendDrugTrip(ServerPlayer p, int tier, int ticks) {
+        CHANNEL.send(new DrugTripPacket(tier, ticks), PacketDistributor.PLAYER.with(p));
+    }
+    public static void sendFish(ServerPlayer p, int mode, int ticks) {
+        CHANNEL.send(new FishPacket(mode, ticks), PacketDistributor.PLAYER.with(p));
     }
     public static void sendHallucination(ServerPlayer p, int kind, int intensity) {
         CHANNEL.send(new HallucinationCuePacket(kind, intensity), PacketDistributor.PLAYER.with(p));
@@ -427,7 +451,7 @@ public final class PhoneNetwork {
             visibleTimer, s.getInt(DfKeys.COOLDOWN), s.getInt(DfKeys.VIEWS), s.getInt(DfKeys.DOTA_CHOICE),
             s.getInt(DfKeys.DOTA_STEP), s.getBoolean(DfKeys.DOTA_COMPLETED), s.getString(DfKeys.OCTOPUS_CHAT),
             s.getString(DfKeys.DOUBLE_WHOPPER_CHAT), s.getBoolean(DfKeys.SPOTIFY_ACTIVE), s.getBoolean(DfKeys.SPOTIFY_PAUSED),
-            s.getBoolean(DfKeys.DI_BARGAIN), s.getInt(DfKeys.SUGAR_VISION_SECONDS) > 0,
+            DiRelapse.visibleBargain(s), s.getInt(DfKeys.SUGAR_VISION_SECONDS) > 0,
             DFcraft.sugarPrice(1, s), DFcraft.sugarPrice(2, s), DFcraft.sugarPrice(3, s),
             adultActive, adultTimer, taxi.active(), taxi.x(), taxi.z(),
             NutritionSystem.proteinGrams(s), NutritionSystem.potassiumMg(s),

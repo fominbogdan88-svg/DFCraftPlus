@@ -83,7 +83,8 @@ public final class VideoFeed {
         boolean isBundled() { return bundled != null; }
         String title() {
             if (!isBundled()) return localFile.getFileName().toString();
-            return bundled.id().endsWith("27659") ? "Тренды · Клип #1" : "Рекомендации · Клип #2";
+            // Заголовок берём из index.json (его пишет tools/add_video.py): «Тильт старого бога · часть 03/12» и т. п.
+            return bundled.title();
         }
     }
 
@@ -271,7 +272,7 @@ public final class VideoFeed {
             boolean canPlayLocal = !localVideos.isEmpty() && ffmpegAvailable;
             ffprobeAvailable = canPlayLocal && ffprobeAvailableCached;
             List<VideoSource> videos = new ArrayList<>();
-            List<BundledVideos.Clip> bundled = BundledVideos.all();
+            List<BundledVideos.Clip> bundled = BundledVideos.forFeed(mode == FeedMode.TIKTOK ? "tiktok" : "youtube");
             if (canPlayLocal) localVideos.forEach(path -> videos.add(VideoSource.local(path)));
             bundled.forEach(clip -> videos.add(VideoSource.embedded(clip)));
 
@@ -395,7 +396,8 @@ public final class VideoFeed {
         }
 
         private void playPlaylist(int run, List<VideoSource> videos) {
-            int index = mode == FeedMode.YOUTUBE ? Math.min(1, videos.size() - 1) : 0;
+            // Обе ленты идут по порядку index.json: серия «часть 01/12 … 12/12» должна начинаться с первой части.
+            int index = 0;
             int failedInARow = 0;
             String terminalMessage = "";
             try {

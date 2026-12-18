@@ -76,6 +76,9 @@ public class KarinaEntity extends PathfinderMob {
     public UUID followTarget() { return followTarget; }
     protected String companionName() { return "Карина"; }
 
+    /** Идентификатор NPC в NpcDialogGate: у Момо свой, хотя поведение целиком наследуется от Карины. */
+    protected String npcId() { return this instanceof MomoEntity ? "momo" : "karina"; }
+
     void respondToProteinSignal(ServerPlayer player) {
         loadPersistentState();
         setFollowTarget(player.getUUID());
@@ -128,19 +131,21 @@ public class KarinaEntity extends PathfinderMob {
             return InteractionResult.sidedSuccess(level().isClientSide);
         }
         if (isStick(held)) {
-            if (!level().isClientSide && player instanceof ServerPlayer) {
+            if (!level().isClientSide && player instanceof ServerPlayer serverPlayer) {
                 loadPersistentState();
+                NpcDialogGate.begin(serverPlayer, npcId());
                 if (player.isShiftKeyDown()) {
                     setFollowTarget(player.getUUID());
                     setSitting(false);
-                    player.displayClientMessage(Component.translatable("dfcraft.auto.s_teper_sleduet_za_vami", companionName()), true);
+                    NpcDialogGate.sayActionBar(serverPlayer, npcId(),
+                        Component.translatable("dfcraft.auto.s_teper_sleduet_za_vami", companionName()), false);
                 } else {
                     boolean sit = !isSitting();
                     setSitting(sit);
                     if (!sit) setFollowTarget(player.getUUID());
-                    player.displayClientMessage(sit
+                    NpcDialogGate.sayActionBar(serverPlayer, npcId(), sit
                         ? Component.translatable("dfcraft.auto.pet_sat_down", companionName())
-                        : Component.translatable("dfcraft.auto.pet_stood_up", companionName()), true);
+                        : Component.translatable("dfcraft.auto.pet_stood_up", companionName()), false);
                 }
             }
             return InteractionResult.sidedSuccess(level().isClientSide);
@@ -152,7 +157,8 @@ public class KarinaEntity extends PathfinderMob {
         loadPersistentState();
         boolean shawarma = stack.is(DFcraft.SHAWARMA.get());
         if (foodLevel() >= MAX_FOOD && !shawarma) {
-            player.displayClientMessage(Component.translatable("dfcraft.auto.s_uzhe_syta", companionName()), true);
+            NpcDialogGate.sayActionBar(player, npcId(),
+                Component.translatable("dfcraft.auto.s_uzhe_syta", companionName()), false);
             return;
         }
         if (foodLevel() < MAX_FOOD) {
@@ -163,7 +169,8 @@ public class KarinaEntity extends PathfinderMob {
         if (!player.getAbilities().instabuild) stack.shrink(1);
         if (foodLevel() > LOW_FOOD) getPersistentData().putInt(SHOUT_COOLDOWN_KEY, 0);
         level().playSound(null, blockPosition(), SoundEvents.PLAYER_BURP, SoundSource.NEUTRAL, 0.45f, 1.05f);
-        player.displayClientMessage(Component.translatable("dfcraft.auto.vy_pokormili_s_s_s", companionName(), foodLevel(), MAX_FOOD), true);
+        NpcDialogGate.sayActionBar(player, npcId(),
+            Component.translatable("dfcraft.auto.vy_pokormili_s_s_s", companionName(), foodLevel(), MAX_FOOD), false);
     }
 
     private static boolean isStick(ItemStack stack) {
@@ -231,7 +238,7 @@ public class KarinaEntity extends PathfinderMob {
         server.playSound(null, blockPosition(), SoundEvents.GHAST_SCREAM, SoundSource.NEUTRAL, 0.7f, 1.1f);
         Component shout = Component.translatable("dfcraft.karina.dinner");
         for (ServerPlayer player : server.players()) {
-            if (player.distanceToSqr(this) <= 32.0 * 32.0) player.sendSystemMessage(shout);
+            if (player.distanceToSqr(this) <= 32.0 * 32.0) NpcDialogGate.say(player, npcId(), shout, false);
         }
     }
 

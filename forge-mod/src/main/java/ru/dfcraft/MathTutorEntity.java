@@ -68,7 +68,9 @@ public final class MathTutorEntity extends PathfinderMob {
     @Override
     public InteractionResult mobInteract(Player player, InteractionHand hand) {
         if (!level().isClientSide && player instanceof ServerPlayer sp) {
-            sp.displayClientMessage(Component.translatable("dfcraft.auto.s_otvet_na_zvonok_v_telefone", MathTutorCatalog.tutorName(tutorType())), true);
+            NpcDialogGate.begin(sp, MathTutorService.NPC);
+            NpcDialogGate.sayActionBar(sp, MathTutorService.NPC,
+                Component.translatable("dfcraft.auto.s_otvet_na_zvonok_v_telefone", MathTutorCatalog.tutorName(tutorType())), false);
         }
         return InteractionResult.sidedSuccess(level().isClientSide);
     }
@@ -76,7 +78,7 @@ public final class MathTutorEntity extends PathfinderMob {
     @Override
     public boolean hurt(DamageSource source, float amount) {
         if (!level().isClientSide && source.getEntity() instanceof ServerPlayer sp) {
-            sp.displayClientMessage(Component.translatable("dfcraft.math.chase"), true);
+            NpcDialogGate.sayActionBar(sp, MathTutorService.NPC, Component.translatable("dfcraft.math.chase"), false);
         }
         return false;
     }

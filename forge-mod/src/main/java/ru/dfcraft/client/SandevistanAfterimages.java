@@ -26,15 +26,17 @@ import java.util.UUID;
 /**
  * Послеобразы Сандевистана (как в «Киберпанк: Бегущие по краю»):
  * пока эффект активен, каждые 2 тика остаётся плоский полупрозрачный силуэт игрока,
- * который за ~14 тиков меняет цвет с бирюзового на зелёный и растворяется.
+ * который за ~12 тиков меняет цвет с синего на сине-зелёный (морская волна) и растворяется,
+ * окружённый мягким светящимся ореолом.
  * Рисуется внутри RenderPlayerEvent.Post — отдельные сущности не создаются, сеть не нужна.
  * Работает для всех игроков в зоне видимости. От первого лица свой силуэт не виден (как и сам игрок).
  */
 @Mod.EventBusSubscriber(modid = DFcraft.ID, value = Dist.CLIENT)
 public final class SandevistanAfterimages {
-    private static final int LIFE_TICKS = 9;
-    private static final int SPAWN_EVERY = 3;
-    private static final int MAX_GHOSTS = 48;
+    // Было 9 / каждые 3 тика / 48 образов. Теперь образов заметно больше: чаще появляются и живут дольше.
+    private static final int LIFE_TICKS = 12;
+    private static final int SPAWN_EVERY = 2;
+    private static final int MAX_GHOSTS = 80;
     // Своя белая текстура (ванильной textures/misc/white.png нет) => однотонный силуэт вместо скина.
     private static final ResourceLocation WHITE =
             ResourceLocation.fromNamespaceAndPath(DFcraft.ID, "textures/misc/white.png");
@@ -105,12 +107,14 @@ public final class SandevistanAfterimages {
             if (cdx * cdx + cdy * cdy + cdz * cdz < 6.25) {
                 continue;
             }
-            // Бирюзовый (0x33E8FF) -> зелёный (0x5BFF6A)
-            int r = (int) Mth.lerp(life, 0x33, 0x5B);
-            int gr = (int) Mth.lerp(life, 0xE8, 0xFF);
-            int b = (int) Mth.lerp(life, 0xFF, 0x6A);
-            int a = (int) (90 * (1.0F - life) * (1.0F - life));
+            // Синий (0x2E9BFF) -> сине-зелёный (0x25FFB4), светящийся (полная яркость, без затенения).
+            int r = (int) Mth.lerp(life, 0x2E, 0x25);
+            int gr = (int) Mth.lerp(life, 0x9B, 0xFF);
+            int b = (int) Mth.lerp(life, 0xFF, 0xB4);
+            float fade = (1.0F - life) * (1.0F - life);
+            int a = (int) (125 * fade);
             int color = (a << 24) | (r << 16) | (gr << 8) | b;
+            int haloColor = ((int) (55 * fade) << 24) | (r << 16) | (gr << 8) | b;
 
             pose.pushPose();
             pose.translate(g.x() - px, g.y() - py, g.z() - pz);
@@ -122,6 +126,13 @@ public final class SandevistanAfterimages {
             model.setupAnim(player, g.limbSwing(), g.limbSpeed(), g.age(), g.headYaw(), g.headPitch());
             VertexConsumer vc = event.getMultiBufferSource().getBuffer(RenderType.entityTranslucent(WHITE));
             model.renderToBuffer(pose, vc, 0xF000F0, OverlayTexture.NO_OVERLAY, color);
+            // Мягкий ореол: тот же силуэт чуть крупнее и почти прозрачный — даёт эффект свечения.
+            pose.pushPose();
+            pose.translate(0.0F, 1.501F, 0.0F);
+            pose.scale(1.09F, 1.06F, 1.09F);
+            pose.translate(0.0F, -1.501F, 0.0F);
+            model.renderToBuffer(pose, vc, 0xF000F0, OverlayTexture.NO_OVERLAY, haloColor);
+            pose.popPose();
             pose.popPose();
         }
     }

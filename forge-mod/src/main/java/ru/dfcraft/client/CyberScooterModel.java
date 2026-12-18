@@ -61,9 +61,9 @@ public final class CyberScooterModel extends HierarchicalModel<CyberScooterEntit
                 .texOffs(70, 50).addBox(-0.9F, -11.0F, -0.9F, 1.8F, 11.0F, 1.8F)      // HIC stem
                 .texOffs(90, 20).addBox(-1.3F, -11.2F, -1.3F, 2.6F, 1.4F, 2.6F)       // top clamp
                 .texOffs(90, 20).addBox(-1.3F, -2.0F, -1.3F, 2.6F, 1.4F, 2.6F)        // bottom clamp
-                .texOffs(0, 60).addBox(-7.6F, -12.2F, -0.8F, 15.2F, 1.6F, 1.6F)       // bar
-                .texOffs(40, 60).addBox(-9.8F, -12.3F, -1.0F, 2.2F, 1.8F, 2.0F)       // left grip
-                .texOffs(40, 60).addBox(7.6F, -12.3F, -1.0F, 2.2F, 1.8F, 2.0F)        // right grip
+                .texOffs(0, 60).addBox(-7.0F, -12.2F, -0.8F, 14.0F, 1.6F, 1.6F)       // bar: 14 px
+                .texOffs(40, 60).addBox(-8.4F, -12.3F, -1.0F, 2.8F, 1.8F, 2.0F)       // left grip, центр x=-7
+                .texOffs(40, 60).addBox(5.6F, -12.3F, -1.0F, 2.8F, 1.8F, 2.0F)        // right grip, центр x=+7
                 .texOffs(50, 30).addBox(-2.2F, -6.4F, -0.9F, 1.2F, 7.0F, 1.8F)        // left fork leg
                 .texOffs(50, 30).addBox(1.0F, -6.4F, -0.9F, 1.2F, 7.0F, 1.8F)         // right fork leg
                 .texOffs(90, 6).addBox(-1.2F, -9.4F, -2.0F, 2.4F, 1.4F, 1.2F),        // headlight

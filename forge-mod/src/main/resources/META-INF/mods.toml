@@ -21,3 +21,11 @@ mandatory=true
 versionRange="[1.21.1,1.21.2)"
 ordering="NONE"
 side="BOTH"
+# JEI не обязателен: рецепты у нас обычные crafting_shaped, JEI показывает их сам.
+# Запись нужна, чтобы Forge гарантировал порядок загрузки и не ругался на «неизвестный» мод.
+[[dependencies.dfcraft]]
+modId="jei"
+mandatory=false
+versionRange="[19,)"
+ordering="AFTER"
+side="CLIENT"
