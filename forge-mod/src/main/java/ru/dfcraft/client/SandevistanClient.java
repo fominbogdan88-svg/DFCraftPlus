@@ -20,7 +20,7 @@ import ru.dfcraft.SandevistanService;
 
 /**
  * Клиентская часть Сандевистана: клавиша V, регистрация слоя спины,
- * HUD — бирюзовая плёнка, шкала заряда/перезарядки и ряд иконок способностей.
+ * HUD — шкала заряда/перезарядки и ряд иконок способностей (серый экран — постпроцесс).
  */
 @Mod.EventBusSubscriber(modid = DFcraft.ID, bus = Mod.EventBusSubscriber.Bus.MOD, value = Dist.CLIENT)
 public final class SandevistanClient {
@@ -70,19 +70,26 @@ public final class SandevistanClient {
 
     private static void renderOverlay(GuiGraphics graphics, Object deltaTracker) {
         Minecraft mc = Minecraft.getInstance();
-        if (mc.player == null || !SandevistanService.isInstalled(mc.player)) {
+        if (mc.player == null) {
             return;
         }
         int w = graphics.guiWidth();
         int h = graphics.guiHeight();
+        // Серый экран остановленного времени рисует постпроцесс (GreyWorldPostProcessor). Если он выключен
+        // (OptiFine), остаётся хотя бы тусклая серая плёнка.
+        if (TimeStopClient.screenGrey() && OptiFineCompat.shouldDisableOwnPostProcessing()) {
+            graphics.fill(0, 0, w, h, 0x55808080);
+        }
+        if (!SandevistanService.isInstalled(mc.player)) {
+            return;
+        }
         MobEffectInstance active = SandevistanService.activeEffect(mc.player);
         int barX = w / 2 - 90;
         int barY = h - 46;
         boolean ready = active == null && System.currentTimeMillis() >= cooldownUntilMs;
 
         if (active != null) {
-            // Бирюзовая плёнка по краям + шкала оставшегося времени.
-            graphics.fill(0, 0, w, h, 0x1600D8FF);
+            // Шкала оставшегося времени (мир при этом серый — см. TimeStopClient.screenGrey()).
             float frac = Math.min(1.0F, active.getDuration() / (float) SandevistanService.DURATION);
             graphics.fill(barX - 1, barY - 1, barX + 181, barY + 7, 0xC0000000);
             graphics.fill(barX, barY, barX + (int) (180 * frac), barY + 6, 0xFF33FFEE);

@@ -13,6 +13,7 @@ import ru.dfcraft.ClientConfig;
 final class GreyWorldPostProcessor {
     private static final Logger LOGGER = LogUtils.getLogger();
     private static final ResourceLocation GREY = ResourceLocation.fromNamespaceAndPath("dfcraft", "shaders/post/grey_world.json");
+    private static final ResourceLocation STOP = ResourceLocation.fromNamespaceAndPath("dfcraft", "shaders/post/time_stop.json");
     private static final ResourceLocation VODKA = ResourceLocation.fromNamespaceAndPath("dfcraft", "shaders/post/vodka_trip.json");
     private static PostChain chain;
     private static ResourceLocation loaded;
@@ -63,7 +64,9 @@ final class GreyWorldPostProcessor {
         boolean greyRequested = !vodkaTrip && !narcoticEffect && (bargain || grey || low) &&
             ClientConfig.GREY_ENABLED.get() && ClientConfig.GREY_INTENSITY.get() > 0;
 
-        ResourceLocation desired = vodkaTrip ? VODKA : (greyRequested ? GREY : null);
+        // Остановленное время Сандевистана: экран серый и у того, кто его включил, и у замороженных.
+        boolean timeStop = !vodkaTrip && ClientConfig.GREY_ENABLED.get() && TimeStopClient.screenGrey();
+        ResourceLocation desired = vodkaTrip ? VODKA : (timeStop ? STOP : (greyRequested ? GREY : null));
         if (desired == null) {
             close();
             failed = null;
@@ -90,6 +93,9 @@ final class GreyWorldPostProcessor {
                 amount = Math.min(1.0f, Math.max(0.1f, target));
                 chain.setUniform("Intensity", amount);
                 chain.setUniform("Time", tripTime);
+            } else if (timeStop) {
+                amount = Math.min(1.0f, amount + 0.06f);
+                chain.setUniform("Intensity", amount);
             } else {
                 float target = bargain ? 1f : ClientConfig.GREY_INTENSITY.get().floatValue();
                 amount = Math.min(target, amount + 0.025f);

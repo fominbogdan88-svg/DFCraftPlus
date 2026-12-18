@@ -33,7 +33,7 @@ public final class ClientEvents {
 
     @SubscribeEvent public static void layerDefinitions(EntityRenderersEvent.RegisterLayerDefinitions event) {
         event.registerLayerDefinition(StuntScooterModel.LAYER_LOCATION, StuntScooterModel::createBodyLayer);
-        event.registerLayerDefinition(BatyokBossModel.LAYER_LOCATION, BatyokBossModel::createBodyLayer);
+        event.registerLayerDefinition(BatyokBearModel.LAYER_LOCATION, BatyokBearModel::createBodyLayer);
         event.registerLayerDefinition(MathTutorModel.LAYER_LOCATION, MathTutorModel::createBodyLayer);
         event.registerLayerDefinition(SquirrelManModel.LAYER_LOCATION, SquirrelManModel::createBodyLayer);
         event.registerLayerDefinition(BellyLayer.LAYER, BellyLayer::createBodyLayer);
