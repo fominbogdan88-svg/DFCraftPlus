@@ -66,6 +66,15 @@ final class BundledVideos {
         return CLIPS.stream().filter(clip -> clip.category().equals(category)).toList();
     }
 
+    /**
+     * Clips for one feed. Only clips tagged with {@code category} are returned; when the pack contains
+     * no clip of that category the whole list is used instead, so a feed is never empty.
+     */
+    static List<Clip> forFeed(String category) {
+        List<Clip> matched = forCategory(category);
+        return matched.isEmpty() ? CLIPS : matched;
+    }
+
     static List<String> categories() {
         return CLIPS.stream().map(Clip::category).distinct().toList();
     }

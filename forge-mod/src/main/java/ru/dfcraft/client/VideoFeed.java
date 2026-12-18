@@ -271,7 +271,7 @@ public final class VideoFeed {
             boolean canPlayLocal = !localVideos.isEmpty() && ffmpegAvailable;
             ffprobeAvailable = canPlayLocal && ffprobeAvailableCached;
             List<VideoSource> videos = new ArrayList<>();
-            List<BundledVideos.Clip> bundled = BundledVideos.all();
+            List<BundledVideos.Clip> bundled = BundledVideos.forFeed(mode == FeedMode.TIKTOK ? "tiktok" : "youtube");
             if (canPlayLocal) localVideos.forEach(path -> videos.add(VideoSource.local(path)));
             bundled.forEach(clip -> videos.add(VideoSource.embedded(clip)));
 

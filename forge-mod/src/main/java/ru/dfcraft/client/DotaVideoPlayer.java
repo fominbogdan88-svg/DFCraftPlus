@@ -64,7 +64,7 @@ public final class DotaVideoPlayer {
         Minecraft mc = Minecraft.getInstance();
         if (mc.player == null || mc.level == null) return;
 
-        List<BundledVideos.Clip> clips = BundledVideos.all();
+        List<BundledVideos.Clip> clips = BundledVideos.forFeed("dota");
         if (clips.isEmpty()) {
             showNotice("В ресурсах мода не найдены видео для повтора Dota.");
             return;
