@@ -83,7 +83,7 @@ import java.util.UUID;
 
 import static ru.dfcraft.DFcraft.*;
 
-/// Чаты телефона: Дабл Воппер, Момо такси и переписка с OCTOPUS (F23, шаг 2).
+/// Чаты телефона: Дабл Воперр, Момо такси и переписка с OCTOPUS (F23, шаг 2).
 /// Тексты и ограничения перенесены без изменений; состояние живёт в DFcraft.
 final class ChatService {
     private ChatService() { }

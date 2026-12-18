@@ -159,6 +159,38 @@ public final class PhoneNetwork {
         return true;
     }
 
+    /** Действия, которые обслуживает PhoneAppsService (а не DFcraft.action). */
+    private static boolean isPhoneAppsAction(String act) {
+        return act.startsWith("delivery_") || act.equals("clicker_tap") || act.startsWith("upg_")
+            || act.startsWith("skin_") || act.startsWith("ringtone_") || act.equals("summon_scooter")
+            || act.startsWith("notif_") || act.startsWith("tg_call_");
+    }
+
+    /**
+     * Единая точка входа для действий телефона. Её используют И сетевой пакет, И команды
+     * /dfcraft ... — раньше команды шли мимо PhoneAppsService и получали «Неизвестное действие».
+     */
+    static int dispatch(ServerPlayer p, String act, String text) {
+        if (text == null) text = "";
+        switch (act) {
+            case "trial_answer" -> { GreyWorld.answer(p, text); return 1; }
+            case "air_jump" -> { YouthSystems.handleAirJump(p); return 1; }
+            case "math_answer", "math_ignore" -> { MathTutorService.handleAction(p, act, text); return 1; }
+            case "taxi_request" -> { MomoTaxiService.request(p, text); return 1; }
+            case "taxi_cancel" -> { MomoTaxiService.cancel(p); return 1; }
+            case "group_message" -> { ChatService.doubleWhopperChat(p, text); return 1; }
+            case "octo_message" -> { ChatService.octopusChat(p, text); return 1; }
+            case "sync" -> { return 1; }
+            default -> { }
+        }
+        if (isPhoneAppsAction(act)) {
+            if (GreyWorld.inside(p) || NazarArena.inside(p)) { DFcraft.message(p, "Телефон здесь не работает."); return 0; }
+            if (!DFcraft.hasPhone(p)) { DFcraft.message(p, "Нужен телефон в инвентаре."); return 0; }
+            return PhoneAppsService.handleAction(p, act, text);
+        }
+        return DFcraft.action(p, act, text);
+    }
+
     private static final org.slf4j.Logger LOGGER = com.mojang.logging.LogUtils.getLogger();
 
     private static final SimpleChannel CHANNEL = ChannelBuilder.named("dfcraft:phone")
@@ -173,23 +205,7 @@ public final class PhoneNetwork {
                 if (p == null) return;
                 String act = msg.action();
                 if (!guard(p, act)) return;
-                if (act.equals("trial_answer")) { GreyWorld.answer(p, msg.text()); return; }
-                if (act.equals("air_jump")) { YouthSystems.handleAirJump(p); return; }
-                if (act.equals("math_answer") || act.equals("math_ignore")) {
-                    MathTutorService.handleAction(p, act, msg.text());
-                    sync(p);
-                    return;
-                }
-                if (act.equals("taxi_request")) MomoTaxiService.request(p, msg.text());
-                else if (act.equals("taxi_cancel")) MomoTaxiService.cancel(p);
-                else if (act.equals("group_message")) ChatService.doubleWhopperChat(p, msg.text());
-                else if (act.equals("octo_message")) ChatService.octopusChat(p, msg.text());
-                else if (act.startsWith("delivery_") || act.equals("clicker_tap") || act.startsWith("upg_") || act.startsWith("skin_")
-                    || act.startsWith("ringtone_") || act.equals("summon_scooter") || act.startsWith("notif_")) {
-                    PhoneAppsService.handleAction(p, act, msg.text());
-                } else if (!act.equals("sync")) {
-                    DFcraft.action(p, act, msg.text());
-                }
+                dispatch(p, act, msg.text());
                 sync(p);
             }).add();
 

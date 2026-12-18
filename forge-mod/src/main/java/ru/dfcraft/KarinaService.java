@@ -47,15 +47,15 @@ public final class KarinaService {
         KarinaData.of(level.getServer()).markDead();
     }
 
-    /** Telegram "call": teleports the existing Karina back to the caller. */
+    /** Telegram "call": приводит Карину к игроку (из любого измерения) или создаёт заново, если она потерялась. */
     public static int callTo(ServerPlayer player) {
         if (!(player.level() instanceof ServerLevel level)) {
             return 0;
         }
-        List<KarinaEntity> found = level.getEntitiesOfClass(KarinaEntity.class,
-                player.getBoundingBox().inflate(512.0), k -> k.isAlive());
-        if (found.isEmpty()) {
-            DFcraft.message(player, "Карина не отвечает — она далеко или её больше нет.");
+        MinecraftServer server = level.getServer();
+        KarinaData data = KarinaData.of(server);
+        if (data.dead()) {
+            DFcraft.message(player, "Карины больше нет.");
             return 0;
         }
         BlockPos safe = findSafePosition(level, player);
@@ -63,9 +63,40 @@ public final class KarinaService {
             DFcraft.message(player, "Нет места, чтобы Карина подошла.");
             return 0;
         }
-        KarinaEntity karina = found.get(0);
-        karina.setFollowTarget(player.getUUID());
-        karina.moveTo(safe.getX() + 0.5, safe.getY(), safe.getZ() + 0.5, player.getYRot(), 0.0f);
+        KarinaEntity karina = null;
+        search:
+        for (ServerLevel other : server.getAllLevels()) {
+            for (net.minecraft.world.entity.Entity e : other.getAllEntities()) {
+                // MomoEntity extends KarinaEntity — её звонок Карине трогать не должен.
+                if (e instanceof KarinaEntity k && !(k instanceof MomoEntity) && k.isAlive()) {
+                    karina = k;
+                    break search;
+                }
+            }
+        }
+        double x = safe.getX() + 0.5, y = safe.getY(), z = safe.getZ() + 0.5;
+        if (karina == null) {
+            karina = ModEntities.KARINA.get().create(level);
+            if (karina == null) {
+                DFcraft.message(player, "Карина не отвечает.");
+                return 0;
+            }
+            karina.setFollowTarget(player.getUUID());
+            karina.moveTo(x, y, z, player.getYRot(), 0.0f);
+            if (!level.addFreshEntity(karina)) {
+                karina.discard();
+                DFcraft.message(player, "Карина не смогла подойти — освободите место.");
+                return 0;
+            }
+            data.markSpawned();
+        } else {
+            karina.setFollowTarget(player.getUUID());
+            if (karina.level() == level) {
+                karina.moveTo(x, y, z, player.getYRot(), 0.0f);
+            } else {
+                karina.teleportTo(level, x, y, z, java.util.Set.of(), player.getYRot(), 0.0f);
+            }
+        }
         DFcraft.message(player, "Карина уже идёт к вам.");
         player.playNotifySound(net.minecraft.sounds.SoundEvents.VILLAGER_YES,
                 net.minecraft.sounds.SoundSource.PLAYERS, 1.0F, 1.2F);

@@ -7,12 +7,20 @@ import ru.dfcraft.DFcraft;
 import ru.dfcraft.MathTutorCatalog;
 import ru.dfcraft.MathTutorEntity;
 
+/** Репики используют три готовых скина: repik_a / repik_b / repik_c (textures/entity). */
 public final class MathTutorRenderer extends HumanoidMobRenderer<MathTutorEntity, MathTutorModel> {
+    private static final String[] SKINS = {"repik_a", "repik_b", "repik_c"};
+    /**
+     * Какой скин у какого репика (индекс = MathTutorCatalog.TUTORS):
+     * мужчины (Виктор, Аркадий, Борис, Игорь, Дмитрий) — a/b, женщины (Галина, Елена, Тамара, Зинаида) — c.
+     */
+    private static final int[] SKIN_OF_TUTOR = {0, 2, 1, 2, 0, 2, 0, 2, 1};
     private static final ResourceLocation[] TEXTURES = new ResourceLocation[MathTutorCatalog.tutorCount()];
 
     static {
         for (int i = 0; i < TEXTURES.length; i++) {
-            TEXTURES[i] = ResourceLocation.fromNamespaceAndPath(DFcraft.ID, "textures/entity/tutor_" + i + ".png");
+            String skin = SKINS[SKIN_OF_TUTOR[i % SKIN_OF_TUTOR.length]];
+            TEXTURES[i] = ResourceLocation.fromNamespaceAndPath(DFcraft.ID, "textures/entity/" + skin + ".png");
         }
     }
 
@@ -22,6 +30,6 @@ public final class MathTutorRenderer extends HumanoidMobRenderer<MathTutorEntity
 
     @Override
     public ResourceLocation getTextureLocation(MathTutorEntity entity) {
-        return TEXTURES[entity.tutorType()];
+        return TEXTURES[Math.floorMod(entity.tutorType(), TEXTURES.length)];
     }
 }

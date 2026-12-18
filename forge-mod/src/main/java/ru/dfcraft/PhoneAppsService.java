@@ -28,10 +28,10 @@ public final class PhoneAppsService {
 
     private static final String[] PUSH_SENDERS = {"Карина", "Батёк", "Момо", "Сын"};
     private static final String[] PUSH_TEXTS = {
-        "Назар, где еда?! Хочу шаурму или банан прямо сейчас!",
-        "Сынок, опять в телефоне залипаешь? Завязывай с этим.",
-        "Я уже рядом с перекрёстком, хочешь доставку или такси?",
-        "Пап, купи мне что-нибудь хайповое из магазина!"
+        "Назар, я голодная. Принеси шаурму или банан, пожалуйста.",
+        "Сынок, ты слишком долго сидишь в телефоне. Отложи его.",
+        "Уже темно. Могу забрать на такси — только напиши.",
+        "Пап, у тебя накопились ДК. Купи мне что-нибудь в магазине!"
     };
 
     private PhoneAppsService() { }
@@ -60,7 +60,7 @@ public final class PhoneAppsService {
                 if (s.contains(DfKeys.PUSH_NEXT_TIMER)) {
                     triggerPush(player, s);
                 }
-                s.putInt(DfKeys.PUSH_NEXT_TIMER, 95 + player.getRandom().nextInt(45));
+                s.putInt(DfKeys.PUSH_NEXT_TIMER, 30 + player.getRandom().nextInt(30)); // проверка повода каждые 30–60 с
             } else {
                 s.putInt(DfKeys.PUSH_NEXT_TIMER, timer - 1);
             }
@@ -71,24 +71,57 @@ public final class PhoneAppsService {
         }
     }
 
-    private static void triggerPush(ServerPlayer player, CompoundTag s) {
-        // «Сын» пишет только после того, как сын действительно родился.
-        int blockedMask = s.getInt(DfKeys.PUSH_BLOCKED_MASK);
-        if (!s.getBoolean(DfKeys.SON_BORN)) blockedMask |= 1 << 3;
-        int who = player.getRandom().nextInt(PUSH_SENDERS.length);
-        for (int tries = 0; tries < PUSH_SENDERS.length; tries++) {
-            int idx = (who + tries) % PUSH_SENDERS.length;
-            if ((blockedMask & (1 << idx)) == 0) {
-                who = idx;
-                break;
-            }
+    private static final String PUSH_LAST_ANY = "pushLastAnyTick";
+    /** Минимальная пауза между сообщениями одного и того же контакта, секунд. */
+    private static final int[] PUSH_SENDER_COOLDOWN_SEC = {600, 900, 900, 900};
+    /** Общая пауза между любыми сообщениями родни, секунд. */
+    private static final int PUSH_GLOBAL_COOLDOWN_SEC = 300;
+
+    private static boolean pushCooledDown(CompoundTag s, int idx, long now) {
+        long last = s.getLong("pushLast" + idx);
+        return last == 0L || now - last >= PUSH_SENDER_COOLDOWN_SEC[idx] * 20L;
+    }
+
+    private static boolean karinaIsHungry(ServerPlayer player) {
+        if (!(player.level() instanceof ServerLevel level)) return false;
+        for (KarinaEntity k : level.getEntitiesOfClass(KarinaEntity.class, player.getBoundingBox().inflate(96.0))) {
+            if (!(k instanceof MomoEntity) && k.isAlive() && k.foodLevel() <= 25) return true;
         }
-        if ((blockedMask & (1 << who)) != 0) return;
+        return false;
+    }
+
+    /** Кому РЕАЛЬНО есть что сказать прямо сейчас; -1 — никому, тогда уведомления не будет. */
+    private static int pushReason(ServerPlayer player, CompoundTag s, int blockedMask, long now) {
+        java.util.List<Integer> who = new java.util.ArrayList<>();
+        // Карина — только когда она действительно голодна.
+        if ((blockedMask & 1) == 0 && pushCooledDown(s, 0, now) && karinaIsHungry(player)) who.add(0);
+        // Батёк — когда телефон уже затянул (высокая зависимость) и нет активного задания Мамо.
+        if ((blockedMask & 2) == 0 && pushCooledDown(s, 1, now) && s.getInt(DfKeys.ADDICTION) >= 45
+                && !s.getBoolean(DfKeys.MAMO_TASK_ACTIVE)) who.add(1);
+        // Момо — ночью и когда доставка не едет: предлагает такси.
+        if ((blockedMask & 4) == 0 && pushCooledDown(s, 2, now) && player.level().isNight()
+                && s.getInt(DfKeys.APP_DELIVERY_SEC) <= 0) who.add(2);
+        // Сын — когда у отца накопились ДК на покупки.
+        if ((blockedMask & 8) == 0 && pushCooledDown(s, 3, now) && s.getBoolean(DfKeys.SON_BORN)
+                && s.getInt(DfKeys.HYPE_COINS) >= 100) who.add(3);
+        if (who.isEmpty()) return -1;
+        return who.get(player.getRandom().nextInt(who.size()));
+    }
+
+    private static void triggerPush(ServerPlayer player, CompoundTag s) {
+        if (s.getBoolean(DfKeys.MATH_CALL_ACTIVE)) return;
+        long now = player.level().getGameTime();
+        long lastAny = s.getLong(PUSH_LAST_ANY);
+        if (lastAny != 0L && now - lastAny < PUSH_GLOBAL_COOLDOWN_SEC * 20L) return;
+        int who = pushReason(player, s, s.getInt(DfKeys.PUSH_BLOCKED_MASK), now);
+        if (who < 0) return;
 
         s.putInt(DfKeys.PUSH_NOTIF_ID, who + 1);
         s.putString(DfKeys.PUSH_SENDER, PUSH_SENDERS[who]);
         s.putString(DfKeys.PUSH_TEXT, PUSH_TEXTS[who]);
         s.putInt(DfKeys.PUSH_NOTIF_TTL, 45);
+        s.putLong("pushLast" + who, now);
+        s.putLong(PUSH_LAST_ANY, now);
         playRingtone(player, s, 1.35f);
         player.displayClientMessage(Component.translatable("dfcraft.auto.uvedomlenie_ot_s_otkroyte_telefo", PUSH_SENDERS[who]).withStyle(ChatFormatting.AQUA), true);
     }

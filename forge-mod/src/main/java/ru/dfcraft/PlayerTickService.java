@@ -92,6 +92,7 @@ final class PlayerTickService {
     static void tick(TickEvent.PlayerTickEvent.Post event) {
         if (!(event.player instanceof ServerPlayer p)) return;
         CompoundTag s = state(p);
+        PhoneUpgrader.tickWheel(p);
         if (tickProteinOverload(p, s)) return;
         tickTemporaryShawarmaShield(p, s);
         emitShawarmaParticles(p);
