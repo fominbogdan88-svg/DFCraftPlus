@@ -13,7 +13,7 @@
 | `detoxSafeDecayMultiplier` | 3 | 1–20 | ускорение падения зависимости в сейфе |
 | `noPhoneDrainTicks` | 10 | 1–200 | тиков на −1 дофамина без телефона |
 | `clickerCooldownMs` | 90 | 40–2000 | минимальный интервал тапа ритм-игры |
-| `clickerHourlyHcCap` | 600 | 0–20000 | потолок HC за скользящий час |
+| `clickerHourlyHcCap` | 600 | 0–20000 | общий потолок HC за скользящий час для **обеих** тап-игр: «Хайп Ритм» и «Крипта → ТАП» |
 | `streamDailyLimitTicks` | 2000 | 200–24000 | лимит стрима на игровые сутки (по `gameTime`) |
 | `mathTutorCallIntervalSeconds` | 240 | 30–3600 | средний интервал звонков репетитора |
 | `mathTutorDopaminePenalty` | 6 | 1–50 | штраф за провал/игнор звонка |

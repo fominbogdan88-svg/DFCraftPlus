@@ -119,7 +119,7 @@ public final class PhoneAppsService {
         }
         switch (action) {
             case "clicker_open" -> { return 1; }
-            case "clicker_tap" -> { return clickerTap(player, s); }
+            case "clicker_tap" -> { return clickerTap(player, s, text); }
             case "upg_exchange" -> { return PhoneUpgrader.exchange(player, parseInt(text, -1), false); }
             case "upg_exchange_all" -> { return PhoneUpgrader.exchange(player, parseInt(text, -1), true); }
             case "upg_wheel" -> { return PhoneUpgrader.wheel(player, parseInt(text, -1)); }
@@ -242,7 +242,42 @@ public final class PhoneAppsService {
     }
 
     /** 120 BPM rhythm game: PERFECT (<=90 ms) x3, on-beat (<=170 ms) x2, otherwise a miss. */
-    private static int clickerTap(ServerPlayer player, CompoundTag s) {
+    /**
+     * Beat phase of a tap in ms. The client sends its own phase because the wall clocks of a client and a
+     * dedicated server are not synchronised (PERFECT used to be random there). Missing or out-of-range
+     * values fall back to the server clock. Abuse is bounded by the tap cooldown and the hourly HC cap.
+     */
+    static long tapPhase(String text, long now) {
+        if (text != null) {
+            try {
+                long reported = Long.parseLong(text.trim());
+                if (reported >= 0L && reported < BEAT_MS) return reported;
+            } catch (RuntimeException ignored) {
+                // fall through to the server clock
+            }
+        }
+        return Math.floorMod(now, (long) BEAT_MS);
+    }
+
+    /**
+     * One sliding-hour HC budget shared by every tap game (rhythm game and crypto rig).
+     * Returns how many of {@code requested} coins may be paid out right now and books them.
+     */
+    static int reserveHourlyHc(CompoundTag s, long now, int requested) {
+        if (requested <= 0) return 0;
+        long windowStart = s.getLong(DfKeys.CLICKER_WINDOW_START_MS);
+        int windowCoins = s.getInt(DfKeys.CLICKER_WINDOW_COINS);
+        if (windowStart <= 0L || now < windowStart || now - windowStart >= 3_600_000L) {
+            windowStart = now;
+            windowCoins = 0;
+        }
+        int granted = Math.max(0, Math.min(requested, ServerConfig.clickerHourlyHcCap() - windowCoins));
+        s.putLong(DfKeys.CLICKER_WINDOW_START_MS, windowStart);
+        s.putInt(DfKeys.CLICKER_WINDOW_COINS, windowCoins + granted);
+        return granted;
+    }
+
+    private static int clickerTap(ServerPlayer player, CompoundTag s, String text) {
         long now = System.currentTimeMillis();
         if (s.getLong(DfKeys.CLICKER_READY_AT_MS) > now) {
             return 0;
@@ -251,7 +286,7 @@ public final class PhoneAppsService {
         // Sliding one-hour window: without it the rhythm game prints HypeCoins faster than any shop price.
         long windowStart = s.getLong(DfKeys.CLICKER_WINDOW_START_MS);
         int windowCoins = s.getInt(DfKeys.CLICKER_WINDOW_COINS);
-        if (windowStart <= 0L || now - windowStart >= 3_600_000L) {
+        if (windowStart <= 0L || now < windowStart || now - windowStart >= 3_600_000L) {
             windowStart = now;
             windowCoins = 0;
         }
@@ -259,13 +294,13 @@ public final class PhoneAppsService {
         if (windowCoins >= cap) {
             s.putLong(DfKeys.CLICKER_WINDOW_START_MS, windowStart);
             s.putInt(DfKeys.CLICKER_WINDOW_COINS, windowCoins);
-            if (s.getInt(DfKeys.CLICKER_TIRED_AT_MS) == 0 || now - s.getLong(DfKeys.CLICKER_TIRED_AT_MS) > 60_000L) {
+            if (s.getLong(DfKeys.CLICKER_TIRED_AT_MS) == 0L || now - s.getLong(DfKeys.CLICKER_TIRED_AT_MS) > 60_000L) {
                 s.putLong(DfKeys.CLICKER_TIRED_AT_MS, now);
                 player.displayClientMessage(Component.translatable("dfcraft.clicker.tired", cap), true);
             }
             return 0;
         }
-        long phase = Math.floorMod(now, BEAT_MS);
+        long phase = tapPhase(text, now);
         long offBeat = Math.min(phase, BEAT_MS - phase);
         String grade;
         int multiplier;

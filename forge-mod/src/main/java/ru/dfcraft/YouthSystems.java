@@ -45,6 +45,12 @@ public final class YouthSystems {
     static final int AIR_JUMP_POTASSIUM_MG = 60;
     /** 500 ms = 120 BPM. */
     static final long RHYTHM_BEAT_MS = 500L;
+    /** Upper bound of live-stream viewers; kills, jumps and drifts used to raise it without limit. */
+    static final int STREAM_VIEWERS_MAX = 400;
+
+    static void addStreamViewers(CompoundTag s, int delta) {
+        s.putInt(DfKeys.STREAM_VIEWERS, Math.clamp((long) s.getInt(DfKeys.STREAM_VIEWERS) + delta, 0, STREAM_VIEWERS_MAX));
+    }
 
     public YouthSystems() { }
 
@@ -104,7 +110,7 @@ public final class YouthSystems {
             level.sendParticles(ParticleTypes.ELECTRIC_SPARK, player.getX(), player.getY() + 1.0, player.getZ(), 20, 0.4, 0.5, 0.4, 0.12);
             level.playSound(null, player.blockPosition(), SoundEvents.AMETHYST_BLOCK_CHIME, SoundSource.PLAYERS, 0.9f, 1.4f);
         }
-        String msg = stacks >= 3
+        String msg = stacks >= 2
             ? "⚡ HYPER MONSTER x" + stacks + "! Предупреждение: после заряда будет сахарный краш!"
             : "⚡ HYPER MONSTER! Скорость II, Спешка II, +15 дофамина, +15 ДК!";
         player.displayClientMessage(Component.literal(msg).withStyle(stacks >= 2 ? ChatFormatting.YELLOW : ChatFormatting.AQUA), true);
@@ -264,7 +270,7 @@ public final class YouthSystems {
             server.playSound(null, player.blockPosition(), SoundEvents.ENDER_DRAGON_FLAP, SoundSource.PLAYERS, 0.45f, 1.6f);
         }
         if (s.getBoolean(DfKeys.STREAM_ACTIVE)) {
-            s.putInt(DfKeys.STREAM_VIEWERS, s.getInt(DfKeys.STREAM_VIEWERS) + 12);
+            addStreamViewers(s, 12);
             s.putString(DfKeys.STREAM_CHAT, "чат: КАКОЙ ПРЫЖОК НА ТРАКАХ НАЗАРА!! 👟⚡");
         }
     }
@@ -272,7 +278,7 @@ public final class YouthSystems {
     static void boostStreamOnScooter(ServerPlayer player) {
         CompoundTag s = DFcraft.state(player);
         if (s.getBoolean(DfKeys.STREAM_ACTIVE)) {
-            s.putInt(DfKeys.STREAM_VIEWERS, s.getInt(DfKeys.STREAM_VIEWERS) + 8);
+            addStreamViewers(s, 8);
             s.putString(DfKeys.STREAM_CHAT, "чат: ДРИФТ НА САМОКАТЕ ЖЁСТКИЙ 🛴💨");
         }
     }
@@ -304,6 +310,12 @@ public final class YouthSystems {
                 else if (good) { combo = Math.min(30, combo + 1); gain = base + combo / 3; verdict = "🎶 В ритм"; }
                 else { combo = 0; gain = Math.max(1, base / 3); verdict = "💤 Мимо ритма"; }
                 s.putInt(DfKeys.RHYTHM_COMBO, combo);
+                // The rig used to print up to 70 HC per tap with no ceiling, bypassing the rhythm-game cap.
+                gain = PhoneAppsService.reserveHourlyHc(s, now, gain);
+                if (gain <= 0) {
+                    DFcraft.message(player, "Риг перегрелся: лимит HC за час исчерпан. Передохните.");
+                    return 0;
+                }
                 s.putInt(DfKeys.HYPE_COINS, hc + gain);
                 player.playNotifySound(perfect ? SoundEvents.NOTE_BLOCK_PLING.value() : SoundEvents.NOTE_BLOCK_BASEDRUM.value(),
                     SoundSource.PLAYERS, 0.4f, perfect ? 1.6f : 0.8f);
@@ -451,7 +463,7 @@ public final class YouthSystems {
         }
         int remaining = s.getInt(DfKeys.STREAM_TIMER) - 1;
         s.putInt(DfKeys.STREAM_TIMER, Math.max(0, remaining));
-        int viewers = Math.max(10, s.getInt(DfKeys.STREAM_VIEWERS) + player.getRandom().nextInt(13) - 4);
+        int viewers = Math.min(STREAM_VIEWERS_MAX, Math.max(10, s.getInt(DfKeys.STREAM_VIEWERS) + player.getRandom().nextInt(13) - 4));
         s.putInt(DfKeys.STREAM_VIEWERS, viewers);
 
         if (player.level() instanceof ServerLevel srv) {
@@ -519,7 +531,7 @@ public final class YouthSystems {
         if (event.getSource().getEntity() instanceof ServerPlayer killer) {
             CompoundTag s = DFcraft.state(killer);
             if (s.getBoolean(DfKeys.STREAM_ACTIVE)) {
-                s.putInt(DfKeys.STREAM_VIEWERS, s.getInt(DfKeys.STREAM_VIEWERS) + 15);
+                addStreamViewers(s, 15);
                 s.putString(DfKeys.STREAM_CHAT, "чат: ЖЁСТКИЙ КИЛЛ В ЭФИРЕ!! 🔥");
             }
         }

@@ -53,7 +53,7 @@ public final class ServerConfig {
         b.push("clicker");
         CLICKER_COOLDOWN_MS = b.comment("Minimum milliseconds between two rhythm-game taps (server side).")
             .defineInRange("clickerCooldownMs", 90, 40, 2000);
-        CLICKER_HOURLY_HC_CAP = b.comment("Maximum HypeCoins the rhythm game can pay out in a sliding hour.")
+        CLICKER_HOURLY_HC_CAP = b.comment("Maximum HypeCoins the tap games (rhythm game and crypto rig) can pay out together in a sliding hour.")
             .defineInRange("clickerHourlyHcCap", 600, 0, 20000);
         b.pop();
 

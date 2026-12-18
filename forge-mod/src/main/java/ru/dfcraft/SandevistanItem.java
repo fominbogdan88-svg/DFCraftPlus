@@ -12,7 +12,7 @@ import java.util.List;
 
 /**
  * Sandevistan implant chip: equips into the chest slot like chest armor.
- * Press V (or /sandevistan) to activate for 10 s, 45 s cooldown.
+ * Press V (or /sandevistan) to activate for 15 s, 35 s cooldown (SandevistanService.DURATION / COOLDOWN).
  */
 public final class SandevistanItem extends Item implements Equipable {
     public SandevistanItem(Properties properties) {

@@ -125,11 +125,8 @@ public final class PhoneNetwork {
         return false;
     }
 
-    /** Token bucket + whitelist: a flood or a garbage action never reaches the game logic. */
-    private static boolean guard(ServerPlayer player, String action) {
-        if (action.isEmpty() || action.length() > 64 || !action.matches("[a-z][a-z0-9_]*")) {
-            return false;
-        }
+    /** Spends one token of the per-player bucket; false when the player is over the rate limit. */
+    private static boolean consumeToken(ServerPlayer player) {
         Bucket bucket = BUCKETS.computeIfAbsent(player.getUUID(), id -> new Bucket());
         long now = System.currentTimeMillis();
         synchronized (bucket) {
@@ -145,6 +142,15 @@ public final class PhoneNetwork {
             }
             bucket.tokens -= 1.0;
         }
+        return true;
+    }
+
+    /** Token bucket + whitelist: a flood or a garbage action never reaches the game logic. */
+    private static boolean guard(ServerPlayer player, String action) {
+        if (action.isEmpty() || action.length() > 64 || !action.matches("[a-z][a-z0-9_]*")) {
+            return false;
+        }
+        if (!consumeToken(player)) return false;
         if (!known(action)) {
             LOGGER.warn("Dropping unknown phone action '{}' from {}",
                     action, player.getGameProfile().getName());
@@ -319,7 +325,7 @@ public final class PhoneNetwork {
                 buf.readVarInt(), buf.readVarInt(), buf.readVarInt()))
             .consumerMainThread((msg, ctx) -> {
                 ServerPlayer p = ctx.getSender();
-                if (p != null) DFcraft.handleProteinTransfer(p, msg.targetEntityId(), msg.blockX(), msg.blockY(), msg.blockZ(), msg.amount());
+                if (p != null && consumeToken(p)) DFcraft.handleProteinTransfer(p, msg.targetEntityId(), msg.blockX(), msg.blockY(), msg.blockZ(), msg.amount());
             }).add();
 
         CHANNEL.messageBuilder(HallucinationCuePacket.class, NetworkDirection.PLAY_TO_CLIENT)
