@@ -4,6 +4,10 @@ name: Release mod JAR
 # Нужна потому, что артефакт workflow лежит на blob-хранилище GitHub и не скачивается
 # из песочницы: релиз даёт постоянную ссылку на готовый jar.
 on:
+  # Тег: сборка и публикация релиза из любой ветки (workflow берётся из тегируемого коммита).
+  push:
+    tags:
+      - 'v*'
   workflow_dispatch:
     inputs:
       tag:
@@ -70,8 +74,8 @@ jobs:
       - name: Publish release with JAR
         uses: softprops/action-gh-release@v2
         with:
-          tag_name: ${{ inputs.tag }}
-          name: ${{ inputs.title != '' && inputs.title || inputs.tag }}
+          tag_name: ${{ github.event_name == 'workflow_dispatch' && inputs.tag || github.ref_name }}
+          name: ${{ github.event_name == 'workflow_dispatch' && (inputs.title != '' && inputs.title || inputs.tag) || github.ref_name }}
           target_commitish: ${{ github.sha }}
           fail_on_unmatched_files: true
           files: ${{ steps.jar.outputs.file }}
