@@ -12,6 +12,10 @@
 | Системы | `NutritionSystem`, `ProteinSystem`, `FatSystem`, `YouthSystems`, `MomoTaxiService`, `MathTutorService`, `DanilaService`, `KarinaService`, `SandevistanService` | еда/питание, молодёжные механики, сервисы |
 | Миры | `GreyWorld`, `NazarArena`, `NazarDachaBuilder`, `PlotAllocator` | изолированные участки: смещение по UUID, строительство, правила |
 | Видео/звук | `client.VideoFeed`, `client.DotaVideoPlayer`, `client.SpotifyPlayer`, `client.VideoAudioPlayer` | локальные файлы через ffmpeg/ffplay + OpenAL, DynamicTexture |
+| Ди и NPC | `DiRelapse`, `DiSummon`, `DiThunder`, `NpcDialogGate` | ложное излечение и рецидив, ритуальный призыв Ди, молния только после отказа, шлюз реплик NPC (`begin`/`say`/`schedule`/`finish`) |
+| Заброшенные земли | `AbandonedLands`, `LandsSpawn`, `CryptEntrance`, `client.LandsFog` | три деревни (SavedData `dfcraft_lands`), спавн и респавн, вход в склеп под алтарём, туман |
+| Галлюцинации | `DrugTripFx` и `FishTrip`/`client.FishCamera` | клиентские эффекты препаратов и «я рыба»; сервер только шлёт `DrugTripPacket`/`FishPacket` |
+| Траки | `TraksGuard`, `client.TraksSoundFilter` | признак «в траках» и глушение страшных звуков |
 | Доступ | `OwnerAccess`, `SecretAdmin`, `TestCommands`, `AdminCheats` | только флаг `SECRET_ADMIN`; скрытая разблокировка не регистрируется в Brigadier |
 | Конфиг | `ServerConfig` (сервер), `ClientConfig` (клиент) | баланс и доступность |
 
