@@ -35,9 +35,6 @@ public final class ModEntities {
     public static final RegistryObject<EntityType<CyberScooterEntity>> CYBER_SCOOTER = ENTITIES.register("cyber_scooter", () ->
         EntityType.Builder.of(CyberScooterEntity::new, MobCategory.MISC).sized(0.85f, 1.15f)
             .clientTrackingRange(48).updateInterval(1).setShouldReceiveVelocityUpdates(true).build("cyber_scooter"));
-    public static final RegistryObject<EntityType<SportsCarEntity>> SPORTS_CAR = ENTITIES.register("sports_car", () ->
-        EntityType.Builder.of(SportsCarEntity::new, MobCategory.MISC).sized(2.3f, 1.75f)
-            .clientTrackingRange(64).updateInterval(1).setShouldReceiveVelocityUpdates(true).build("sports_car"));
     public static final RegistryObject<EntityType<MathTutorEntity>> MATH_TUTOR = ENTITIES.register("math_tutor", () ->
         EntityType.Builder.of(MathTutorEntity::new, MobCategory.CREATURE).sized(0.6f, 1.9f)
             .clientTrackingRange(16).updateInterval(3).build("math_tutor"));

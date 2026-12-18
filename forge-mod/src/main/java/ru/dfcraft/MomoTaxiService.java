@@ -135,6 +135,7 @@ public final class MomoTaxiService {
             return 0;
         }
         taxi.beginTrip(player, destination);
+        DFcraft.grantAdvancement(player, "car_driver");
         ACTIVE.put(player.getUUID(), taxi);
         ChatService.taxiReply(player, "Момо такси едет бесплатно к X=" + destination.getX() + ", Z=" + destination.getZ() + ". Высота выбрана автоматически; лимита расстояния нет.");
         PhoneNetwork.sync(player);

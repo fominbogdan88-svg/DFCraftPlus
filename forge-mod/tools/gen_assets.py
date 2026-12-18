@@ -1,10 +1,10 @@
 #!/usr/bin/env python3
 """
-Генератор ассетов DFCraftPlus (нужен только Pillow:  pip install pillow).
+Генератор ассетов DFCraftPlus (Гелик с тонированными стёклами, серые «траки» Balenciaga Track) (нужен только Pillow:  pip install pillow).
 Один источник правды: список кубов -> и текстура (PNG), и Java-код модели (UV совпадают автоматически).
 
 Создаёт:
-  textures/entity/gelik.png (512x256)                      + client/GelikModel.java
+  textures/entity/gelik.png (256x320)                      + client/GelikModel.java
   textures/models/armor/cyber_sneakers_layer_1.png (64x64) + client/SneakerArmorModel.java
   textures/item/cyber_sneakers_3d.png + models/item/cyber_sneakers.json
   textures/entity/squirrel_man.png   (модель SquirrelManModel.java написана вручную под эти UV)
@@ -179,9 +179,9 @@ def cubes_code(S, cubes, indent="                        "):
 
 # =============================================================== G-CLASS (GELIK)
 def build_gelik():
-    S = Sheet(256, 256)
+    S = Sheet(256, 320)
     G, PIV = 24.0, 12.0
-    BLACK, CHROME, GLASS = hexc("11131a"), hexc("c4cbd6"), hexc("1b2a3f")
+    BLACK, CHROME, GLASS = hexc("11131a"), hexc("c4cbd6"), hexc("0a1118", 118)
     DARK, RED, AMBER = hexc("23262f"), hexc("d11d2a"), hexc("ffb327")
     NEON = hexc("27f0ff")
     body = []
@@ -199,8 +199,6 @@ def build_gelik():
         B(sx, sx + 2, 18, 29, 24, 26, {"all": paint})                                        # C-стойки
     for sx in (-13, 12):
         B(sx, sx + 1, 18, 29, 3, 5, {"all": paint})                                          # B-стойки
-    B(-11, 11, 18, 29, -15, -14, {"all": glass})                                             # лобовое
-    B(-11, 11, 20, 29, 26, 27, {"all": glass})                                               # заднее стекло
     B(-13, 13, 16, 20, 25, 29, {"all": paint})
     seat = solid(hexc("3a3f4d"), 1.2, 0.9)                                                   # салон
     for sx in (-8, 2):
@@ -239,6 +237,14 @@ def build_gelik():
     B(-8, 8, 32, 37, 3, 7, {"all": flat(hexc("f4c21c")), "n": taxi, "s": taxi, "u": flat(hexc("fff2a0"))})
     B(-11, -10, 31, 37, 20, 21, {"all": flat(BLACK)})
     B(-5, 5, 11, 21, 29, 33, {"all": flat(hexc("101114")), "s": tyre_side(hexc("101114"), CHROME, hexc("2b2f3a"))})
+
+    # Тонированные стёкла (полупрозрачные, alpha ~46%): лобовое, заднее и по два боковых окна на сторону.
+    # Рисуются последними, чтобы салон за ними был виден сквозь тонировку, а не отсекался по глубине.
+    B(-11, 11, 18, 29, -15, -14, {"all": glass})                                             # лобовое
+    B(-11, 11, 20, 29, 26, 27, {"all": glass})                                               # заднее стекло
+    for sx in (-13, 12):
+        B(sx, sx + 1, 19, 28, -14, 3, {"all": glass})                                        # передние боковые
+        B(sx, sx + 1, 19, 28, 5, 24, {"all": glass})                                         # задние боковые
 
     wheels = {}
     tire = solid(hexc("0f1013"), 1.2, 0.9)
@@ -345,7 +351,7 @@ public final class GelikModel extends HierarchicalModel<AbstractCarEntity> {
 @@WHEEL_RR@@,
                 PartPose.offset(14.5F, 18.5F, 19.0F));
 
-        return LayerDefinition.create(mesh, 256, 256);
+        return LayerDefinition.create(mesh, 256, 320);
     }
 
     @Override
@@ -371,8 +377,8 @@ public final class GelikModel extends HierarchicalModel<AbstractCarEntity> {
 
         // Крылья: правое зеркально левому (zRot с обратным знаком), кончик гнётся с запаздыванием фазы.
         boolean busy = entity.isVehicle() || Math.abs(entity.carSpeed()) > 0.03F;
-        float amp = busy ? 0.55F + Math.min(0.25F, Math.abs(entity.carSpeed()) * 0.4F) : 0.07F;
-        float freq = busy ? 0.62F : 0.12F;
+        float amp = busy ? 0.70F + Math.min(0.35F, Math.abs(entity.carSpeed()) * 0.6F) : 0.07F;
+        float freq = busy ? 0.55F + Math.min(0.5F, Math.abs(entity.carSpeed()) * 0.8F) : 0.12F;
         float flap = Mth.sin(ageInTicks * freq) * amp;
         float bend = Mth.sin(ageInTicks * freq - 0.9F) * amp * 0.7F;
         wingL.zRot = flap;
@@ -427,19 +433,23 @@ public final class SneakerArmorModel extends HumanoidModel<LivingEntity> {
 
 
 def build_sneakers():
+    """Траки Назара = серые массивные «траки» в стиле Balenciaga Track: многослойная подошва, сетчатый верх, петля на пятке."""
     S = Sheet(64, 64)
-    WHITE, BLACK, GREY = hexc("f1f3f8"), hexc("16171d"), hexc("c9ced9")
-    NEON, PINK = hexc("27f0ff"), hexc("ff3d9a")
+    WHITE, BLACK, DARK = hexc("eef0f3"), hexc("17181c"), hexc("383b43")
+    LIGHT, MESH, MID = hexc("d0d3d9"), hexc("a3a8b1"), hexc("757b87")
     cubes = [
-        (-3, 10, -4, 6, 2, 8, {"all": solid(WHITE, 1.0, .85), "d": flat(hexc("2b2e3a"))}),   # подошва
-        (-3, 9, -4, 6, 1, 8, {"all": flat(NEON)}),                                           # неоновая вставка
-        (-2.5, 6, -3, 5, 3, 6, {"all": solid(BLACK, 1.25, .9)}),                             # корпус
-        (-2.5, 7, -5, 5, 2, 2, {"all": solid(WHITE, 1.0, .85)}),                             # носок
-        (-3, 4, -3, 6, 2, 6, {"all": solid(GREY, 1.1, .8), "u": flat(NEON)}),                # манжета
-        (-1.5, 3, -3.5, 3, 3, 1, {"all": flat(PINK)}),                                       # язычок
-        (-1.5, 4, 3, 3, 4, 1, {"all": flat(PINK)}),                                          # задник
-        (2.5, 7, -2, 1, 2, 4, {"all": flat(NEON)}),                                          # свуш справа
-        (-3.5, 7, -2, 1, 2, 4, {"all": flat(NEON)}),                                         # свуш слева
+        (-3, 11, -4, 6, 1, 8, {"all": solid(BLACK, 1.1, .8)}),                               # резиновая подошва (протектор)
+        (-3, 10, -4, 6, 1, 8, {"all": solid(WHITE, 1.0, .88)}),                              # слой 1 (белый)
+        (-3, 9, -4, 6, 1, 8, {"all": solid(DARK, 1.15, .85)}),                               # слой 2 (тёмно-серый)
+        (-3, 8, -4, 6, 1, 8, {"all": solid(WHITE, 1.0, .88)}),                               # слой 3 (белый)
+        (-2.5, 5, -5, 5, 3, 2, {"all": solid(LIGHT, 1.1, .85)}),                             # носок
+        (-2.5, 4, -3, 5, 4, 6, {"all": solid(MESH, 1.15, .85)}),                             # сетчатый верх
+        (-3, 3, -3, 6, 2, 6, {"all": solid(MID, 1.1, .8), "u": flat(DARK)}),                 # манжета
+        (-2.5, 4, 3, 5, 4, 1, {"all": solid(MID, 1.1, .85)}),                                # задник
+        (-1.5, 2, 3, 3, 2, 1, {"all": flat(BLACK)}),                                         # петля на пятке
+        (-1.5, 3, -3.5, 3, 4, 1, {"all": solid(LIGHT, 1.1, .85)}),                           # язычок / шнуровка
+        (2.5, 5, -2, 1, 3, 4, {"all": solid(DARK, 1.1, .85)}),                               # боковая накладка справа
+        (-3.5, 5, -2, 1, 3, 4, {"all": solid(DARK, 1.1, .85)}),                              # боковая накладка слева
     ]
     S.plan(cubes)
     return S.img, SNEAKER_TEMPLATE.replace("@@CUBES@@", cubes_code(S, cubes))
@@ -447,12 +457,12 @@ def build_sneakers():
 
 def build_item_model():
     """Палитра 16x16 (ячейки 2x2) + JSON: каждая грань берёт цвет из своей ячейки."""
-    pal = ["f1f3f8", "16171d", "2b2e3a", "27f0ff", "ff3d9a", "c9ced9", "a6ff3d", "565b6b"]
+    pal = ["eef0f3", "17181c", "383b43", "d0d3d9", "a3a8b1", "757b87", "5a5f69", "f8f9fb"]
     img = Image.new("RGBA", (16, 16), (0, 0, 0, 0))
     d = ImageDraw.Draw(img)
     for i, c in enumerate(pal):
         d.rectangle([2 * i, 0, 2 * i + 1, 1], fill=hexc(c))
-    W, K, D, C, P, L, G, M = range(8)
+    W, K, D, L, G, M, N, H = range(8)
 
     def el(name, a, b, col, rot=None):
         uv = [2 * col + .2, .2, 2 * col + 1.8, 1.8]
@@ -463,17 +473,28 @@ def build_item_model():
         return e
 
     els = [
-        el("sole", [4.6, 1, 2], [11.4, 3, 14], W), el("midsole_neon", [4.5, 3, 2.2], [11.5, 3.9, 13.8], C),
-        el("air_bubble", [4.45, 1.3, 9.5], [11.55, 2.7, 13], C), el("sole_edge", [4.7, 0.9, 2.1], [11.3, 1.1, 13.9], M),
-        el("toe_box", [5.1, 3.9, 2.3], [10.9, 6.8, 6.6], W), el("toe_cap", [5.0, 3.9, 2.0], [11.0, 5.1, 3.4], L),
-        el("vamp", [5.1, 3.9, 6.6], [10.9, 8.3, 10.6], K), el("heel_counter", [5.1, 3.9, 10.6], [10.9, 10.4, 14.0], K),
-        el("collar", [4.9, 9.6, 10.2], [11.1, 11.4, 14.2], L), el("collar_neon", [4.85, 11.3, 10.2], [11.15, 11.6, 14.2], C),
-        el("tongue", [5.8, 8.2, 6.5], [10.2, 11.0, 7.6], P, {"angle": -22.5, "axis": "x", "origin": [8, 8, 7]}),
-        el("lace_1", [5.9, 8.3, 7.0], [10.1, 8.7, 7.7], W), el("lace_2", [5.9, 7.6, 8.3], [10.1, 8.0, 9.0], W),
-        el("lace_3", [5.9, 7.2, 9.6], [10.1, 7.6, 10.3], W), el("heel_tab", [6.4, 9.2, 14.0], [9.6, 11.6, 14.7], P),
-        el("swoosh_w", [4.95, 4.4, 5.0], [5.1, 6.4, 11.0], C), el("swoosh_e", [10.9, 4.4, 5.0], [11.05, 6.4, 11.0], C),
-        el("stink_w", [4.9, 3.9, 11.2], [5.1, 4.6, 13.6], G), el("stink_e", [10.9, 3.9, 11.2], [11.1, 4.6, 13.6], G),
+        el("outsole", [4.5, 0.5, 2.0], [11.5, 1.5, 14.0], K),
+        el("midsole_1", [4.6, 1.5, 2.0], [11.4, 2.6, 14.0], W),
+        el("midsole_2", [4.7, 2.6, 2.2], [11.3, 3.6, 13.8], D),
+        el("midsole_3", [4.6, 3.6, 2.0], [11.4, 4.6, 14.0], W),
+        el("toe_bumper", [4.9, 1.5, 1.7], [11.1, 4.6, 2.0], H),
+        el("toe_cap", [5.0, 4.6, 2.2], [11.0, 6.5, 5.6], L),
+        el("toe_mesh", [5.2, 4.6, 5.6], [10.8, 7.4, 9.0], G),
+        el("vamp", [5.1, 4.6, 8.4], [10.9, 8.6, 11.0], L),
+        el("heel_counter", [5.0, 4.6, 11.0], [11.0, 9.6, 14.0], M),
+        el("side_panel_w", [4.9, 4.8, 6.0], [5.1, 7.6, 12.5], D),
+        el("side_panel_e", [10.9, 4.8, 6.0], [11.1, 7.6, 12.5], D),
+        el("collar", [4.9, 8.8, 10.0], [11.1, 11.2, 14.1], G),
+        el("collar_inner", [5.4, 9.0, 10.4], [10.6, 11.3, 13.7], D),
+        el("tongue", [5.8, 8.0, 6.5], [10.2, 11.2, 7.8], L, {"angle": -22.5, "axis": "x", "origin": [8, 8, 7]}),
+        el("lace_1", [5.9, 8.3, 7.0], [10.1, 8.7, 7.7], H), el("lace_2", [5.9, 7.6, 8.3], [10.1, 8.0, 9.0], H),
+        el("lace_3", [5.9, 7.2, 9.6], [10.1, 7.6, 10.3], H),
+        el("pull_loop", [6.4, 9.2, 14.0], [9.6, 12.2, 14.7], K),
+        el("heel_logo", [6.8, 5.8, 14.0], [9.2, 7.6, 14.25], H),
     ]
+    for k, z in enumerate((3.2, 5.6, 8.0, 10.4, 12.4)):                       # протектор по бокам подошвы
+        els.append(el("lug_w%d" % k, [4.25, 0.5, z], [4.5, 1.5, z + 1.2], N))
+        els.append(el("lug_e%d" % k, [11.5, 0.5, z], [11.75, 1.5, z + 1.2], N))
     model = {
         "textures": {"0": "dfcraft:item/cyber_sneakers_3d", "particle": "dfcraft:item/cyber_sneakers_icon"},
         "elements": els,
@@ -486,6 +507,24 @@ def build_item_model():
         },
     }
     return img, model
+
+
+def build_sneaker_icon():
+    """16x16 иконка частиц/GUI-запасной вариант: серый трак."""
+    img = Image.new("RGBA", (16, 16), (0, 0, 0, 0))
+    px = img.load()
+    rows = {
+        13: ("17181c", 2, 14), 12: ("eef0f3", 2, 14), 11: ("383b43", 2, 14), 10: ("eef0f3", 2, 14),
+        9: ("d0d3d9", 2, 6), 8: ("a3a8b1", 2, 11), 7: ("a3a8b1", 6, 11), 6: ("757b87", 9, 13),
+        5: ("757b87", 10, 13), 4: ("383b43", 10, 13),
+    }
+    for y, (col, x0, x1) in rows.items():
+        for x in range(x0, x1):
+            px[x, y] = hexc(col)
+    for x in range(7, 10):
+        px[x, 7] = hexc("f8f9fb")
+    px[12, 3] = hexc("17181c")
+    return img
 
 
 def build_squirrel_texture():
@@ -543,6 +582,7 @@ def main():
     open(os.path.join(JAVA, "SneakerArmorModel.java"), "w", encoding="utf-8").write(java)
     pal, model = build_item_model()
     pal.save(os.path.join(RES, "textures/item/cyber_sneakers_3d.png"))
+    build_sneaker_icon().save(os.path.join(RES, "textures/item/cyber_sneakers_icon.png"))
     json.dump(model, open(os.path.join(RES, "models/item/cyber_sneakers.json"), "w", encoding="utf-8"), indent=2)
     build_squirrel_texture().save(os.path.join(RES, "textures/entity/squirrel_man.png"))
     print("OK: gelik.png, cyber_sneakers_layer_1.png, cyber_sneakers_3d.png, cyber_sneakers.json, squirrel_man.png")

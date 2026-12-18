@@ -23,3 +23,8 @@
 - `cd forge-mod && ./gradlew build` (Java 21, ~3 ГБ памяти).
 - `python3 tools/check_resources.py`.
 - Сервер-смоук: workflow `Forge server startup smoke`.
+
+## Актуальная задача (см. docs/AGENT_PROMPT.md)
+Патч `dfcraftplus-latest-pr.patch` на базе PR #7: гром у Ди, фильтр после «Свободы», наркота с эффектами (`DrugFx`), арбуз ножницами (`MelonShears`),
+Момо-гелик с тонированными стёклами и крыльями, удаление старых машин, серые «траки» (Balenciaga Track). Ассеты гелика/траков генерируются
+`forge-mod/tools/gen_assets.py` (нужен Pillow) — не правь `GelikModel.java`/`SneakerArmorModel.java` руками.

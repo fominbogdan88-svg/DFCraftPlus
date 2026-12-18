@@ -445,7 +445,7 @@ public final class PhoneNetwork {
             s.getInt(DfKeys.PHONE_SKIN), s.getInt(DfKeys.PHONE_RINGTONE),
             s.getInt(DfKeys.UNLOCKED_SKINS_MASK) | 1, s.getInt(DfKeys.UNLOCKED_RINGTONES_MASK) | 1,
             DigitalDetoxSafeBlock.lockSeconds(s), s.getInt(DfKeys.STREAM_DAILY_TICKS_USED),
-            s.getInt(DfKeys.VODKA_TRIP_TICKS), Math.clamp(s.getInt(DfKeys.ADDICTION), 0, 100),
+            s.getInt(DfKeys.VODKA_TRIP_TICKS), Math.clamp(s.getBoolean(DfKeys.FREEDOM) ? 0 : s.getInt(DfKeys.ADDICTION), 0, 100),
             s.getInt(DfKeys.PUSH_NOTIF_ID), s.getString(DfKeys.PUSH_SENDER), s.getString(DfKeys.PUSH_TEXT),
             mathActive, tutorIdx, MathTutorCatalog.tutorName(tutorIdx),
             mathActive ? task.question() : "",

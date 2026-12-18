@@ -19,7 +19,7 @@ import net.minecraft.world.entity.PathfinderMob;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.phys.Vec3;
 
-/** Shared base for flagship 3D vehicles (SportsCarEntity & MomoTaxiEntity) with persistence, hitbox, lights, steering, suspension & cabin seating. */
+/** Shared base for flagship 3D vehicles (MomoTaxiEntity) with persistence, hitbox, lights, steering, suspension & cabin seating. */
 public abstract class AbstractCarEntity extends PathfinderMob {
     protected static final EntityDataAccessor<Float> CAR_SPEED = SynchedEntityData.defineId(AbstractCarEntity.class, EntityDataSerializers.FLOAT);
     protected static final EntityDataAccessor<Float> STEER_ANGLE = SynchedEntityData.defineId(AbstractCarEntity.class, EntityDataSerializers.FLOAT);

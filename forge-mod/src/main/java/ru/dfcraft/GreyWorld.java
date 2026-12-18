@@ -89,11 +89,50 @@ public final class GreyWorld {
         return p.teleportTo(grey, spawn.getX() + .5, SPAWN_Y, spawn.getZ() + .5, Set.of(), SPAWN_YAW, 0.0F);
     }
 
+    /** Детерминированный шум по клетке: одна и та же раскладка текстур для всех игроков. */
+    private static int cellHash(int x, int z) {
+        int h = (x * 73856093) ^ (z * 19349663);
+        h = (h ^ (h >>> 13)) * 1274126177;
+        return (h ^ (h >>> 16)) & 0x7fffffff;
+    }
+
+    /** Новые текстуры пола Серого мира: бетон вперемешку с камнем, гравием, туфом и базальтом. */
+    private static net.minecraft.world.level.block.state.BlockState floorBlock(int x, int z) {
+        return switch (cellHash(x, z) % 12) {
+            case 0, 1 -> Blocks.STONE.defaultBlockState();
+            case 2 -> Blocks.ANDESITE.defaultBlockState();
+            case 3 -> Blocks.POLISHED_ANDESITE.defaultBlockState();
+            case 4 -> Blocks.GRAVEL.defaultBlockState();
+            case 5 -> Blocks.COBBLESTONE.defaultBlockState();
+            case 6 -> Blocks.TUFF.defaultBlockState();
+            case 7 -> Blocks.SMOOTH_BASALT.defaultBlockState();
+            case 8 -> Blocks.LIGHT_GRAY_CONCRETE.defaultBlockState();
+            default -> Blocks.GRAY_CONCRETE.defaultBlockState();
+        };
+    }
+
+    /** Редкий мёртвый декор поверх пола: пепел, паутина, обломки стен, серые ковры. */
+    private static net.minecraft.world.level.block.state.BlockState decorBlock(int x, int z) {
+        return switch ((cellHash(x + 101, z - 57)) % 40) {
+            case 0, 1, 2 -> Blocks.SNOW.defaultBlockState();
+            case 3 -> Blocks.COBWEB.defaultBlockState();
+            case 4 -> Blocks.COBBLESTONE_WALL.defaultBlockState();
+            case 5 -> Blocks.GRAY_CARPET.defaultBlockState();
+            case 6 -> Blocks.LIGHT_GRAY_CARPET.defaultBlockState();
+            default -> null;
+        };
+    }
+
     private static void prepare(ServerLevel level, ServerPlayer player, CompoundTag s) {
         // Safety floor for existing/generated chunks; the new dimension itself is flat.
         for (int x = 0; x <= 31; x++) for (int z = 0; z <= 8; z++) {
-            level.setBlockAndUpdate(pos(player, x, 64, z), Blocks.GRAY_CONCRETE.defaultBlockState());
+            level.setBlockAndUpdate(pos(player, x, 64, z), floorBlock(x, z));
             for (int y = 65; y <= 67; y++) level.setBlockAndUpdate(pos(player, x, y, z), Blocks.AIR.defaultBlockState());
+            // Декор не ставим на линию кафедр (z = 4) и в двух клетках перед ними.
+            if (z != 4 && z != 3 && z != 5) {
+                var decor = decorBlock(x, z);
+                if (decor != null) level.setBlockAndUpdate(pos(player, x, 65, z), decor);
+            }
         }
         for (int x : LECTERN_X) {
             level.setBlockAndUpdate(pos(player, x, 65, 4), Blocks.LECTERN.defaultBlockState());
@@ -169,6 +208,7 @@ public final class GreyWorld {
                     if (!level.noCollision(di) || (pass < distances.length - 1 && !p.hasLineOfSight(di))) continue;
                     di.setYHeadRot(yaw);
                     if (!level.addFreshEntity(di)) continue;
+                    DiThunder.strike(level, p, x + .5, spawn.getY(), z + .5, stage >= 2);
                     p.playNotifySound(SoundEvents.ENDERMAN_STARE, SoundSource.AMBIENT,
                         stage == 0 ? 0.22f : stage == 1 ? 0.30f : 0.38f, stage == 0 ? 0.65f : 0.80f);
                     return true;

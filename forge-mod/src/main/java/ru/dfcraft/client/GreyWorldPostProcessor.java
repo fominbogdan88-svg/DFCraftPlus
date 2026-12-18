@@ -56,7 +56,8 @@ final class GreyWorldPostProcessor {
         boolean vodkaTrip = vodkaTicks > 0;
         boolean grey = mc.level.dimension().location().equals(DIMENSION);
         int dopamine = PhoneClientState.get().dopamine();
-        boolean bargain = PhoneClientState.get().diBargain();
+        boolean free = PhoneClientState.get().dopamine() < 0; // сервер шлёт -1 после «Свободы»
+        boolean bargain = PhoneClientState.get().diBargain() && !free;
         boolean narcoticEffect = PhoneClientState.get().sugarVision() && !grey;
         boolean low = !grey && dopamine >= 0 && dopamine < 9;
         boolean greyRequested = !vodkaTrip && !narcoticEffect && (bargain || grey || low) &&
