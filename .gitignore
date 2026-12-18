@@ -19,3 +19,4 @@
 # python bytecode (генераторы в forge-mod/tools)
 __pycache__/
 *.pyc
+*.bak_dfpatch

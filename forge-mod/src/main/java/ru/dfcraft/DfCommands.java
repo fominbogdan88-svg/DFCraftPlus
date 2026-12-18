@@ -119,12 +119,17 @@ final class DfCommands {
             message(p, "Сигнал LIPSTICK доступен только проигрывателю после подтверждения аудио.");
             return finishCommand(p, 0);
         }
-        return finishCommand(p, action(p, action));
+        return finishCommand(p, PhoneNetwork.dispatch(p, action, ""));
     }
 
     private static int commandDoubleWhopperChat(ServerPlayer p, String text) {
         state(p).putString(DfKeys.PHONE_STATUS, "");
         return finishCommand(p, doubleWhopperChat(p, text));
+    }
+
+    private static int commandOctopusChat(ServerPlayer p, String text) {
+        state(p).putString(DfKeys.PHONE_STATUS, "");
+        return finishCommand(p, octopusChat(p, text));
     }
 
     private static int commandDanilaPod(ServerPlayer p) {
@@ -165,6 +170,10 @@ final class DfCommands {
         event.getDispatcher().register(Commands.literal("df")
                 .redirect(event.getDispatcher().getRoot().getChild("dfcraft")));
         event.getDispatcher().register(Commands.literal("octochat")
+                .then(Commands.argument("message", StringArgumentType.greedyString())
+                    .executes(c -> commandOctopusChat(c.getSource().getPlayerOrException(),
+                        StringArgumentType.getString(c, "message")))));
+        event.getDispatcher().register(Commands.literal("wopper")
                 .then(Commands.argument("message", StringArgumentType.greedyString())
                     .executes(c -> commandDoubleWhopperChat(c.getSource().getPlayerOrException(),
                         StringArgumentType.getString(c, "message")))));

@@ -39,9 +39,8 @@ public final class DanilaService {
     private static final String EXPIRY_STATE = "danilaPodExpiresAtTick";
     private static final String OWNER_TAG = "dfcraftDanilaOwner";
 
-    private static long lastCallAt;
-    private static ServerPlayer pendingCaller;
-    private static long pendingCallAt;
+    private static final java.util.Map<java.util.UUID, Long> LAST_CALL = new java.util.concurrent.ConcurrentHashMap<>();
+    private static final java.util.Map<java.util.UUID, Long> PENDING_CALLS = new java.util.concurrent.ConcurrentHashMap<>();
 
     public DanilaService() {
     }
@@ -194,14 +193,18 @@ public final class DanilaService {
             return 0;
         }
         long now = System.currentTimeMillis();
-        if (now - lastCallAt < 30_000L) {
-            long left = (30_000L - (now - lastCallAt) + 999L) / 1000L;
+        Long last = LAST_CALL.get(player.getUUID());
+        if (last != null && now - last < 30_000L) {
+            long left = (30_000L - (now - last) + 999L) / 1000L;
             DFcraft.message(player, "Данил занят, подождите " + left + " с.");
             return 0;
         }
-        lastCallAt = now;
-        pendingCaller = player;
-        pendingCallAt = now;
+        if (PENDING_CALLS.containsKey(player.getUUID())) {
+            DFcraft.message(player, "Данил уже в пути — ещё немного.");
+            return 0;
+        }
+        LAST_CALL.put(player.getUUID(), now);
+        PENDING_CALLS.put(player.getUUID(), now);
         DFcraft.message(player, "Данил уже выезжает к вам! (≈6 с)");
         player.playNotifySound(SoundEvents.VILLAGER_YES, SoundSource.PLAYERS, 1.0F, 1.1F);
         return 1;
@@ -260,10 +263,15 @@ public final class DanilaService {
                 }
             }
         }
-        if (pendingCaller != null && now - pendingCallAt >= 6_000L) {
-            ServerPlayer caller = pendingCaller;
-            pendingCaller = null;
-            startDanila(caller);
+        if (!PENDING_CALLS.isEmpty()) {
+            for (java.util.Map.Entry<java.util.UUID, Long> e : new java.util.ArrayList<>(PENDING_CALLS.entrySet())) {
+                if (now - e.getValue() < 6_000L) continue;
+                ServerPlayer caller = lvl.getServer().getPlayerList().getPlayer(e.getKey());
+                if (caller == null) { PENDING_CALLS.remove(e.getKey()); continue; }
+                if (caller.level() != lvl) continue; // подхватит тик нужного измерения
+                PENDING_CALLS.remove(e.getKey());
+                startDanila(caller);
+            }
         }
         // Snapshot first: the loop below discards entities, which would break a live iterator.
         java.util.List<DanilaEntity> danilas = new java.util.ArrayList<>();

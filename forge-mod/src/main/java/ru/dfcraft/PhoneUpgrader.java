@@ -59,7 +59,36 @@ public final class PhoneUpgrader {
     }
 
     /** Колесо: 50% — цена ×2 в дофаминовых койнах, 50% — предмет сгорает. */
+    public static final String SPIN_TAG = "[SPIN] ";
+    /** Через сколько тиков после нажатия сервер выплачивает выигрыш: клиентская анимация (~1.8 с) успевает закончиться. */
+    public static final int WHEEL_RESOLVE_TICKS = 44;
+    /**
+     * Сегменты колеса: {множитель, вес}. 0 = предмет сгорает. Чем выше степень двойки — тем реже.
+     * Ожидание (EV) ≈ 1.16 от цены; меняйте только веса, клиент подхватит любые значения из REEL.
+     */
+    public static final int[][] WHEEL = {{0, 700}, {2, 200}, {4, 60}, {8, 25}, {16, 10}, {32, 5}};
+    private static final String K_TICKS = "wheelPendingTicks";
+    private static final String K_MULT = "wheelPendingMult";
+    private static final String K_PRICE = "wheelPendingPrice";
+    private static final String K_NAME = "wheelPendingName";
+
+    static int rollMultiplier(net.minecraft.util.RandomSource rnd) {
+        int total = 0;
+        for (int[] w : WHEEL) total += w[1];
+        int r = rnd.nextInt(total);
+        for (int[] w : WHEEL) {
+            r -= w[1];
+            if (r < 0) return w[0];
+        }
+        return 0;
+    }
+
     public static int wheel(ServerPlayer player, int slot) {
+        CompoundTag s = DFcraft.state(player);
+        if (s.getInt(K_TICKS) > 0) {
+            DFcraft.message(player, "Колесо ещё крутится.");
+            return 0;
+        }
         ItemStack stack = stackAt(player, slot);
         if (stack.isEmpty()) return 0;
         int price = DopamineValue.price(stack);
@@ -68,19 +97,45 @@ public final class PhoneUpgrader {
             return 0;
         }
         String name = stack.getHoverName().getString();
+        int mult = rollMultiplier(player.getRandom());
         stack.shrink(1);
         player.containerMenu.broadcastChanges();
-        boolean win = player.getRandom().nextBoolean();
-        if (win) {
-            int coins = price * 2;
+        // Результат известен сразу (клиент докручивает до него), но ДЕНЬГИ выдаются только в tickWheel().
+        s.putInt(K_TICKS, WHEEL_RESOLVE_TICKS);
+        s.putInt(K_MULT, mult);
+        s.putInt(K_PRICE, price);
+        s.putString(K_NAME, name);
+        DFcraft.message(player, SPIN_TAG + mult + "|" + price + "|" + name);
+        return 1;
+    }
+
+    /** Вызывается каждый тик из PlayerTickService: выплата ровно после остановки колеса. */
+    static void tickWheel(ServerPlayer player) {
+        CompoundTag s = DFcraft.state(player);
+        int t = s.getInt(K_TICKS);
+        if (t <= 0) return;
+        t--;
+        if (t > 0) {
+            s.putInt(K_TICKS, t);
+            if (t % 4 == 0 && t > 14) {
+                player.playNotifySound(SoundEvents.NOTE_BLOCK_HAT.value(), SoundSource.PLAYERS, 0.25f, 1.4f);
+            }
+            return;
+        }
+        s.putInt(K_TICKS, 0);
+        int mult = s.getInt(K_MULT);
+        int price = s.getInt(K_PRICE);
+        String name = s.getString(K_NAME);
+        if (mult > 0) {
+            int coins = price * mult;
             YouthSystems.addHypeCoins(player, coins);
-            player.playNotifySound(SoundEvents.PLAYER_LEVELUP, SoundSource.PLAYERS, 0.6f, 1.4f);
-            DFcraft.message(player, WIN_TAG + name + ": цена " + price + " ×2 = +" + coins + " ДК");
+            player.playNotifySound(SoundEvents.PLAYER_LEVELUP, SoundSource.PLAYERS, 0.6f, mult >= 8 ? 1.8f : 1.4f);
+            DFcraft.message(player, WIN_TAG + name + ": цена " + price + " ×" + mult + " = +" + coins + " ДК");
         } else {
             player.playNotifySound(SoundEvents.NOTE_BLOCK_BASS.value(), SoundSource.PLAYERS, 0.7f, 0.6f);
             DFcraft.message(player, LOSE_TAG + name + " сгорел (цена была " + price + ")");
         }
-        return 1;
+        PhoneNetwork.sync(player);
     }
 
     /** Нужен только для совместимости со старыми сохранениями: ключ сейфа больше не используется. */

@@ -108,7 +108,7 @@
   "dfcraft.lipstick.on": "LIPSTICK: festive effects enabled.",
   "dfcraft.action.failed": "Action not performed. Check the conditions and use /dfcraft help.",
   "dfcraft.load.hint": "DFcraft loaded. Use /dfcraft help or right-click to open the phone.",
-  "dfcraft.help.commands": "Commands: /dfcraft help, /dfcraft status, /octochat <text>, /batyok [start|join <nick>] (alias: /nazar), /di_return yes, /di_answer <answer>, /podik (Danila contact), /sandevistan. Owner test commands: /dfcraft_admin help.",
+  "dfcraft.help.commands": "Commands: /dfcraft help, /dfcraft status, /dfcraft call danila|karina, /wopper <текст>, /octochat <text>, /batyok [start|join <nick>] (alias: /nazar), /di_return yes, /di_answer <answer>, /podik (Danila contact), /sandevistan. Owner test commands: /dfcraft_admin help.",
   "dfcraft.hud.addiction": "Addiction",
   "dfcraft.phone.new_contact": "☎ New contact in chat: ",
   "dfcraft.danila.call": "[Call Danila]",

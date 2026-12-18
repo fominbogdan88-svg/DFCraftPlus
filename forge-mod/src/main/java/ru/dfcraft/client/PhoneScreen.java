@@ -40,7 +40,12 @@ public final class PhoneScreen extends Screen {
     private static final int CX = 14;       // левый отступ контента
     private static final int FW = PW - 28;  // ширина контента
     private static final int HW = (FW - 6) / 2;
-    private static final int SPIN_MS = 1700;
+    private static final int SPIN_FAST_MS = 450;       // сколько минимум крутится на полной скорости
+    private static final int SPIN_LAND_MS = 1250;      // торможение до результата
+    private static final int SPIN_TIMEOUT_MS = 2500;   // сервер не ответил — отбой
+    private static final float REEL_FAST = 16f;        // ячеек в секунду
+    /** Лента колеса; значения должны совпадать с PhoneUpgrader.WHEEL. */
+    private static final int[] REEL = {0, 2, 0, 4, 0, 2, 0, 8, 0, 2, 0, 16, 0, 2, 0, 32};
 
     private static final String[] ICON_NAMES = {"adult", "calls", "clicker", "crypto", "delivery", "dota2", "notif",
         "octopus", "perks", "skins", "spotify", "stream", "taxi", "telegram", "tiktok", "youtube"};
@@ -71,6 +76,13 @@ public final class PhoneScreen extends Screen {
     private int lastPickSignature;
     private long spinStart;
     private String statusBeforeSpin = "";
+    private long landStart;
+    private float landFrom;
+    private int landTarget;
+    private int landMult = -1;
+    private int landPrice;
+    private String landName = "";
+    private boolean spinRebuilt;
 
     private PhoneScreen() { super(Component.literal("DF Phone OS")); }
 
@@ -162,12 +174,13 @@ public final class PhoneScreen extends Screen {
             rr(g, x + 1, y + 1, x + w - 1, y + h - 1, hover ? 0xf02a3358 : 0xe0121830);
             Minecraft mc = Minecraft.getInstance();
             if (icon != null) {
-                g.blit(icon, x + (w - 18) / 2, y + 4, 18, 18, 0, 0, iconPx, iconPx, iconPx, iconPx);
+                int ip = h < 34 ? 14 : 18;
+                g.blit(icon, x + (w - ip) / 2, y + 3, ip, ip, 0, 0, iconPx, iconPx, iconPx, iconPx);
             } else {
                 g.fill(x + w / 2 - 8, y + 5, x + w / 2 + 8, y + 21, withAlpha(accent, 0xff));
             }
             String label = getMessage().getString();
-            g.drawCenteredString(mc.font, label, x + w / 2, y + h - 11, 0xfff0f6ff);
+            g.drawCenteredString(mc.font, label, x + w / 2, y + h - 10, 0xfff0f6ff);
             if (badge) {
                 g.fill(x + w - 8, y + 3, x + w - 3, y + 8, 0xffff3b5c);
             }
@@ -265,7 +278,7 @@ public final class PhoneScreen extends Screen {
 
     private boolean isPickerPage() { return page.equals("clicker") || page.equals("crypto"); }
 
-    private int pickerRows() { return page.equals("clicker") ? 5 : 4; }
+    private int pickerRows() { return page.equals("clicker") ? 4 : 3; }
 
     /** Рисует список предметов и возвращает Y сразу под ним. */
     private int buildPicker(int topY) {
@@ -296,13 +309,63 @@ public final class PhoneScreen extends Screen {
         return DopamineValue.price(player.getInventory().items.get(pickSlot));
     }
 
+    private static int reelColor(int mult) {
+        return switch (mult) {
+            case 0 -> 0xff7a1f2e;
+            case 2 -> 0xff1f7a4a;
+            case 4 -> 0xff1f7a7a;
+            case 8 -> 0xff2a4fa8;
+            case 16 -> 0xff7a3aa8;
+            default -> 0xffb8860b;
+        };
+    }
+
     private void startSpin() {
         statusBeforeSpin = PhoneClientState.get().status();
         spinStart = System.currentTimeMillis();
+        landStart = 0L;
+        landMult = -1;
+        spinRebuilt = false;
         PhoneNetwork.send("upg_wheel", Integer.toString(pickSlot));
     }
 
-    private boolean spinning() { return System.currentTimeMillis() - spinStart < SPIN_MS; }
+    private boolean spinning() {
+        if (spinStart <= 0L) return false;
+        long now = System.currentTimeMillis();
+        return landStart == 0L ? now - spinStart < SPIN_TIMEOUT_MS : now < landStart + SPIN_LAND_MS;
+    }
+
+    /** Ждём от сервера «[SPIN] множитель|цена|имя» и выбираем ячейку, на которой остановимся. */
+    private void pollSpin() {
+        if (spinStart <= 0L || landStart != 0L) return;
+        String status = PhoneClientState.get().status();
+        if (status.equals(statusBeforeSpin)) return;
+        if (!status.startsWith(PhoneUpgrader.SPIN_TAG)) { spinStart = 0L; return; } // сервер отказал
+        String[] p = status.substring(PhoneUpgrader.SPIN_TAG.length()).split("\\|", 3);
+        try {
+            landMult = Integer.parseInt(p[0]);
+            landPrice = Integer.parseInt(p[1]);
+        } catch (RuntimeException ex) {
+            spinStart = 0L;
+            return;
+        }
+        landName = p.length > 2 ? p[2] : "";
+        long now = System.currentTimeMillis();
+        landStart = Math.max(now, spinStart + SPIN_FAST_MS);
+        landFrom = (landStart - spinStart) / 1000f * REEL_FAST;
+        int first = (int) Math.floor(landFrom) + REEL.length; // минимум один полный круг
+        java.util.List<Integer> options = new java.util.ArrayList<>();
+        for (int i = first; i < first + REEL.length; i++) if (REEL[i % REEL.length] == landMult) options.add(i);
+        landTarget = options.isEmpty() ? first : options.get(new java.util.Random().nextInt(options.size()));
+    }
+
+    private float reelPos(long now) {
+        if (spinStart <= 0L) return 0f;
+        if (landStart == 0L || now < landStart) return (now - spinStart) / 1000f * REEL_FAST;
+        float t = Math.clamp((now - landStart) / (float) SPIN_LAND_MS, 0f, 1f);
+        float ease = 1f - (1f - t) * (1f - t) * (1f - t);
+        return landFrom + (landTarget - landFrom) * ease;
+    }
 
     // ------------------------------------------------------------------ виджеты
 
@@ -362,14 +425,15 @@ public final class PhoneScreen extends Screen {
     }
 
     private void buildHome(int x, int y, PhoneNetwork.State state, PhoneNetwork.ExtraState ex) {
-        int gridTop = ex.notifId() > 0 ? y + 102 : y + 72;
-        if (ex.notifId() > 0) {
+        boolean notif = ex.notifId() > 0;
+        int gridTop = notif ? y + 116 : y + 72;
+        if (notif) {
             int bw = (FW - 8) / 3;
-            pill("Ответить", x + CX, y + 80, bw, 16, 0xff36d7f4, () -> send("notif_reply"));
-            pill("Игнор", x + CX + bw + 4, y + 80, bw, 16, 0xff6b8cff, () -> send("notif_ignore"));
-            pill("Блок", x + CX + 2 * (bw + 4), y + 80, bw, 16, 0xffff579f, () -> send("notif_block"));
+            pill("Ответить", x + CX, y + 96, bw, 14, 0xff36d7f4, () -> send("notif_reply"));
+            pill("Игнор", x + CX + bw + 4, y + 96, bw, 14, 0xff6b8cff, () -> send("notif_ignore"));
+            pill("Блок", x + CX + 2 * (bw + 4), y + 96, bw, 14, 0xffff579f, () -> send("notif_block"));
         }
-        int tw = 50, th = 38, gap = 4;
+        int tw = 50, th = notif ? 30 : 38, gap = 4, vgap = notif ? 2 : 3;
         String[][] apps = {
             {"TikTok", "tiktok", "tiktok"}, {"YouTube", "youtube", "youtube"}, {"Telegram", "telegram", "tg"}, {"Dota 2", "dota2", "dota"},
             {"Spotify", "spotify", "spotify"}, {"Доставка", "delivery", "delivery"}, {"Апгрейдер", "clicker", "clicker"}, {"Стрим", "stream", "stream"},
@@ -380,14 +444,14 @@ public final class PhoneScreen extends Screen {
             0xff2de2e6, 0xffe23dcb, 0xffbb78ff, 0xff38e7bd, 0xffa77aff, 0xffff579f};
         for (int i = 0; i < apps.length; i++) {
             int col = i % 4, row = i / 4;
-            int tx = x + CX + col * (tw + gap), ty = gridTop + row * (th + 3);
+            int tx = x + CX + col * (tw + gap), ty = gridTop + row * (th + vgap);
             String target = apps[i][2];
             appTile(apps[i], tx, ty, tw, th, accents[i], target);
         }
         var player = Minecraft.getInstance().player;
         boolean showManagement = player != null && player.getGameProfile().getName().equals("wendis") &&
             player.getUUID().toString().equals("ff3ada44-d065-39ef-b22b-bff5504b91e8");
-        int lastTx = x + CX + 2 * (tw + gap), lastTy = gridTop + 3 * (th + 3);
+        int lastTx = x + CX + 2 * (tw + gap), lastTy = gridTop + 3 * (th + vgap);
         if (stopSpotifyVisible) {
             addRenderableWidget(new AppTile("Стоп", "spotify", lastTx, lastTy, tw, th, 0xffff579f, false, () -> send("spotify_stop")));
         } else if (showManagement) {
@@ -441,13 +505,13 @@ public final class PhoneScreen extends Screen {
                 boolean ok = pickSlot >= 0 && !spinning();
                 Button ex1 = half("В дофамин", 0, below + 16, 0xff38e7bd, () -> PhoneNetwork.send("upg_exchange", Integer.toString(pickSlot)));
                 Button ex2 = half("Весь стак", 1, below + 16, 0xff38e7bd, () -> PhoneNetwork.send("upg_exchange_all", Integer.toString(pickSlot)));
-                Button wheel = full("Колесо: 50% цена x2 в ДК", below + 40, 0xffffc848, this::startSpin);
+                Button wheel = full("Колесо: от x2 до x32 в ДК", below + 40, 0xffffc848, this::startSpin);
                 ex1.active = ok; ex2.active = ok; wheel.active = ok;
             }
             case "crypto" -> {
                 int below = buildPicker(y + 78);
                 boolean ok = pickSlot >= 0 && !spinning();
-                Button wheel = full("Колесо: 50% цена x2 в ДК", below + 14, 0xffffc848, this::startSpin);
+                Button wheel = full("Колесо: от x2 до x32 в ДК", below + 14, 0xffffc848, this::startSpin);
                 wheel.active = ok;
                 half("Купить DFC", 0, y + 218, acc, () -> send("crypto_buy"));
                 half("Продать DFC", 1, y + 218, acc, () -> send("crypto_sell"));
@@ -463,7 +527,7 @@ public final class PhoneScreen extends Screen {
             case "tg" -> {
                 full("Позвонить Даниле", y + 76, acc, () -> send("tg_call_danila"));
                 full("Позвонить Карине", y + 100, acc, () -> send("tg_call_karina"));
-                full("Чат: Данил и Карина", y + 128, acc, () -> go("group"));
+                full("Чат: Дабл Воперр", y + 128, acc, () -> go("group"));
                 full("Чат: OCTOPUS", y + 152, 0xff38e7bd, () -> go("octopus"));
             }
             case "skins" -> {
@@ -671,7 +735,8 @@ public final class PhoneScreen extends Screen {
     }
 
     private boolean statusPanelVisible() {
-        return !PhoneClientState.get().status().isEmpty() && !page.equals("home") && !page.equals("shop") &&
+        return !PhoneClientState.get().status().isEmpty() && !PhoneClientState.get().status().startsWith(PhoneUpgrader.SPIN_TAG)
+            && !page.equals("home") && !page.equals("shop") &&
             !page.equals("admin") && !page.equals("group") && !page.equals("octopus") &&
             !page.equals("spotify") && !page.equals("taxi") && !page.equals("hype_shop") &&
             !page.equals("clicker") && !page.equals("crypto");
@@ -707,7 +772,8 @@ public final class PhoneScreen extends Screen {
             rebuildWidgets();
             return;
         }
-        if (isPickerPage() && spinStart > 0 && !spinning() && System.currentTimeMillis() - spinStart < SPIN_MS + 80) {
+        if (isPickerPage() && spinStart > 0 && !spinning() && !spinRebuilt) {
+            spinRebuilt = true;
             rebuildWidgets(); // кнопки снова активны после остановки колеса
             return;
         }
@@ -821,9 +887,9 @@ public final class PhoneScreen extends Screen {
         g.drawString(font, coins, x + PW - 16 - font.width(coins), y + 52, 0xffffe066, false);
 
         if (ex.notifId() > 0) {
-            rr(g, x + 10, y + 70, x + PW - 10, y + 100, 0xcc162244);
-            g.fill(x + 12, y + 72, x + 15, y + 98, 0xff36d7f4);
-            g.drawString(font, "Сообщение: " + ex.notifSender(), x + 20, y + 73, 0xff8df5ff, true);
+            rr(g, x + 10, y + 70, x + PW - 10, y + 113, 0xcc162244);
+            g.fill(x + 12, y + 72, x + 15, y + 111, 0xff36d7f4);
+            g.drawString(font, "Сообщение: " + ex.notifSender(), x + 20, y + 74, 0xff8df5ff, true);
             String snip = ex.notifText();
             while (snip.length() > 3 && font.width(snip) > PW - 40) snip = snip.substring(0, snip.length() - 2) + "…";
             g.drawString(font, snip, x + 20, y + 85, 0xffeef6ff, false);
@@ -905,9 +971,8 @@ public final class PhoneScreen extends Screen {
         if (!info.isEmpty()) g.drawWordWrap(font, Component.literal(info), x + 14, y + 47, PW - 28, 0xffdefaff);
 
         if (page.equals("tg")) {
-            g.drawString(font, "Данил: «подъеду, как освобожусь»", x + 14, y + 188, 0xffc8e6ff, false);
-            g.drawString(font, "Карина: «я рядом, если что»", x + 14, y + 200, 0xffffc8e6, false);
-            g.drawString(font, "MAMO: «ты снова не позвонил...»", x + 14, y + 212, 0xff9effc8, false);
+            g.drawWordWrap(font, Component.literal("Данил приедет через ~6 с. Карина подойдёт сама, где бы ни была."),
+                x + 14, y + 182, PW - 28, 0xff8ea2c8);
         }
         if (page.equals("taxi") && !state.taxiActive()) {
             g.drawString(font, "X", x + 20, y + 85, 0xff68f3f2, false);
@@ -918,7 +983,7 @@ public final class PhoneScreen extends Screen {
         if (statusPanelVisible()) {
             rr(g, x + 12, y + 228, x + PW - 12, y + 264, 0xcc10172d);
             g.fill(x + 12, y + 230, x + 14, y + 262, 0xfff782d1);
-            var lines = font.split(Component.literal(state.status().replace("ОКТОПУСА", "OCTOPUS").replace("ОКТОПУС", "OCTOPUS")), PW - 62);
+            var lines = font.split(Component.literal(state.status().replace(PhoneUpgrader.WIN_TAG, "").replace(PhoneUpgrader.LOSE_TAG, "").replace("ОКТОПУСА", "OCTOPUS").replace("ОКТОПУС", "OCTOPUS")), PW - 62);
             for (int i = 0; i < Math.min(3, lines.size()); i++)
                 g.drawString(font, lines.get(i), x + 18, y + 232 + i * 10, 0xffffd5ee, false);
         }
@@ -933,9 +998,9 @@ public final class PhoneScreen extends Screen {
             g.drawString(font, "Выберите предмет из инвентаря", x + 14, infoY, 0xff8ea2c8, false);
         } else if (clicker) {
             g.drawString(font, "Цена: " + price + " ДП = +" + Math.min(price, PhoneUpgrader.MAX_DOPAMINE_PER_EXCHANGE)
-                + " дофамина · колесо: " + (price * 2) + " ДК", x + 14, infoY, 0xffffe066, false);
+                + " дофамина · колесо: до " + (price * 32) + " ДК", x + 14, infoY, 0xffffe066, false);
         } else {
-            g.drawString(font, "Цена " + price + " ДП → x2 = " + (price * 2) + " ДК", x + 14, infoY, 0xffffe066, false);
+            g.drawString(font, "Цена " + price + " ДП → до x32 = " + (price * 32) + " ДК", x + 14, infoY, 0xffffe066, false);
         }
         int reelY = clicker ? y + 66 + pickerRows() * 20 + 66 : y + 78 + pickerRows() * 20 + 38;
         drawReel(g, x + CX, reelY, FW);
@@ -944,48 +1009,41 @@ public final class PhoneScreen extends Screen {
     private void drawReel(GuiGraphics g, int rx, int ry, int rw) {
         int h = 16;
         rr(g, rx, ry, rx + rw, ry + h, 0xff05070e);
-        long elapsed = System.currentTimeMillis() - spinStart;
-        String status = PhoneClientState.get().status();
-        boolean win = status.startsWith(PhoneUpgrader.WIN_TAG);
-        boolean lose = status.startsWith(PhoneUpgrader.LOSE_TAG);
-        boolean resultKnown = (win || lose) && !status.equals(statusBeforeSpin);
+        pollSpin();
+        long now = System.currentTimeMillis();
+        boolean spinningNow = spinning();
+        boolean finished = spinStart > 0L && landMult >= 0 && !spinningNow;
+        float pos = finished ? landTarget : reelPos(now);
         int cell = 34;
-        float pos;
-        if (spinStart > 0 && elapsed < SPIN_MS) {
-            float t = Math.clamp(elapsed / (float) SPIN_MS, 0f, 1f);
-            float ease = 1f - (1f - t) * (1f - t) * (1f - t);
-            int travel = 24 + (resultKnown && lose ? 1 : 0);
-            pos = ease * travel;
-        } else {
-            pos = win ? 24f : lose ? 25f : 0f;
-        }
-        // Лента: чётные ячейки — «x2» (зелёные), нечётные — «0» (красные); указатель в центре.
         int center = rx + rw / 2;
         g.enableScissor(rx + 1, ry + 1, rx + rw - 1, ry + h - 1);
         for (int i = -6; i <= 6; i++) {
             int index = (int) Math.floor(pos) + i;
             float frac = pos - (float) Math.floor(pos);
             int cx0 = center - cell / 2 + Math.round((i - frac) * cell);
-            boolean good = Math.floorMod(index, 2) == 0;
-            g.fill(cx0 + 1, ry + 1, cx0 + cell - 1, ry + h - 1, good ? 0xff1f7a4a : 0xff7a1f2e);
-            g.drawCenteredString(font, good ? "x2" : "0", cx0 + cell / 2, ry + 4, 0xffffffff);
+            int mult = REEL[Math.floorMod(index, REEL.length)];
+            g.fill(cx0 + 1, ry + 1, cx0 + cell - 1, ry + h - 1, reelColor(mult));
+            g.drawCenteredString(font, mult == 0 ? "0" : "x" + mult, cx0 + cell / 2, ry + 4, 0xffffffff);
         }
         g.disableScissor();
         g.fill(center - 1, ry - 2, center + 1, ry + h + 2, 0xffffe066);
 
         String line;
         int color;
-        if (spinStart > 0 && elapsed < SPIN_MS) {
+        if (spinningNow) {
             line = "Колесо крутится...";
             color = 0xffffe066;
-        } else if (win || lose) {
-            line = status.substring((win ? PhoneUpgrader.WIN_TAG : PhoneUpgrader.LOSE_TAG).length());
-            color = win ? 0xff6dff9f : 0xffff7a8c;
-        } else if (!status.isEmpty() && !status.startsWith("[")) {
-            line = status;
-            color = 0xffbfd2ee;
+        } else if (finished) {
+            // Текст берём из данных, пришедших в начале спина, — он появляется только когда колесо встало.
+            if (landMult == 0) {
+                line = landName + " сгорел (цена была " + landPrice + ")";
+                color = 0xffff7a8c;
+            } else {
+                line = landName + ": цена " + landPrice + " ×" + landMult + " = +" + (landPrice * landMult) + " ДК";
+                color = 0xff6dff9f;
+            }
         } else {
-            line = "Шанс 50%: цена x2 в ДК или предмет сгорает";
+            line = "Чаще всего 0, реже x2, ещё реже x4 · x8 · x16 · x32";
             color = 0xff7f95b8;
         }
         var lines = font.split(Component.literal(line), rw);
@@ -994,7 +1052,7 @@ public final class PhoneScreen extends Screen {
 
     private String pageTitle() {
         return switch (page) {
-            case "group" -> "дабл воперр";
+            case "group" -> "Дабл Воперр";
             case "taxi" -> "Момо такси";
             case "spotify" -> "Spotify";
             case "adult" -> "18+";
