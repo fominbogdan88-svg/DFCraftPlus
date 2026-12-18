@@ -1058,6 +1058,7 @@ public final class DFcraft {
                  "dota_ogrmag", "dota_other", "dota_mag", "dota_archer" -> handleDotaAction(p, s, action);
             case "crypto_tap", "crypto_upgrade", "crypto_buy", "crypto_sell",
                  "shop_energy", "shop_crate", "shop_detox", "shop_sneakers", "shop_scooter",
+                 "shop_upgrader",
                  "stream_start" -> YouthSystems.handlePhoneAction(p, action);
             case "octopus" -> {
                 if (s.getString(DfKeys.OCTOPUS_CHAT).isEmpty())

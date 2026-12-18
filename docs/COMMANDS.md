@@ -66,9 +66,9 @@
 
 `spotify`, `spotify_heartbeat`, `spotify_pause`, `spotify_resume`, `spotify_start`, `spotify_stop`, `spotify_track_normal`
 
-**Магазин и покупки** (6)
+**Магазин и покупки** (7)
 
-`shop`, `shop_crate`, `shop_detox`, `shop_energy`, `shop_scooter`, `shop_sneakers`
+`shop`, `shop_crate`, `shop_detox`, `shop_energy`, `shop_scooter`, `shop_sneakers`, `shop_upgrader`
 
 **Доставка** (7)
 
@@ -110,7 +110,7 @@
 
 `stream`, `stream_start`
 
-Всего: **153** действий (считается по `PhoneNetwork.ACTIONS`).
+Всего: **154** действий (считается по `PhoneNetwork.ACTIONS`).
 
 <!-- ACTIONS:END -->
 

@@ -29,3 +29,11 @@ mandatory=false
 versionRange="[19,)"
 ordering="AFTER"
 side="CLIENT"
+# «Upgrader items» не обязателен: предмет ищется в реестре только в момент покупки
+# (UpgraderCompat). Запись нужна, чтобы Forge гарантировал порядок загрузки, если мод стоит.
+[[dependencies.dfcraft]]
+modId="upgrader"
+mandatory=false
+versionRange="[1.2.0,)"
+ordering="AFTER"
+side="BOTH"

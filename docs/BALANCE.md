@@ -25,7 +25,11 @@
 | `drugComedownLightHungerSeconds` | 10 | 1–600 | голод после «Искры»/«Волны» |
 | `drugComedownHeavyWeaknessSeconds` | 30 | 1–600 | слабость после «Чёрной» |
 | `drugComedownHeavyHungerSeconds` | 20 | 1–600 | голод после «Чёрной» |
-| `drugComedownHeavyConfusionSeconds` | 8 | 1–600 | тошнота после «Чёрной» |
+| `upgraderShopEnabled` | true | — | продавать Upgrader (мод «Upgrader items») в «Магазине Крипты» |
+| `upgraderItemId` | upgrader:upgrader | — | id предмета, который продаётся за DFC |
+
+Цена Upgrader — **1489 DFC** (константа `UpgraderCompat.PRICE_DFC`, её же показывает экран телефона).
+Платится ТОЛЬКО DFC (крипта), ДК не принимаются.
 
 Клиентские (`config/dfcraft-client.toml`): `greyWorldFilter`, `greyWorldIntensity`, `reduceFlashes`,
 `reduceMotion`.

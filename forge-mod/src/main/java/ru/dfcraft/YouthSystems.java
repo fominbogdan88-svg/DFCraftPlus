@@ -361,6 +361,7 @@ public final class YouthSystems {
             }
             case "shop_sneakers" -> { return buyShopItem(player, s, 250, new ItemStack(DFcraft.CYBER_SNEAKERS.get()), "Траки Назара"); }
             case "shop_scooter" -> { return buyShopItem(player, s, 400, new ItemStack(DFcraft.CYBER_SCOOTER_ITEM.get()), "CYBER SCOOTER"); }
+            case "shop_upgrader" -> { return UpgraderCompat.buy(player, s); }
             case "stream_start" -> { startStream(player); return 1; }
             default -> { return 0; }
         }

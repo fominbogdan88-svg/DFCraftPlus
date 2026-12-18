@@ -233,7 +233,7 @@ public final class PhoneScreen extends Screen {
             case "spotify" -> 0xff1ed760;
             case "delivery" -> 0xffff8833;
             case "clicker" -> 0xff38b6ff;
-            case "crypto", "hype_shop" -> 0xff2de2e6;
+            case "crypto", "hype_shop", "dfc_shop" -> 0xff2de2e6;
             case "taxi" -> 0xffe23dcb;
             case "skins", "perks" -> 0xffbb78ff;
             case "octopus", "shop", "order" -> 0xff38e7bd;
@@ -407,6 +407,7 @@ public final class PhoneScreen extends Screen {
         String backTarget = switch (page) {
             case "taxi" -> "group";
             case "hype_shop" -> "crypto";
+            case "dfc_shop" -> "hype_shop";
             case "admin2" -> "admin";
             default -> "home";
         };
@@ -523,6 +524,12 @@ public final class PhoneScreen extends Screen {
                 full("Детокс · 150 ДК", y + 114, acc, () -> send("shop_detox"));
                 full("AIR DRIP · 250 ДК", y + 138, acc, () -> send("shop_sneakers"));
                 full("Самокат · 400 ДК", y + 162, acc, () -> send("shop_scooter"));
+                // Крипта живёт отдельно от ДК: на странице «Крипта» места уже нет, поэтому вход отсюда.
+                full("Магазин Крипты · DFC", y + 196, 0xffffc848, () -> go("dfc_shop"));
+            }
+            case "dfc_shop" -> {
+                full("Upgrader · " + ru.dfcraft.UpgraderCompat.PRICE_DFC + " DFC", y + 76, 0xffffc848,
+                    () -> send("shop_upgrader"));
             }
             case "tg" -> {
                 full("Позвонить Даниле", y + 76, acc, () -> send("tg_call_danila"));
@@ -932,6 +939,7 @@ public final class PhoneScreen extends Screen {
                 yield "DFCoin: " + state.dfCoins() + " шт. (" + state.dfCoinPrice() + " ДК " + arrow + ")\nПоставьте любой предмет на колесо:";
             }
             case "hype_shop" -> "Баланс: " + state.hypeCoins() + " ДК";
+            case "dfc_shop" -> "Баланс: " + state.dfCoins() + " DFC\nОплата только криптой (DFC). ДК не принимаются.\nТребуется мод Upgrader.";
             case "stream" -> state.streamActive()
                 ? "В ЭФИРЕ! Осталось: " + state.streamTimer() + " с\nЗрителей: " + state.streamViewers() + " · Сабы: " + state.streamSubs()
                 : "Подписчики: " + state.streamSubs() + "\nОсталось лимита сегодня: " + Math.max(0, 100 - ex.streamDailyTicksUsed() / 20) + " с";
@@ -1040,6 +1048,7 @@ public final class PhoneScreen extends Screen {
             case "youtube" -> "YouTube";
             case "crypto" -> "Крипта";
             case "hype_shop" -> "Магазин ДК";
+            case "dfc_shop" -> "Магазин Крипты";
             case "stream" -> "LIVE Стрим";
             case "delivery" -> "Доставка";
             case "clicker" -> "Апгрейдер";
