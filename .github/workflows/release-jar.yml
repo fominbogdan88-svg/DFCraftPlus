@@ -1,0 +1,97 @@
+name: Release mod JAR
+
+# Ручная публикация собранного мода как ассета GitHub Release.
+# Нужна потому, что артефакт workflow лежит на blob-хранилище GitHub и не скачивается
+# из песочницы: релиз даёт постоянную ссылку на готовый jar.
+on:
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: 'Тег релиза (например v0.1.0-b40e71c)'
+        required: true
+        type: string
+      title:
+        description: 'Название релиза (пусто = как тег)'
+        required: false
+        type: string
+
+permissions:
+  contents: write
+
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '21'
+
+      - uses: gradle/actions/setup-gradle@v4
+
+      - name: Build Minecraft Forge 1.21.1 mod
+        working-directory: forge-mod
+        shell: bash
+        run: |
+          set +e
+          ./gradlew --no-daemon build 2>&1 | tee build.log
+          result=${PIPESTATUS[0]}
+          if [ "$result" -ne 0 ]; then
+            python3 - <<'PYTHON'
+          from pathlib import Path
+          lines = Path('build.log').read_text(errors='replace').splitlines()
+          marked = [i for i, line in enumerate(lines) if 'error:' in line or 'What went wrong:' in line or 'FAILURE:' in line]
+          blocks = [' | '.join(lines[i:min(i + 4, len(lines))]) for i in marked[:40]]
+          if not blocks:
+              blocks = [' | '.join(lines[-30:])]
+          for line in blocks:
+              encoded = line[:5000].replace('%', '%25').replace('\r', '%0D').replace('\n', '%0A')
+              print(f'::error title=Forge build::{encoded}')
+          PYTHON
+          fi
+          exit "$result"
+
+      - name: Проверить ресурсы
+        run: python3 tools/check_resources.py
+
+      - name: Имя собранного файла
+        id: jar
+        working-directory: forge-mod/build/libs
+        shell: bash
+        run: |
+          ls -l
+          jar=$(ls -1 *.jar | grep -v -- '-sources' | head -1)
+          echo "file=forge-mod/build/libs/$jar" >> "$GITHUB_OUTPUT"
+          echo "name=$jar" >> "$GITHUB_OUTPUT"
+
+      - name: Publish release with JAR
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: ${{ inputs.tag }}
+          name: ${{ inputs.title != '' && inputs.title || inputs.tag }}
+          target_commitish: ${{ github.sha }}
+          fail_on_unmatched_files: true
+          files: ${{ steps.jar.outputs.file }}
+          body: |
+            Сборка мода **DFcraft 0.1.0** для Minecraft **1.21.1 / Forge 52.1.2**.
+
+            Файл: `${{ steps.jar.outputs.name }}` — ставить в папку `mods` **и на клиент, и на сервер**
+            (одна и та же версия с обеих сторон).
+
+            Коммит: `${{ github.sha }}`
+
+            Что учтено в этой сборке:
+            - патч №1 (`dfcraftplus-fixes.patch`): Данил без вылета, звонки, затемнение при рождении,
+              подсказки `/dfcraft <действие>`, Гелик, кроссовки, белка;
+            - патч №2 (`dfcraft-phone2.patch`): новый телефон, «Апгрейдер» + `DopamineValue`,
+              приглашение Ди, удалён старый «Сейф»;
+            - аудит №2 (F25–F31): общий часовой лимит ДК у обеих тап-игр, фаза такта, потолок
+              зрителей стрима, токен у передачи белка, хитбокс без двойного масштаба,
+              тексты Сандевистана 15 с / 35 с;
+            - документация: `docs/CONSTITUTION.md` (конституция проекта), `docs/DOPAMINE_VALUES.md`.
+
+            В игре эта сборка не прогонялась (в песочнице нет клиента): проверено сборкой и
+            серверным смоуком.
