@@ -16,7 +16,6 @@ import net.minecraft.sounds.SoundSource;
 import net.minecraft.tags.BlockTags;
 import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.entity.MobSpawnType;
-import net.minecraft.world.level.block.BedBlock;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.HorizontalDirectionalBlock;
 import net.minecraft.world.level.block.RedstoneLampBlock;
@@ -26,7 +25,6 @@ import net.minecraft.world.level.block.StandingSignBlock;
 import net.minecraft.world.level.block.TrapDoorBlock;
 import net.minecraft.world.level.block.entity.SignBlockEntity;
 import net.minecraft.world.level.block.state.BlockState;
-import net.minecraft.world.level.block.state.properties.BedPart;
 import net.minecraft.world.level.block.state.properties.Half;
 import net.minecraft.world.level.block.state.properties.SlabType;
 import net.minecraft.world.level.block.entity.SignText;
@@ -101,9 +99,10 @@ public final class AbandonedLands {
         ServerLevel ow = e.getServer().overworld();
         Data d = data(ow);
         QUEUE.clear();
-        if (!d.built.contains(key(VYSELKI))) new Gen(ow, VYSELKI).jobs().forEach(Runnable::run);   // спавн: сразу
+        // Спавн больше не в Выселках, поэтому деревню не строим синхронно при старте: все три идут через
+        // очередь (одна постройка за тик), иначе старт сервера подтормаживал на ровном месте.
         for (Village v : ALL) if (!d.built.contains(key(v))) QUEUE.addAll(new Gen(ow, v).jobs());
-        ow.setDefaultSpawnPos(LandsSpawn.entrance(ow, VYSELKI), 0f);                                // старая точка спавна заменена
+        LandsSpawn.ensureNormalSpawn(ow);                                                           // спавн — в обычном мире, вне земель
     }
 
     @SubscribeEvent
@@ -335,10 +334,9 @@ public final class AbandonedLands {
                 }
                 if (zn == zs) break;
             }
-            // внутри: паутина, пустой сундук, сломанная кровать (только головная часть)
+            // внутри: паутина и пустой сундук (кроватей нет: половинчатая кровать в доме смотрелась как баг)
             for (int[] c : new int[][]{{x + 1, z + 1}, {x + w - 2, z + 1}, {x + 1, z + d - 2}}) if (r.nextInt(3) != 0) set(c[0], top, c[1], Blocks.COBWEB);
             set(x + w - 2, y + 1, z + 1, Blocks.CHEST.defaultBlockState().setValue(HorizontalDirectionalBlock.FACING, Direction.SOUTH));
-            set(x + 1, y + 1, z + d - 2, Blocks.RED_BED.defaultBlockState().setValue(BedBlock.PART, BedPart.HEAD).setValue(BedBlock.FACING, Direction.NORTH));
             if (roofCross) cross(x + w / 2, ridgeY, z + d / 2, 3, true);               // на крыше (над коньком)
             if (doorCross) cross(doorX + 2, y, z + d + 1, 4, true);                   // у двери
             if (r.nextInt(3) == 0) for (int xx = x - 2; xx <= x + w + 1; xx++) if (r.nextInt(3) != 0) setU(xx, y + 1, z + d + 2, Blocks.DARK_OAK_FENCE);     // обломки забора

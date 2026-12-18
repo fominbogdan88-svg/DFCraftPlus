@@ -1,63 +1,59 @@
 package ru.dfcraft;
 
 import net.minecraft.core.BlockPos;
-import net.minecraft.nbt.CompoundTag;
 import net.minecraft.server.level.ServerLevel;
-import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.tags.FluidTags;
+import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.levelgen.Heightmap;
-import net.minecraft.world.phys.Vec3;
-import net.minecraftforge.event.entity.living.LivingDeathEvent;
-import net.minecraftforge.event.entity.player.PlayerEvent;
-import net.minecraftforge.eventbus.api.SubscribeEvent;
-import net.minecraftforge.fml.common.Mod;
 
-import java.util.Map;
-import java.util.Set;
-import java.util.UUID;
-import java.util.concurrent.ConcurrentHashMap;
-
-@Mod.EventBusSubscriber(modid = DFcraft.ID)
+/**
+ * Точка спавна и «въезд» в заброшенные земли.
+ *
+ * <p>Раньше мод ставил мировой спавн на въезд в Выселки и телепортировал туда же при первом входе и при
+ * респавне без кровати — игрок оказывался внутри старой деревни, да ещё и в тумане земель (видно ~28 блоков).
+ * Теперь спавн обычный, в нормальном мире: {@link #ensureNormalSpawn(ServerLevel)} только выправляет уже
+ * испорченную сохранённую точку (если она всё-таки попала в земли).</p>
+ */
 public final class LandsSpawn {
-    private static final String SPAWNED = "dfLandsSpawned";
-    private static final Map<UUID, Vec3> DEATH_POS = new ConcurrentHashMap<>();
+    /** Ближе этого к деревне спавн считаем «в землях». */
+    private static final double SAFE_DISTANCE = 140.0;
+    /** На сколько отодвигать спавн от деревни (туман земель гаснет к 110 блокам). */
+    private static final int RELOCATE_DISTANCE = 320;
 
     private LandsSpawn() { }
 
-    /** Въезд в деревню: 24 блока к северу от центра, на поверхности. */
+    /** Въезд в деревню: 24 блока к северу от центра, на поверхности (для тестов и админских команд). */
     public static BlockPos entrance(ServerLevel ow, AbandonedLands.Village v) {
         int x = v.cx(), z = v.cz() - 24;
         return new BlockPos(x, ow.getHeight(Heightmap.Types.MOTION_BLOCKING_NO_LEAVES, x, z), z);
     }
 
-    private static void send(ServerPlayer p, AbandonedLands.Village v) {
-        ServerLevel ow = p.getServer().overworld();
-        BlockPos e = entrance(ow, v);
-        p.teleportTo(ow, e.getX() + .5, e.getY(), e.getZ() + .5, Set.of(), 0f, 0f);       // yaw 0 = лицом к югу, в деревню
+    /**
+     * Оставляет мировой спавн как есть, если он вне земель, и переносит его на {@value #RELOCATE_DISTANCE}
+     * блоков к северу от ближайшей деревни, если он внутри (например, его туда поставила прошлая версия мода).
+     */
+    public static void ensureNormalSpawn(ServerLevel ow) {
+        BlockPos spawn = ow.getSharedSpawnPos();
+        if (AbandonedLands.nearest(spawn.getX(), spawn.getZ()) >= SAFE_DISTANCE) return;
+        AbandonedLands.Village village = AbandonedLands.nearestVillage(spawn.getX(), spawn.getZ());
+        BlockPos target = surface(ow, village.cx(), village.cz() - RELOCATE_DISTANCE);
+        ow.setDefaultSpawnPos(target, 0f);
     }
 
-    @SubscribeEvent
-    public static void login(PlayerEvent.PlayerLoggedInEvent e) {
-        if (!(e.getEntity() instanceof ServerPlayer p)) return;
-        CompoundTag data = p.getPersistentData();
-        if (data.getBoolean(SPAWNED)) return;
-        data.putBoolean(SPAWNED, true);
-        send(p, AbandonedLands.VYSELKI);                                                     // первый вход -> Выселки
+    /** Ближайшая суша: ищем в радиусе 48 блоков точку, где под ногами твёрдый блок, а не вода. */
+    private static BlockPos surface(ServerLevel ow, int x, int z) {
+        for (int r = 0; r <= 48; r += 8) {
+            for (int dx = -r; dx <= r; dx += 8) {
+                for (int dz = -r; dz <= r; dz += 8) {
+                    int px = x + dx, pz = z + dz;
+                    BlockPos top = new BlockPos(px, ow.getHeight(Heightmap.Types.MOTION_BLOCKING_NO_LEAVES, px, pz), pz);
+                    BlockState below = ow.getBlockState(top.below());
+                    if (below.isAir() || below.getFluidState().is(FluidTags.WATER) || !below.blocksMotion()) continue;
+                    if (ow.getFluidState(top).is(FluidTags.WATER)) continue;
+                    return top;
+                }
+            }
+        }
+        return new BlockPos(x, ow.getHeight(Heightmap.Types.MOTION_BLOCKING_NO_LEAVES, x, z), z);
     }
-
-    @SubscribeEvent
-    public static void death(LivingDeathEvent e) {
-        if (e.getEntity() instanceof ServerPlayer p) DEATH_POS.put(p.getUUID(), p.position());
-    }
-
-    @SubscribeEvent
-    public static void respawn(PlayerEvent.PlayerRespawnEvent e) {
-        if (!(e.getEntity() instanceof ServerPlayer p) || e.isEndConquered()) return;
-        Vec3 died = DEATH_POS.remove(p.getUUID());
-        if (p.getRespawnPosition() != null) return;                                          // есть кровать/якорь — не трогаем
-        AbandonedLands.Village v = died == null ? AbandonedLands.VYSELKI : AbandonedLands.nearestVillage(died.x, died.z);
-        send(p, v);                                                                          // иначе ближайшая деревня (или Выселки)
-    }
-
-    @SubscribeEvent
-    public static void logout(PlayerEvent.PlayerLoggedOutEvent e) { DEATH_POS.remove(e.getEntity().getUUID()); }
 }
