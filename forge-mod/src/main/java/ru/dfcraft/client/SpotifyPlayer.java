@@ -21,6 +21,14 @@ import ru.dfcraft.PhoneNetwork;
 @Mod.EventBusSubscriber(modid = DFcraft.ID, value = Dist.CLIENT)
 public final class SpotifyPlayer {
     private static final ResourceLocation GREY = ResourceLocation.fromNamespaceAndPath("dfcraft", "grey_pit");
+    /**
+     * Трек затухания после неудачного выхода из мира Ди: «Kai Angel - Mulholland».
+     *
+     * <p>Раньше здесь играл случайный трек телефона, и эффект зависел от того, какие ogg лежат в сборке.
+     * Теперь это всегда один и тот же трек; если ресурса почему-то нет, остаётся старый случайный выбор,
+     * чтобы затухание не пропадало совсем.
+     */
+    private static final ResourceLocation AFTERMATH_TRACK = ResourceLocation.fromNamespaceAndPath("dfcraft", "mulholland");
     private static SoundInstance playing;
     private static Boolean pendingPause, channelPaused;
     private static int warmup, heartbeat, previous = -1;
@@ -93,15 +101,22 @@ public final class SpotifyPlayer {
     }
 
     private static void startAfterDiTrack(Minecraft mc) {
-        List<Integer> candidates = availableTracks(mc);
-        if (candidates.size() > 1) candidates.remove(Integer.valueOf(0));
-        if (candidates.isEmpty()) {
-            aftermathTrackPending = false;
-            return;
+        ResourceLocation track = mc.getSoundManager().getSoundEvent(AFTERMATH_TRACK) != null ? AFTERMATH_TRACK : null;
+        if (track != null) {
+            previous = -1;
+            lipstick = false;
+            playing = SimpleSoundInstance.forMusic(SoundEvent.createVariableRangeEvent(track));
+        } else {
+            List<Integer> candidates = availableTracks(mc);
+            if (candidates.size() > 1) candidates.remove(Integer.valueOf(0));
+            if (candidates.isEmpty()) {
+                aftermathTrackPending = false;
+                return;
+            }
+            int selected = candidates.get(mc.player.getRandom().nextInt(candidates.size()));
+            previous = selected;
+            playing = SimpleSoundInstance.forMusic(SoundEvent.createVariableRangeEvent(id(selected)));
         }
-        int selected = candidates.get(mc.player.getRandom().nextInt(candidates.size()));
-        previous = selected;
-        playing = SimpleSoundInstance.forMusic(SoundEvent.createVariableRangeEvent(id(selected)));
         mc.getSoundManager().play(playing);
         aftermathTrack = true;
         aftermathTrackPending = false;

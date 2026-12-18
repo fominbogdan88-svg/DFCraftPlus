@@ -34,7 +34,24 @@ import net.minecraft.world.phys.Vec3;
 public final class CyberScooterEntity extends PathfinderMob {
     private static final EntityDataAccessor<Integer> TURBO = SynchedEntityData.defineId(
         CyberScooterEntity.class, EntityDataSerializers.INT);
+    /** Сервер ставит true, пока водитель жмёт спринт-буст; клиенты берут отсюда позу гонщика. */
+    private static final EntityDataAccessor<Boolean> BOOSTING = SynchedEntityData.defineId(
+        CyberScooterEntity.class, EntityDataSerializers.BOOLEAN);
     private static final int MAX_TURBO = 100;
+
+    /** На сколько блоков опускается гонщик относительно деки: обычная стойка / стойка буста. */
+    public static final float RIDER_SINK = 0.044F;
+    public static final float RIDER_SINK_BOOST = 0.094F;
+    /** Высота верха деки над землёй (5 px). */
+    public static final float DECK_TOP = 5.0F / 16.0F;
+
+    // ---- состояние для анимаций (считается на обеих сторонах, используется клиентским рендером) ----
+    private float animPrevYaw;
+    private float steer, steerO;          // -1..1, >0 = поворот вправо
+    private float speedSm;                // сглаженная скорость, блоков/тик
+    private float boostAmt, boostAmtO;    // 0..1
+    private float airAmt, airAmtO;        // 0..1
+    private int airTicks;
 
     public CyberScooterEntity(EntityType<? extends PathfinderMob> type, Level level) {
         super(type, level);
@@ -61,10 +78,37 @@ public final class CyberScooterEntity extends PathfinderMob {
     @Override protected void defineSynchedData(SynchedEntityData.Builder builder) {
         super.defineSynchedData(builder);
         builder.define(TURBO, MAX_TURBO);
+        builder.define(BOOSTING, false);
     }
 
     public int getTurbo() { return entityData.get(TURBO); }
     public void setTurbo(int value) { entityData.set(TURBO, Math.clamp(value, 0, MAX_TURBO)); }
+
+    public boolean isBoosting() { return entityData.get(BOOSTING); }
+
+    // ---- геттеры анимационного состояния (partial — долька тика для плавности) ----
+    public float getSteer(float partial) { return Mth.lerp(partial, steerO, steer); }
+    public float getBoostAmount(float partial) { return Mth.lerp(partial, boostAmtO, boostAmt); }
+    public float getAirAmount(float partial) { return Mth.lerp(partial, airAmtO, airAmt); }
+    public float getSmoothSpeed() { return speedSm; }
+
+    private void updateAnimState() {
+        float yaw = getYRot();
+        float dYaw = Mth.wrapDegrees(yaw - animPrevYaw);
+        animPrevYaw = yaw;
+        steerO = steer;
+        steer += (Mth.clamp(dYaw * 0.18F, -1.0F, 1.0F) - steer) * 0.3F;
+
+        double dx = getX() - xo, dz = getZ() - zo;
+        speedSm += ((float) Math.sqrt(dx * dx + dz * dz) - speedSm) * 0.35F;
+
+        boostAmtO = boostAmt;
+        boostAmt += ((isBoosting() ? 1.0F : 0.0F) - boostAmt) * 0.2F;
+
+        airTicks = (onGround() || isInWater()) ? 0 : airTicks + 1;
+        airAmtO = airAmt;
+        airAmt += ((airTicks > 3 ? 1.0F : 0.0F) - airAmt) * 0.3F;
+    }
 
     /** Riders stand on the deck like on a kick scooter instead of sitting. */
     @Override public boolean shouldRiderSit() { return false; }
@@ -83,7 +127,9 @@ public final class CyberScooterEntity extends PathfinderMob {
         float rad = this.yBodyRot * Mth.DEG_TO_RAD;
         double fwdX = -Mth.sin(rad);
         double fwdZ = Mth.cos(rad);
-        callback.accept(passenger, getX() - fwdX * 0.12, getY() + 0.30, getZ() - fwdZ * 0.12);
+        // Стопы на деке; в стойке буста гонщик присаживается ниже (ноги шире, см. ScooterRiderAnimator).
+        float sink = Mth.lerp(boostAmt, RIDER_SINK, RIDER_SINK_BOOST);
+        callback.accept(passenger, getX() - fwdX * 0.12, getY() + DECK_TOP - sink, getZ() - fwdZ * 0.12);
     }
 
     /**
@@ -125,6 +171,8 @@ public final class CyberScooterEntity extends PathfinderMob {
 
     @Override public void tick() {
         super.tick();
+        updateAnimState();
+        if (!level().isClientSide && !isVehicle() && isBoosting()) entityData.set(BOOSTING, false);
         floatOnWater();
         if (getControllingPassenger() instanceof net.minecraft.world.entity.LivingEntity rider) rider.setYBodyRot(getYRot());
         if (level() instanceof ServerLevel server && isVehicle() && onGround()
@@ -168,6 +216,7 @@ public final class CyberScooterEntity extends PathfinderMob {
             boolean boosting = driver.isSprinting() && forward > 0.05F && getTurbo() > 2;
             float speedMult = boosting ? 1.65F : 1.0F;
             if (!level().isClientSide) {
+                if (boosting != isBoosting()) entityData.set(BOOSTING, boosting);
                 if (boosting) {
                     setTurbo(getTurbo() - 2);
                     if (tickCount % 2 == 0 && level() instanceof ServerLevel server) {

@@ -1,4 +1,12 @@
 {
+  "mulholland": {
+    "sounds": [
+      {
+        "name": "dfcraft:music/mulholland",
+        "stream": true
+      }
+    ]
+  },
   "spotify_1": {
     "sounds": [
       {
