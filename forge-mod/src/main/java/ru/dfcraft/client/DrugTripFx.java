@@ -68,13 +68,23 @@ public final class DrugTripFx {
     private DrugTripFx() { }
 
     public static void receive(int newTier, int ticks) {
-        if (newTier <= 0 || ticks <= 0) { remaining = Math.min(remaining, FADE_TICKS); return; }
-        if (tier == 0 || remaining <= 0) colorMode = RND.nextInt(3);
-        tier = Math.max(newTier, remaining > 0 ? tier : 0);
-        remaining = ticks;
+        try {
+            if (newTier <= 0 || ticks <= 0) { remaining = Math.min(remaining, FADE_TICKS); return; }
+            if (tier == 0 || remaining <= 0) colorMode = RND.nextInt(3);
+            tier = Math.max(newTier, remaining > 0 ? tier : 0);
+            remaining = ticks;
+        } catch (Throwable t) {
+            com.mojang.logging.LogUtils.getLogger().error("DrugTripFx.receive failed", t);
+        }
     }
 
     static boolean active() { return tier > 0 && fade > 0.001f; }
+
+    /** «Чёрная» (tier 3) действует прямо сейчас — включает салюты, дождь из самоцветов и фейки в инвентаре. */
+    static boolean blackActive() { return tier >= 3 && fade > 0.05f; }
+
+    /** Плавная сила эффекта 0..1 (нарастает при старте, затухает в конце). */
+    static float strength() { return fade; }
 
     private static float[] tint() {
         return switch (colorMode) {
@@ -125,6 +135,7 @@ public final class DrugTripFx {
             ItemEntity it = new ItemEntity(mc.level, x, p.y + 14 + RND.nextDouble() * 4, z, new ItemStack(Items.DIAMOND));
             it.setPickUpDelay(32767);
             it.setDeltaMovement(0, -0.1, 0);
+            FakeEntityIds.assign(it);                                                       // ФИКС: уникальный клиентский id
             mc.level.addEntity(it);
             DIAMONDS.add(it);
         }
@@ -170,6 +181,7 @@ public final class DrugTripFx {
                 ent.setSilent(true);
                 ent.noPhysics = true;
                 if (ent instanceof net.minecraft.world.entity.Mob m) m.setNoAi(true);
+                FakeEntityIds.assign(ent);                                                  // ФИКС: уникальный клиентский id
                 mc.level.addEntity(ent);
                 SHADOWS.add(ent);
             }

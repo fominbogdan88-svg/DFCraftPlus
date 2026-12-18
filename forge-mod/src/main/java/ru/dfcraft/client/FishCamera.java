@@ -1,5 +1,6 @@
 package ru.dfcraft.client;
 
+import com.mojang.logging.LogUtils;
 import net.minecraft.client.CameraType;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphics;
@@ -46,14 +47,22 @@ public final class FishCamera {
 
     public static void receive(int mode, int ticks) {
         Minecraft mc = Minecraft.getInstance();
-        if (mode == 1) start(mc, ticks);
-        else if (mode == 0) { if (cam != null) { surfacing = true; surfaceTicks = 0; } }
-        else finish(mc, false);
+        try {
+            if (mode == 1) start(mc, ticks);
+            else if (mode == 0) { if (cam != null) { surfacing = true; surfaceTicks = 0; } }
+            else finish(mc, false);
+        } catch (Throwable t) {
+            // визуальный эффект никогда не должен ронять соединение с сервером
+            LogUtils.getLogger().error("FishCamera.receive failed", t);
+            try { finish(mc, false); } catch (Throwable ignored) { cam = null; }
+        }
     }
 
     private static void start(Minecraft mc, int ticks) {
         if (mc.level == null || mc.player == null || cam != null) return;
+        if (BlackFlight.flying()) return;                              // уже летим на элитрах — две камеры не нужны
         cam = new Cod(EntityType.COD, mc.level);
+        FakeEntityIds.assign(cam);                                     // ФИКС: id не должен совпадать с id реальных сущностей сервера
         cam.setPos(mc.player.getX(), mc.player.getEyeY(), mc.player.getZ());
         cam.noPhysics = true;
         cam.setNoGravity(true);

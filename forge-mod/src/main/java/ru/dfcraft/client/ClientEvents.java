@@ -91,5 +91,8 @@ public final class ClientEvents {
         event.getLayeredDraw().add(ForgeLayeredDraw.VANILLA_ROOT,
             ResourceLocation.fromNamespaceAndPath(DFcraft.ID, "fish_camera"),
             (graphics, deltaTracker) -> FishCamera.render(graphics));
+        event.getLayeredDraw().add(ForgeLayeredDraw.VANILLA_ROOT,
+            ResourceLocation.fromNamespaceAndPath(DFcraft.ID, "black_flight"),
+            (graphics, deltaTracker) -> BlackFlight.render(graphics));
     }
 }

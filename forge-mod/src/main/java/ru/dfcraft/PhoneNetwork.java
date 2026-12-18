@@ -29,6 +29,8 @@ public final class PhoneNetwork {
     public record DrugTripPacket(int tier, int ticks) { }
     /** mode: 1 = старт «я рыба», 0 = всплыл (плавно), -1 = снять сразу (смерть/урон/выход). */
     public record FishPacket(int mode, int ticks) { }
+    /** mode: 1 = старт полёта на элитрах (Чёрная), 0 = плавное приземление, -1 = прервать сразу. */
+    public record BlackFlightPacket(int mode, int ticks) { }
 
     public record State(int dopamine, String status, String session, int timer, int cooldown, int views,
                         int dotaChoice, int dotaStep, boolean dotaCompleted, String octopusChat,
@@ -205,7 +207,7 @@ public final class PhoneNetwork {
     private static final org.slf4j.Logger LOGGER = com.mojang.logging.LogUtils.getLogger();
 
     private static final SimpleChannel CHANNEL = ChannelBuilder.named("dfcraft:phone")
-        .networkProtocolVersion(22).simpleChannel();
+        .networkProtocolVersion(23).simpleChannel();
 
     static {
         CHANNEL.messageBuilder(Action.class, NetworkDirection.PLAY_TO_SERVER)
@@ -369,6 +371,13 @@ public final class PhoneNetwork {
                 () -> () -> ru.dfcraft.client.FishCamera.receive(msg.mode(), msg.ticks())))
             .add();
 
+        CHANNEL.messageBuilder(BlackFlightPacket.class, NetworkDirection.PLAY_TO_CLIENT)
+            .encoder((msg, buf) -> { buf.writeVarInt(msg.mode() + 1); buf.writeVarInt(msg.ticks()); })
+            .decoder(buf -> new BlackFlightPacket(buf.readVarInt() - 1, buf.readVarInt()))
+            .consumerMainThread((msg, ctx) -> DistExecutor.unsafeRunWhenOn(Dist.CLIENT,
+                () -> () -> ru.dfcraft.client.BlackFlight.receive(msg.mode(), msg.ticks())))
+            .add();
+
         CHANNEL.messageBuilder(HallucinationCuePacket.class, NetworkDirection.PLAY_TO_CLIENT)
             .encoder((msg, buf) -> { buf.writeVarInt(msg.kind()); buf.writeVarInt(msg.intensity()); })
             .decoder(buf -> new HallucinationCuePacket(buf.readVarInt(), buf.readVarInt()))
@@ -390,6 +399,9 @@ public final class PhoneNetwork {
     }
     public static void sendDrugTrip(ServerPlayer p, int tier, int ticks) {
         CHANNEL.send(new DrugTripPacket(tier, ticks), PacketDistributor.PLAYER.with(p));
+    }
+    public static void sendBlackFlight(ServerPlayer p, int mode, int ticks) {
+        CHANNEL.send(new BlackFlightPacket(mode, ticks), PacketDistributor.PLAYER.with(p));
     }
     public static void sendFish(ServerPlayer p, int mode, int ticks) {
         CHANNEL.send(new FishPacket(mode, ticks), PacketDistributor.PLAYER.with(p));
