@@ -15,3 +15,7 @@
 
 # Резервные копии Sandevistan Kit (kit/install_kit.py)
 .sandevistan-backup/
+
+# python bytecode (генераторы в forge-mod/tools)
+__pycache__/
+*.pyc
