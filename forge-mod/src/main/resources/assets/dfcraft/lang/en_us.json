@@ -170,8 +170,6 @@
   "dfcraft.vodka.effect": "🍾 Vodka \"Husky\": addiction REMOVED (0%), dopamine 100%! Careful - the SQUIRREL is here!",
   "dfcraft.scooter.no_effect": "The scooter does not work here.",
   "dfcraft.scooter.no_space": "Not enough room for the scooter.",
-  "dfcraft.car.cannot_pass": "The car cannot drive through here.",
-  "dfcraft.car.no_space": "Not enough room for the car.",
   "dfcraft.energy.no_effect": "The energy drink has no effect here.",
   "dfcraft.stream.no_signal": "No signal for a stream here.",
   "dfcraft.stream.limit_start": "📺 The daily stream limit (2 in-game hours / 2000 ticks) is used up. Come back tomorrow!",

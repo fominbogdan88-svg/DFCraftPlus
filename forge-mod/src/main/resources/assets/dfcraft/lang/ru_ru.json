@@ -170,8 +170,6 @@
   "dfcraft.vodka.effect": "🍾 Водка «Хаски»: зависимость СНЯТА (0%), дофамин 100%! Осторожно — пришла БЕЛКА!",
   "dfcraft.scooter.no_effect": "Самокат здесь не работает.",
   "dfcraft.scooter.no_space": "Недостаточно места для самоката.",
-  "dfcraft.car.cannot_pass": "Машина здесь не проедет.",
-  "dfcraft.car.no_space": "Недостаточно места для машины.",
   "dfcraft.energy.no_effect": "Энергетик здесь не даёт эффекта.",
   "dfcraft.stream.no_signal": "Здесь нет связи для стрима.",
   "dfcraft.stream.limit_start": "📺 Дневной лимит стримов (2 игровых часа / 2000 тиков) исчерпан. Приходите завтра!",
