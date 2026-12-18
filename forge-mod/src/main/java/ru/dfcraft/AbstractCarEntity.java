@@ -115,7 +115,7 @@ public abstract class AbstractCarEntity extends PathfinderMob {
         double rightZ = -Mth.sin(rad);
         // Deep interior bucket seat alignment behind steering wheel
         double seatX = getX() + fwdX * 0.04 + rightX * side;
-        double seatY = getY() + 0.24;
+        double seatY = getY() + (isTaxiVariant() ? 0.06 : 0.24);
         double seatZ = getZ() + fwdZ * 0.04 + rightZ * side;
         callback.accept(passenger, seatX, seatY, seatZ);
         passenger.setYBodyRot(this.yBodyRot);

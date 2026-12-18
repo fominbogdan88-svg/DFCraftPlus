@@ -95,7 +95,7 @@ public final class PhoneNetwork {
 
     private static final String[] ACTION_PREFIXES = {
             "admin_", "admin_addiction_", "admin_dopamine_", "admin_views_", "delivery_", "notif_",
-            "ringtone_", "skin_"
+            "skin_", "tg_call_", "vault_"
     };
 
     private static final int ACTION_BURST = 40;
@@ -123,6 +123,9 @@ public final class PhoneNetwork {
     }
 
     /** Token bucket + whitelist: a flood or a garbage action never reaches the game logic. */
+    /** Все известные действия телефона — используется для подсказок в /dfcraft <действие>. */
+    static java.util.Set<String> knownActions() { return ACTIONS; }
+
     private static boolean guard(ServerPlayer player, String action) {
         if (action.isEmpty() || action.length() > 64 || !action.matches("[a-z][a-z0-9_]*")) {
             return false;
@@ -176,7 +179,8 @@ public final class PhoneNetwork {
                 else if (act.equals("group_message")) ChatService.doubleWhopperChat(p, msg.text());
                 else if (act.equals("octo_message")) ChatService.octopusChat(p, msg.text());
                 else if (act.startsWith("delivery_") || act.equals("clicker_tap") || act.startsWith("skin_")
-                    || act.startsWith("ringtone_") || act.equals("summon_scooter") || act.startsWith("notif_")) {
+                    || act.equals("summon_scooter") || act.startsWith("notif_")
+                    || act.startsWith("vault_") || act.startsWith("tg_call_")) {
                     PhoneAppsService.handleAction(p, act, msg.text());
                 } else if (!act.equals("sync")) {
                     DFcraft.action(p, act, msg.text());

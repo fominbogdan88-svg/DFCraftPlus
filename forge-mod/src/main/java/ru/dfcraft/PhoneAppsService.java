@@ -23,8 +23,6 @@ public final class PhoneAppsService {
 
     public static final String[] SKIN_NAMES = {"Midnight OLED", "Cyber Neon", "Rose Gold", "Ocean Glass", "Matrix Emerald"};
     public static final int[] SKIN_COSTS = {0, 80, 140, 200, 300};
-    public static final String[] RINGTONE_NAMES = {"Классика", "Фонк-рингтон", "Пиксель-бип", "Октава Pro"};
-    public static final int[] RINGTONE_COSTS = {0, 60, 120, 180};
 
     private static final String[] PUSH_SENDERS = {"Карина", "Батёк", "Момо", "Сын"};
     private static final String[] PUSH_TEXTS = {
@@ -92,15 +90,9 @@ public final class PhoneAppsService {
         player.displayClientMessage(Component.translatable("dfcraft.auto.uvedomlenie_ot_s_otkroyte_telefo", PUSH_SENDERS[who]).withStyle(ChatFormatting.AQUA), true);
     }
 
+    /** Рингтоны удалены: остаётся один тихий системный «пинг» без выбора мелодий. */
     public static void playRingtone(ServerPlayer player, CompoundTag s, float pitchBoost) {
-        int ring = Math.clamp(s.getInt(DfKeys.PHONE_RINGTONE), 0, RINGTONE_NAMES.length - 1);
-        var sound = switch (ring) {
-            case 1 -> SoundEvents.NOTE_BLOCK_BASS.value();
-            case 2 -> SoundEvents.NOTE_BLOCK_BIT.value();
-            case 3 -> SoundEvents.AMETHYST_BLOCK_CHIME;
-            default -> SoundEvents.NOTE_BLOCK_PLING.value();
-        };
-        player.playNotifySound(sound, SoundSource.PLAYERS, 0.55f, pitchBoost);
+        player.playNotifySound(SoundEvents.EXPERIENCE_ORB_PICKUP, SoundSource.PLAYERS, 0.25f, 1.4f);
     }
 
     private static void clearPush(CompoundTag s) {
@@ -185,26 +177,6 @@ public final class PhoneAppsService {
                     }
                     s.putInt(DfKeys.PHONE_SKIN, idx);
                     DFcraft.message(player, "🎨 Установлена тема: " + SKIN_NAMES[idx]);
-                    return 1;
-                }
-                if (action.startsWith("ringtone_")) {
-                    int idx = parseIndex(action.substring(9), RINGTONE_NAMES.length);
-                    if (idx < 0) return 0;
-                    int mask = s.getInt(DfKeys.UNLOCKED_RINGTONES_MASK) | 1;
-                    if ((mask & (1 << idx)) == 0) {
-                        int cost = RINGTONE_COSTS[idx];
-                        int hc = Math.max(0, s.getInt(DfKeys.HYPE_COINS));
-                        if (hc < cost) {
-                            DFcraft.message(player, "Нужно " + cost + " HC для рингтона «" + RINGTONE_NAMES[idx] + "».");
-                            return 0;
-                        }
-                        s.putInt(DfKeys.HYPE_COINS, hc - cost);
-                        mask |= (1 << idx);
-                        s.putInt(DfKeys.UNLOCKED_RINGTONES_MASK, mask);
-                    }
-                    s.putInt(DfKeys.PHONE_RINGTONE, idx);
-                    playRingtone(player, s, 1.2f);
-                    DFcraft.message(player, "🔔 Рингтон: " + RINGTONE_NAMES[idx]);
                     return 1;
                 }
                 return 0;

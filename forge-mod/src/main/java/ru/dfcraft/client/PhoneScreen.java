@@ -233,10 +233,13 @@ public final class PhoneScreen extends Screen {
                 player.getUUID().toString().equals("ff3ada44-d065-39ef-b22b-bff5504b91e8");
             if (!videoError.isEmpty()) {
                 button("×", x + 184, y + 218, 20, () -> { videoError = ""; rebuildWidgets(); });
-            } else if (stopSpotifyVisible) {
-                appTile("Стоп ♪", "spotify", c2, r5, colW, rowH, 0xffff579f, () -> send("spotify_stop"));
             } else if (showManagement) {
-                button("Админ", c2, r5, colW, rowH, () -> go("admin"));
+                // «Админ» больше не перекрывает «Сейф»: уходит в нижний ряд под сеткой.
+                button("Админ", x + 14, y + 216, 60, 16, () -> go("admin"));
+            }
+            if (stopSpotifyVisible) {
+                // Компактная кнопка в статус-полосе: больше не лежит поверх плитки «Сейф».
+                button("■ Стоп", x + 108, y + 22, 56, 11, () -> send("spotify_stop"));
             }
         } else {
             String backLabel = page.equals("taxi") ? "К чату" : page.equals("hype_shop") ? "К крипте" : "◀ Домой";
@@ -267,7 +270,7 @@ public final class PhoneScreen extends Screen {
                     int listed = 0;
                     if (vaultPlayer != null) {
                         var inv = vaultPlayer.getInventory().items;
-                        for (int i = 0; i < inv.size() && listed < 5; i++) {
+                        for (int i = 0; i < inv.size() && listed < 3; i++) {
                             net.minecraft.world.item.ItemStack stack = inv.get(i);
                             if (stack.isEmpty()) continue;
                             final int slot = i;
@@ -284,10 +287,10 @@ public final class PhoneScreen extends Screen {
                         () -> send("vault_withdraw"));
                 }
                 case "tg" -> {
-                    button("📞 Позвонить Даниле", x + 14, y + 78, 190, 22, () -> send("tg_call_danila"));
-                    button("📞 Позвонить Карине", x + 14, y + 104, 190, 22, () -> send("tg_call_karina"));
-                    button("Чат: Данил и Карина →", x + 14, y + 132, 190, 20, () -> go("group"));
-                    button("Чат: OCTOPUS →", x + 14, y + 156, 190, 20, () -> go("octopus"));
+                    button("Позвонить Даниле", x + 14, y + 66, 190, 22, () -> send("tg_call_danila"));
+                    button("Позвонить Карине", x + 14, y + 92, 190, 22, () -> send("tg_call_karina"));
+                    button("Чат: Дабл Воппер →", x + 14, y + 124, 190, 22, () -> go("group"));
+                    button("Чат: OCTOPUS →", x + 14, y + 150, 190, 22, () -> go("octopus"));
                 }
                 case "skins" -> {
                     int sIdx = Math.floorMod(ex.phoneSkin(), PhoneAppsService.SKIN_NAMES.length);
@@ -298,15 +301,7 @@ public final class PhoneScreen extends Screen {
                         : "Тема: " + PhoneAppsService.SKIN_NAMES[nextSkin] + " · " + PhoneAppsService.SKIN_COSTS[nextSkin] + " HC";
                     button(fitBtn(skinBtn, 30), x + 14, y + 84, 190, 22, () -> send("skin_" + nextSkin));
 
-                    int rIdx = Math.floorMod(ex.ringtone(), PhoneAppsService.RINGTONE_NAMES.length);
-                    int nextRing = (rIdx + 1) % PhoneAppsService.RINGTONE_NAMES.length;
-                    boolean ringUnlocked = (ex.unlockedRingtonesMask() & (1 << nextRing)) != 0;
-                    String ringBtn = ringUnlocked
-                        ? "Звонок: " + PhoneAppsService.RINGTONE_NAMES[nextRing] + " (Выбрать)"
-                        : "Звонок: " + PhoneAppsService.RINGTONE_NAMES[nextRing] + " · " + PhoneAppsService.RINGTONE_COSTS[nextRing] + " HC";
-                    button(fitBtn(ringBtn, 30), x + 14, y + 114, 190, 22, () -> send("ringtone_" + nextRing));
-
-                    button("🛴 Вызвать Самокат · 120 HC", x + 14, y + 148, 190, 22, () -> send("summon_scooter"));
+                    button("🛴 Вызвать Самокат · 120 HC", x + 14, y + 114, 190, 22, () -> send("summon_scooter"));
                 }
                 case "tiktok" -> {
                     button(VideoFeed.isTikTokActive() ? "▶ Свернуть" : "▶ Смотреть", x + 14, y + 82, 92, () -> {
@@ -407,7 +402,9 @@ public final class PhoneScreen extends Screen {
                 case "octopus" -> {
                     button("Магазин наркоты", x + 14, y + 118, 190, () -> { send("shop"); go("shop"); });
                     input = new EditBox(font, x + 14, y + 144, 128, 20, Component.translatable("dfcraft.phone.octopus_message"));
-                    input.setMaxLength(160); addRenderableWidget(input);
+                    input.setMaxLength(160);
+                    input.setHint(Component.literal("Написать в OCTOPUS...").withStyle(ChatFormatting.DARK_GRAY));
+                    addRenderableWidget(input);
                     button("→", x + 146, y + 144, 58, () -> {
                         if (input != null && !input.getValue().isBlank()) {
                             PhoneNetwork.send("octo_message", input.getValue()); input.setValue("");
@@ -425,7 +422,9 @@ public final class PhoneScreen extends Screen {
                 }
                 case "group" -> {
                     input = new EditBox(font, x + 14, y + 132, 128, 20, Component.translatable("dfcraft.chat.write"));
-                    input.setMaxLength(160); addRenderableWidget(input);
+                    input.setMaxLength(160);
+                    input.setHint(Component.literal("Написать в Дабл Воппер...").withStyle(ChatFormatting.DARK_GRAY));
+                    addRenderableWidget(input);
                     input.setFocused(true);
                     button("→", x + 146, y + 132, 58, this::sendGroupMessage);
                     button("Момо такси", x + 14, y + 158, 190, () -> {
@@ -682,8 +681,7 @@ public final class PhoneScreen extends Screen {
                     ? "📦 В пути: " + ex.deliveryLabel() + "\nПрибудет через " + ex.deliverySeconds() + " с!"
                     : "Экспресс-доставка еды и гаджетов за HC (20–30 с):";
                 case "clicker" -> "Хайп-кликер! Тапай для монет и мгновенного дофамина (усиливает зависимость).";
-                case "skins" -> "Текущая тема: " + PhoneAppsService.SKIN_NAMES[sk] +
-                    "\nРингтон: " + PhoneAppsService.RINGTONE_NAMES[Math.floorMod(ex.ringtone(), PhoneAppsService.RINGTONE_NAMES.length)];
+                case "skins" -> "Текущая тема: " + PhoneAppsService.SKIN_NAMES[sk];
                 case "tiktok" -> "Просмотров: " + state.views() + "/40 · Лайки: ♥ " + state.tiktokLikes() +
                     (VideoFeed.isTikTokActive() ? "\nСейчас: " + VideoFeed.tikTokTitle() : "\nЛента на паузе.");
                 case "youtube" -> "YouTube: +0.5 базового дофамина/сек" +
@@ -739,9 +737,6 @@ public final class PhoneScreen extends Screen {
         } else if (page.equals("tg")) {
             g.drawCenteredString(font, Component.literal("Telegram").withStyle(ChatFormatting.BOLD),
                     x + PHONE_W / 2, y + 44, 0xff8df5ff);
-            g.drawString(font, "Данил: «подъеду, как освобожусь»", x + 14, y + 188, 0xffc8e6ff, false);
-            g.drawString(font, "Карина: «я рядом, если что»", x + 14, y + 200, 0xffffc8e6, false);
-            g.drawString(font, "MAMO: «ты снова не позвонил...»", x + 14, y + 212, 0xff9effc8, false);
         }
         super.render(g, mx, my, partial);
     }
@@ -768,7 +763,7 @@ public final class PhoneScreen extends Screen {
 
     private String pageTitle() {
         return switch (page) {
-            case "group" -> "дабл воперр";
+            case "group" -> "Дабл Воппер";
             case "taxi" -> "Момо такси";
             case "spotify" -> "Spotify";
             case "adult" -> "18+";
@@ -782,7 +777,7 @@ public final class PhoneScreen extends Screen {
             case "clicker" -> "Хайп Ритм";
             case "vault" -> "Сейф";
             case "tg" -> "Telegram";
-            case "skins" -> "Темы и Звук";
+            case "skins" -> "Темы";
             case "admin" -> "Управление";
             case "perks" -> "Плюшки";
             case "shop" -> "Магазин наркоты";

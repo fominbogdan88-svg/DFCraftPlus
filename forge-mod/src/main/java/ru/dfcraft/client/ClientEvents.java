@@ -41,6 +41,7 @@ public final class ClientEvents {
         event.registerLayerDefinition(BellyLayer.LAYER, BellyLayer::createBodyLayer);
         event.registerLayerDefinition(BellyLayer.ARMOR_LAYER, BellyLayer::createArmorLayer);
         event.registerLayerDefinition(GelikModel.LAYER, GelikModel::createBodyLayer);
+        event.registerLayerDefinition(SneakerArmorModel.LAYER, SneakerArmorModel::createBodyLayer);
     }
 
     @SubscribeEvent public static void addLayers(EntityRenderersEvent.AddLayers event) {

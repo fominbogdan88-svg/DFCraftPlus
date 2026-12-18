@@ -192,6 +192,40 @@ public final class YouthSystems {
         PhoneNetwork.sync(player);
     }
 
+    private static final DustParticleOptions STINK_GREEN = new DustParticleOptions(new Vector3f(0.45f, 0.72f, 0.12f), 1.3f);
+    private static final DustParticleOptions STINK_BROWN = new DustParticleOptions(new Vector3f(0.40f, 0.36f, 0.08f), 1.0f);
+
+    /**
+     * «Вонь» Траков Назара: зелёное облачко у ног, вонючий вздох раз в несколько секунд,
+     * а все живые существа рядом (кроме владельца) получают слабость; игроки ещё и тошноту.
+     */
+    private static void stinkAura(ServerPlayer player) {
+        if (!(player.level() instanceof ServerLevel lvl) || player.isSpectator()) return;
+        int t = player.tickCount;
+        if (t % 4 == 0) {
+            lvl.sendParticles(STINK_GREEN, player.getX(), player.getY() + 0.12, player.getZ(), 3, 0.28, 0.06, 0.28, 0.0);
+            if (t % 8 == 0) lvl.sendParticles(STINK_BROWN, player.getX(), player.getY() + 0.3, player.getZ(), 2, 0.22, 0.12, 0.22, 0.0);
+        }
+        if (t % 20 == 0) {
+            lvl.sendParticles(ParticleTypes.SNEEZE, player.getX(), player.getY() + 0.25, player.getZ(), 2, 0.2, 0.05, 0.2, 0.01);
+            double r = 3.5;
+            for (net.minecraft.world.entity.LivingEntity e : lvl.getEntitiesOfClass(net.minecraft.world.entity.LivingEntity.class,
+                    player.getBoundingBox().inflate(r, 1.5, r), x -> x != player && x.isAlive())) {
+                if (e instanceof net.minecraft.world.entity.decoration.ArmorStand) continue;
+                if (e instanceof ServerPlayer other && (other.isCreative() || other.isSpectator())) continue;
+                e.addEffect(new net.minecraft.world.effect.MobEffectInstance(
+                    net.minecraft.world.effect.MobEffects.WEAKNESS, 80, 0, true, true, true));
+                if (e instanceof net.minecraft.world.entity.player.Player)
+                    e.addEffect(new net.minecraft.world.effect.MobEffectInstance(
+                        net.minecraft.world.effect.MobEffects.CONFUSION, 100, 0, true, true, true));
+            }
+        }
+        if (t % 160 == 0) {
+            lvl.playSound(null, player.blockPosition(), SoundEvents.PUFFER_FISH_BLOW_OUT, SoundSource.PLAYERS, 0.35f, 0.5f);
+            player.displayClientMessage(Component.literal("Траки Назара воняют на всю округу..."), true);
+        }
+    }
+
     /** Sneaker fart: the compressed air escapes when the air-jump lands. */
     static void fart(ServerPlayer player) {
         if (!wearingSneakers(player) || !(player.level() instanceof ServerLevel lvl)) return;
@@ -360,6 +394,7 @@ public final class YouthSystems {
             s.putBoolean(DfKeys.AIR_JUMP_USED, false);
             fart(player);
         }
+        if (wearingSneakers(player)) stinkAura(player);
         if (player.isSprinting() && player.onGround() && player.tickCount % 3 == 0 && wearingSneakers(player)) {
             ((ServerLevel) player.level()).sendParticles(
                 player.tickCount % 6 == 0 ? NEON_CYAN : NEON_PINK,

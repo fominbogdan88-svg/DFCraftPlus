@@ -82,7 +82,7 @@ public final class SquirrelManEntity extends Monster {
         goalSelector.addGoal(5, new RandomStrollGoal(this, 0.9));
         goalSelector.addGoal(6, new LookAtPlayerGoal(this, Player.class, 20.0F));
 
-        targetSelector.addGoal(1, new NearestAttackableTargetGoal<>(this, Player.class, true));
+        targetSelector.addGoal(1, new NearestAttackableTargetGoal<>(this, Player.class, 10, false, false, e -> true));
     }
 
     @Override public void startSeenByPlayer(ServerPlayer p) { super.startSeenByPlayer(p); bossBar.addPlayer(p); }
@@ -149,7 +149,9 @@ public final class SquirrelManEntity extends Monster {
 
         SquirrelTrickGoal(SquirrelManEntity mob) {
             this.mob = mob;
-            setFlags(EnumSet.of(Flag.LOOK));
+            // Раньше тут был Flag.LOOK с приоритетом 1: он навсегда блокировал MeleeAttackGoal (приоритет 2, MOVE+LOOK),
+            // поэтому белка не подходила и не била в ближнем бою. Без флагов цели работают параллельно.
+            setFlags(EnumSet.noneOf(Flag.class));
         }
 
         @Override
@@ -163,6 +165,8 @@ public final class SquirrelManEntity extends Monster {
             if (target == null || !(mob.level() instanceof ServerLevel srv)) return;
             mob.getLookControl().setLookAt(target, 30.0f, 30.0f);
             if (--cooldown > 0) return;
+            // Вплотную — просто бьёт в ближнем бою (MeleeAttackGoal); трюки только на дистанции.
+            if (mob.distanceToSqr(target) < 2.8 * 2.8) { cooldown = 10; return; }
 
             boolean lowHp = mob.getHealth() <= mob.getMaxHealth() * 0.5f;
             int mode = cycle++ % (lowHp ? 3 : 2);

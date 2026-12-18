@@ -6,6 +6,8 @@ import net.minecraft.nbt.CompoundTag;
 import net.minecraft.network.chat.Component;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.world.effect.MobEffectInstance;
+import net.minecraft.world.effect.MobEffects;
 import net.minecraft.world.entity.Entity;
 import net.minecraftforge.event.entity.living.LivingDeathEvent;
 import net.minecraftforge.eventbus.api.SubscribeEvent;
@@ -77,6 +79,9 @@ public final class FamilyService {
         data.putUUID(PARTNER_PLAYER_KEY, player.getUUID());
         data.putLong(BIRTH_DUE_KEY, now + BIRTH_DELAY_TICKS);
         data.remove(BIRTH_WAITING_NOTICE_KEY);
+        darkness(player, 20 * 12);
+        level.playSound(null, player.blockPosition(), net.minecraft.sounds.SoundEvents.AMBIENT_CAVE.value(),
+            net.minecraft.sounds.SoundSource.AMBIENT, 0.8f, 0.6f);
         player.displayClientMessage(Component.translatable("dfcraft.auto.shaurma_prinyata_cherez_neskolko", selected.companionName()), true);
     }
 
@@ -106,6 +111,12 @@ public final class FamilyService {
         }
     }
 
+    /** Эффект «затемнения» вокруг зачатия и рождения ребёнка (ванильная Тьма + короткая слепота-виньетка). */
+    private static void darkness(ServerPlayer player, int ticks) {
+        player.addEffect(new MobEffectInstance(MobEffects.DARKNESS, ticks, 0, false, false, true));
+        player.addEffect(new MobEffectInstance(MobEffects.BLINDNESS, 30, 0, false, false, false));
+    }
+
     private static void notifyBirthWaiting(KarinaEntity parent, ServerLevel level, CompoundTag data) {
         if (data.getBoolean(BIRTH_WAITING_NOTICE_KEY)) return;
         UUID playerId = data.hasUUID(PARTNER_PLAYER_KEY) ? data.getUUID(PARTNER_PLAYER_KEY) : null;
@@ -132,7 +143,10 @@ public final class FamilyService {
         data.remove(BIRTH_WAITING_NOTICE_KEY);
         if (parentPlayer != null) {
             ServerPlayer player = level.getServer().getPlayerList().getPlayer(parentPlayer);
-            if (player != null) player.displayClientMessage(Component.translatable("dfcraft.auto.u_s_rodilsya_malenkiy_syn_on_ost", parent.companionName()), false);
+            if (player != null) {
+                darkness(player, 20 * 6);
+                player.displayClientMessage(Component.translatable("dfcraft.auto.u_s_rodilsya_malenkiy_syn_on_ost", parent.companionName()), false);
+            }
         }
         level.playSound(null, son.blockPosition(), net.minecraft.sounds.SoundEvents.PLAYER_LEVELUP,
             net.minecraft.sounds.SoundSource.NEUTRAL, 0.45f, 1.3f);

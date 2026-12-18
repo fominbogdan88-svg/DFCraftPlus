@@ -437,7 +437,8 @@ public final class NazarEntity extends Monster {
 
         BatyokAbilityGoal(NazarEntity boss) {
             this.boss = boss;
-            setFlags(EnumSet.of(Goal.Flag.LOOK));
+            // LOOK-флаг с приоритетом 1 блокировал ближнюю атаку (MeleeAttackGoal, приоритет 2).
+            setFlags(EnumSet.noneOf(Goal.Flag.class));
         }
 
         @Override

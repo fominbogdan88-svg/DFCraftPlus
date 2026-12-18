@@ -101,6 +101,18 @@ final class DfCommands {
     }
 
     private static int commandAction(ServerPlayer p, String action) {
+        try {
+            return commandActionUnsafe(p, action);
+        } catch (RuntimeException ex) {
+            // Команда не должна молча падать: сообщаем игроку и пишем стек в latest.log.
+            com.mojang.logging.LogUtils.getLogger().error("DFcraft command /dfcraft {} failed", action, ex);
+            p.sendSystemMessage(Component.literal("Ошибка команды /dfcraft " + action + ": " + ex)
+                .withStyle(ChatFormatting.RED));
+            return 0;
+        }
+    }
+
+    private static int commandActionUnsafe(ServerPlayer p, String action) {
         state(p).putString(DfKeys.PHONE_STATUS, "");
         if (action.equals("lipstick_start") || action.equals("lipstick_resume") ||
             action.equals("lipstick_heartbeat")) {
@@ -142,8 +154,16 @@ final class DfCommands {
                     p.sendSystemMessage(Component.literal(report));
                     return 1;
                 }))
+                .then(Commands.literal("call")
+                        .then(Commands.literal("danila").executes(c -> commandAction(c.getSource().getPlayerOrException(), "tg_call_danila")))
+                        .then(Commands.literal("karina").executes(c -> commandAction(c.getSource().getPlayerOrException(), "tg_call_karina"))))
                 .then(Commands.argument("action", StringArgumentType.word())
+                        .suggests((ctx, builder) -> net.minecraft.commands.SharedSuggestionProvider.suggest(
+                            PhoneNetwork.knownActions(), builder))
                         .executes(c -> commandAction(c.getSource().getPlayerOrException(), StringArgumentType.getString(c, "action")))));
+        // Короткий алиас: /df help, /df status, /df call danila ...
+        event.getDispatcher().register(Commands.literal("df")
+                .redirect(event.getDispatcher().getRoot().getChild("dfcraft")));
         event.getDispatcher().register(Commands.literal("octochat")
                 .then(Commands.argument("message", StringArgumentType.greedyString())
                     .executes(c -> commandDoubleWhopperChat(c.getSource().getPlayerOrException(),
