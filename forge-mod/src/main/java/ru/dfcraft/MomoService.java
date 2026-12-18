@@ -32,6 +32,7 @@ public final class MomoService {
         if (spawn == null) return;
         MomoEntity momo = ModEntities.MOMO.get().create(level);
         if (momo == null) return;
+        // Патч P1: Момо идёт за победителем Батька; Карина (если шла за ним же) переключается на другого игрока.
         momo.setFollowTarget(player.getUUID());
         momo.moveTo(spawn.getX() + 0.5, spawn.getY(), spawn.getZ() + 0.5, player.getYRot(), 0.0f);
         if (!level.noCollision(momo)) {
@@ -43,6 +44,7 @@ public final class MomoService {
             return;
         }
         data.markSpawned();
+        KarinaService.rebalance(level.getServer());
         player.sendSystemMessage(Component.translatable("dfcraft.auto.posle_pobedy_nad_batekom_k_vam_p"));
     }
 

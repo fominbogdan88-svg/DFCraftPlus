@@ -21,7 +21,8 @@ public final class KarinaService {
         KarinaData data = KarinaData.of(server);
         if (data.spawned() || data.dead()) return;
 
-        ServerPlayer target = randomPlayer(server);
+        // Патч P1: Карина идёт за игроком, за которым НЕ идёт Момо (если игроков больше одного).
+        ServerPlayer target = pickTargetAvoidingOther(server.getPlayerList().getPlayers(), false, null);
         if (target == null && joining.isAlive() && !joining.isSpectator()) target = joining;
         if (target == null) return;
         ServerLevel level = (ServerLevel)target.level();
@@ -38,6 +39,12 @@ public final class KarinaService {
         }
         if (level.addFreshEntity(karina)) data.markSpawned();
         else karina.discard();
+    }
+
+    /** Патч P1: новый игрок зашёл — если Карина и Момо шли за одним, а теперь есть второй, разводим их. */
+    @SubscribeEvent(priority = EventPriority.LOW)
+    public void rebalanceOnLogin(PlayerEvent.PlayerLoggedInEvent event) {
+        if (event.getEntity() instanceof ServerPlayer joining && joining.getServer() != null) rebalance(joining.getServer());
     }
 
     @SubscribeEvent(priority = EventPriority.LOWEST)
@@ -101,6 +108,65 @@ public final class KarinaService {
         player.playNotifySound(net.minecraft.sounds.SoundEvents.VILLAGER_YES,
                 net.minecraft.sounds.SoundSource.PLAYERS, 1.0F, 1.2F);
         return 1;
+    }
+
+    // ---------------------------------------------------------------- Патч P1: «Момо за одним, Карина за другим»
+
+    /** UUID игроков, за которыми сейчас идёт живой компаньон данного вида (momo=true — Момо, false — Карина). */
+    static java.util.Set<java.util.UUID> followTargetsOfKind(MinecraftServer server, boolean momo) {
+        java.util.Set<java.util.UUID> ids = new java.util.HashSet<>();
+        for (ServerLevel level : server.getAllLevels()) {
+            for (net.minecraft.world.entity.Entity e : level.getAllEntities()) {
+                if (e instanceof KarinaEntity k && k.isAlive() && (k instanceof MomoEntity) == momo && k.followTarget() != null) {
+                    ids.add(k.followTarget());
+                }
+            }
+        }
+        return ids;
+    }
+
+    /**
+     * Выбирает, за кем пойдёт компаньон вида forMomo. Свободные игроки — те, за кем не идёт компаньон ДРУГОГО вида.
+     * Если свободных нет (игрок один) — возвращаем preferred или случайного: тогда оба идут за единственным.
+     */
+    static ServerPlayer pickTargetAvoidingOther(java.util.Collection<ServerPlayer> candidates, boolean forMomo, ServerPlayer preferred) {
+        MinecraftServer server = null;
+        List<ServerPlayer> alive = new ArrayList<>();
+        for (ServerPlayer p : candidates) {
+            if (p.isAlive() && !p.isSpectator()) {
+                alive.add(p);
+                if (server == null) server = p.getServer();
+            }
+        }
+        if (alive.isEmpty() || server == null) return null;
+        java.util.Set<java.util.UUID> taken = followTargetsOfKind(server, !forMomo);
+        List<ServerPlayer> free = new ArrayList<>();
+        for (ServerPlayer p : alive) if (!taken.contains(p.getUUID())) free.add(p);
+        if (free.isEmpty()) {
+            return preferred != null && alive.contains(preferred) ? preferred : alive.get(server.overworld().getRandom().nextInt(alive.size()));
+        }
+        if (preferred != null && free.contains(preferred)) return preferred;
+        return free.get(server.overworld().getRandom().nextInt(free.size()));
+    }
+
+    /** Карина (обычная) и Момо живы и идут за одним игроке, а игроков >1 — Карина переключается на другого. */
+    static void rebalance(MinecraftServer server) {
+        KarinaEntity karina = null;
+        MomoEntity momo = null;
+        for (ServerLevel level : server.getAllLevels()) {
+            for (net.minecraft.world.entity.Entity e : level.getAllEntities()) {
+                if (!(e instanceof KarinaEntity k) || !k.isAlive()) continue;
+                if (k instanceof MomoEntity m) { if (momo == null) momo = m; }
+                else if (karina == null) karina = k;
+            }
+        }
+        if (karina == null || momo == null || momo.followTarget() == null || !momo.followTarget().equals(karina.followTarget())) return;
+        List<ServerPlayer> others = new ArrayList<>();
+        for (ServerPlayer p : server.getPlayerList().getPlayers()) {
+            if (p.isAlive() && !p.isSpectator() && !p.getUUID().equals(momo.followTarget())) others.add(p);
+        }
+        if (others.isEmpty()) return;
+        karina.setFollowTarget(others.get(server.overworld().getRandom().nextInt(others.size())).getUUID());
     }
 
     /** Uniformly selects a living, non-spectator player from all dimensions. */
