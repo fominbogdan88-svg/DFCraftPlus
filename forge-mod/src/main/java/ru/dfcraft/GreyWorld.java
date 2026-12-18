@@ -27,6 +27,7 @@ import net.minecraft.world.level.block.Blocks;
 import net.minecraftforge.event.RegisterCommandsEvent;
 import net.minecraftforge.event.TickEvent;
 import net.minecraftforge.event.entity.living.LivingDeathEvent;
+import net.minecraftforge.event.entity.player.PlayerEvent;
 import net.minecraftforge.event.entity.player.PlayerInteractEvent;
 import net.minecraftforge.event.level.BlockEvent;
 import net.minecraftforge.eventbus.api.Event;
@@ -181,6 +182,13 @@ public final class GreyWorld {
         for (int dz = -2; dz <= 2; dz++) level.setBlockAndUpdate(pos(p, 15, 71, -3 + dz), Blocks.DEEPSLATE_TILES.defaultBlockState());
         s.putInt(DfKeys.GREY_VILLAGE_VERSION, 1);
     }
+    /** Площадка испытания и кафедры на месте? Мир могли пересоздать, чанк — потерять. */
+    private static boolean trialIntact(ServerLevel grey, ServerPlayer p) {
+        if (!grey.getBlockState(pos(p, SPAWN_X, SPAWN_Y - 1, SPAWN_Z)).blocksMotion()) return false;
+        for (int x : LECTERN_X) if (!grey.getBlockState(pos(p, x, 65, 4)).is(Blocks.LECTERN)) return false;
+        return true;
+    }
+
     private static void title(ServerPlayer player) {
         player.connection.send(new ClientboundSetTitlesAnimationPacket(10, 80, 20));
         player.connection.send(new ClientboundSetSubtitleTextPacket(Component.translatable("dfcraft.grey.task_hint")));
@@ -271,6 +279,25 @@ public final class GreyWorld {
         }
         return true;
     }
+    /**
+     * Аварийный выход из Серого мира (включая старую пустоту {@code dfcraft:grey_world}).
+     *
+     * <p>Вызывается страховкой {@link DimRescue}, когда испытание уже не идёт, а игрок остался в измерении,
+     * или когда он падает в пустоту ниже площадки. Возвращает игрока в сохранённую точку возврата
+     * (или на мировой спавн) и снимает флаги испытания, чтобы тик снова не затянул его в пустоту.
+     */
+    static boolean rescue(ServerPlayer p) {
+        CompoundTag s = DFcraft.state(p);
+        if (!inside(p)) return false;
+        if (!relocate(p, s)) return false;
+        s.putBoolean(DfKeys.GREY_ACTIVE, false);
+        s.putInt(DfKeys.GREY_SIT, 0);
+        s.putInt(DfKeys.GREY_SELECTED, -1);
+        PhoneNetwork.closeTrial(p);
+        say(p, "Серый мир отпустил вас: вы вернулись в обычный мир.");
+        return true;
+    }
+
     private static void exit(ServerPlayer p, CompoundTag s) {
         if (!p.level().dimension().equals(DIMENSION) || !s.getBoolean(DfKeys.GREY_ACTIVE) || s.getInt(DfKeys.GREY_SOLVED) != 7) return;
         if (!relocate(p, s)) return;
@@ -377,7 +404,11 @@ public final class GreyWorld {
         if (s.getBoolean(DfKeys.GREY_ACTIVE) && !p.level().dimension().equals(DIMENSION)) {
             ServerLevel grey = p.getServer().getLevel(DIMENSION);
             if (grey != null) {
-                if (s.getInt(DfKeys.GREY_BUILD_VERSION) < 4) prepare(grey, p, s);
+                // Мёртвого игрока не переносим: иначе сразу после смерти он «оживает» в Сером мире.
+                if (!p.isAlive()) return;
+                // Вернувшегося игрока не бросаем на голый пятачок: если площадка или кафедры пропали
+                // (пересозданный мир, потерянный чанк), испытание строится заново.
+                if (s.getInt(DfKeys.GREY_BUILD_VERSION) < 4 || !trialIntact(grey, p)) prepare(grey, p, s);
                 if (teleportToSpawn(p, grey)) title(p);
             }
             return;
@@ -516,6 +547,23 @@ public final class GreyWorld {
     @SubscribeEvent public void preventPlace(BlockEvent.EntityPlaceEvent e) {
         if (e.getEntity() instanceof ServerPlayer p && inside(p)) e.setCanceled(true);
     }
+    /**
+     * Респавн после смерти не должен оживлять игрока в Сером мире по устаревшему флагу.
+     *
+     * <p>Смерть внутри Серого мира отменяется в {@link #preventDeath}, поэтому флаг, который остался
+     * после смерти в обычном мире, — это «висящее» испытание. Снимаем его, а не переносим игрока.
+     */
+    @SubscribeEvent public void respawn(PlayerEvent.PlayerRespawnEvent event) {
+        if (!(event.getEntity() instanceof ServerPlayer p)) return;
+        CompoundTag s = DFcraft.state(p);
+        if (!s.getBoolean(DfKeys.GREY_ACTIVE) || inside(p)) return;
+        s.putBoolean(DfKeys.GREY_ACTIVE, false);
+        s.putInt(DfKeys.GREY_SIT, 0);
+        s.putInt(DfKeys.GREY_SELECTED, -1);
+        PhoneNetwork.closeTrial(p);
+        say(p, "Серый мир отпустил вас после смерти. Испытание можно начать заново.");
+    }
+
     @SubscribeEvent public void preventDeath(LivingDeathEvent e) {
         if (!(e.getEntity() instanceof ServerPlayer p) || !inside(p) || !DFcraft.state(p).getBoolean(DfKeys.GREY_ACTIVE)) return;
         e.setCanceled(true);

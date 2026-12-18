@@ -230,6 +230,7 @@ public final class DFcraft {
         MinecraftForge.EVENT_BUS.register(new FatSystem());
         MinecraftForge.EVENT_BUS.register(new YouthSystems());
         MinecraftForge.EVENT_BUS.register(new GreyWorld());
+        MinecraftForge.EVENT_BUS.register(new DimRescue());
         MinecraftForge.EVENT_BUS.register(new OreHistory());
         MinecraftForge.EVENT_BUS.register(new Surge());
         MinecraftForge.EVENT_BUS.register(new PhoneGrowth());

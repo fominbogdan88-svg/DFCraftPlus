@@ -410,6 +410,7 @@ public final class TestCommands {
                 ServerPlayer target = EntityArgument.getPlayer(c, "player");
                 int result = GreyWorld.emergencyEscape(target);
                 if (result == 0) result = NazarArena.emergencyEscape(target);
+                if (result == 0 && DimRescue.sendHome(target)) result = 1;
                 return result;
             })));
         root.then(Commands.literal("lipstick_alert").executes(c -> {

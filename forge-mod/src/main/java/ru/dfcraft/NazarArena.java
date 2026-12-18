@@ -185,9 +185,8 @@ public final class NazarArena {
         PhoneNetwork.sync(p);
         return 1;
     }
-    private static boolean goBack(ServerPlayer p, boolean victory) {
-        CompoundTag s = DFcraft.state(p);
-        if (!s.getBoolean(DfKeys.NAZAR_ACTIVE)) return false;
+    /** Перенос игрока назад из арены: сохранённая точка возврата, иначе мировой спавн обычного мира. */
+    private static boolean relocateOut(ServerPlayer p, CompoundTag s) {
         ResourceLocation dim = ResourceLocation.tryParse(s.getString(DfKeys.NAZAR_RETURN_DIM));
         ServerLevel target = dim == null ? null : p.getServer().getLevel(ResourceKey.create(Registries.DIMENSION,dim));
         BlockPos safe = target == null ? null : SafeReturn.find(target,
@@ -197,8 +196,14 @@ public final class NazarArena {
             BlockPos spawn = target.getSharedSpawnPos();
             safe = SafeReturn.find(target, spawn.getX() + .5, spawn.getY() + 1, spawn.getZ() + .5, 16);
         }
-        if (target == null || safe == null || !p.teleportTo(target, safe.getX() + .5, safe.getY(), safe.getZ() + .5,
-                Set.of(), s.getFloat(DfKeys.NAZAR_RETURN_YAW), s.getFloat(DfKeys.NAZAR_RETURN_PITCH))) return false;
+        return target != null && safe != null && p.teleportTo(target, safe.getX() + .5, safe.getY(), safe.getZ() + .5,
+            Set.of(), s.getFloat(DfKeys.NAZAR_RETURN_YAW), s.getFloat(DfKeys.NAZAR_RETURN_PITCH));
+    }
+
+    private static boolean goBack(ServerPlayer p, boolean victory) {
+        CompoundTag s = DFcraft.state(p);
+        if (!s.getBoolean(DfKeys.NAZAR_ACTIVE)) return false;
+        if (!relocateOut(p, s)) return false;
         s.putBoolean(DfKeys.NAZAR_ACTIVE,false);
         cleanupEncounter(p, s);
         if (victory && s.hasUUID(DfKeys.NAZAR_BOSS) &&
@@ -316,9 +321,37 @@ public final class NazarArena {
     }
 
     static int emergencyEscape(ServerPlayer p) {
-        if (!DFcraft.state(p).getBoolean(DfKeys.NAZAR_ACTIVE)) return 0;
-        return goBack(p, false) ? 1 : 0;
+        if (!DFcraft.state(p).getBoolean(DfKeys.NAZAR_ACTIVE) && !inside(p)) return 0;
+        return rescue(p) ? 1 : 0;
     }
+    /** «Вечный» бой, из которого игрока не удалось вернуть: флаги чистятся, босс убирается. */
+    private static void abortEncounter(ServerPlayer p, CompoundTag s) {
+        s.putBoolean(DfKeys.NAZAR_ACTIVE, false);
+        s.putBoolean(DfKeys.NAZAR_WON, false);
+        cleanupEncounter(p, s);
+        PhoneNetwork.sync(p);
+        say(p, "Бой прерван. Вы вернулись в обычный мир.");
+    }
+
+    /**
+     * Аварийный выход с Дачи Батёка.
+     *
+     * <p>Арена — измерение без рельефа: если активного боя нет (или игрок падает мимо участка),
+     * оставаться там нельзя, иначе это и есть «серая пустота» после смерти. Возвращает игрока
+     * в сохранённую точку возврата, иначе на мировой спавн обычного мира.
+     */
+    static boolean rescue(ServerPlayer p) {
+        CompoundTag s = DFcraft.state(p);
+        if (!inside(p)) return false;
+        if (s.getBoolean(DfKeys.NAZAR_ACTIVE) && goBack(p, false)) return true;
+        if (s.getBoolean(DfKeys.NAZAR_ACTIVE)) abortEncounter(p, s);
+        if (!relocateOut(p, s)) return false;
+        cleanupEncounter(p, s);
+        PhoneNetwork.sync(p);
+        say(p, "Дача Батёка отпустила вас: вы вернулись в обычный мир.");
+        return true;
+    }
+
     private static void registerEncounterCommand(RegisterCommandsEvent event, String literal) {
         event.getDispatcher().register(Commands.literal(literal)
             .executes(c -> {
@@ -413,7 +446,12 @@ public final class NazarArena {
         }
     }
     @SubscribeEvent public void respawn(PlayerEvent.PlayerRespawnEvent event) {
-        if (event.getEntity() instanceof ServerPlayer p && DFcraft.state(p).getBoolean(DfKeys.NAZAR_ACTIVE)) goBack(p,false);
+        if (!(event.getEntity() instanceof ServerPlayer p)) return;
+        CompoundTag s = DFcraft.state(p);
+        if (!s.getBoolean(DfKeys.NAZAR_ACTIVE)) return;
+        // Смерть в бою раньше могла оставить игрока в пустоте арены или с «вечным» флагом боя:
+        // если вернуть его не удалось, бой закрываем, а из пустоты его вытащит DimRescue.
+        if (!goBack(p,false)) abortEncounter(p, s);
     }
     @SubscribeEvent public void tick(TickEvent.PlayerTickEvent.Post event) {
         if (!(event.player instanceof ServerPlayer p)) return;
