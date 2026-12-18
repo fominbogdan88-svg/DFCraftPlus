@@ -77,12 +77,12 @@ public final class BatyokBearModel extends HierarchicalModel<NazarEntity> {
         return BatyokBearLayout.createBodyLayer();
     }
 
-    @Override
     /** Торс: к нему крепится позвоночный Сандевистан (см. SandevistanBackLayer). */
     public ModelPart torso() {
         return parts[TORSO];
     }
 
+    @Override
     public ModelPart root() {
         return root;
     }
