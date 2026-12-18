@@ -98,10 +98,10 @@ public final class GelikModel extends HierarchicalModel<AbstractCarEntity> {
                 .texOffs(34, 214).addBox(-5.0F, -9.0F, 29.0F, 10.0F, 10.0F, 4.0F)
                 .texOffs(106, 214).addBox(-11.0F, -17.0F, -15.0F, 22.0F, 11.0F, 1.0F)
                 .texOffs(156, 229).addBox(-11.0F, -17.0F, 26.0F, 22.0F, 9.0F, 1.0F)
-                .texOffs(80, 150).addBox(-13.0F, -16.0F, -14.0F, 1.0F, 9.0F, 17.0F)
-                .texOffs(0, 150).addBox(-13.0F, -16.0F, 5.0F, 1.0F, 9.0F, 19.0F)
-                .texOffs(116, 150).addBox(12.0F, -16.0F, -14.0F, 1.0F, 9.0F, 17.0F)
-                .texOffs(40, 150).addBox(12.0F, -16.0F, 5.0F, 1.0F, 9.0F, 19.0F),
+                .texOffs(80, 150).addBox(-12.95F, -16.0F, -14.0F, 0.9F, 9.0F, 17.0F)
+                .texOffs(0, 150).addBox(-12.95F, -16.0F, 5.0F, 0.9F, 9.0F, 19.0F)
+                .texOffs(116, 150).addBox(12.05F, -16.0F, -14.0F, 0.9F, 9.0F, 17.0F)
+                .texOffs(40, 150).addBox(12.05F, -16.0F, 5.0F, 0.9F, 9.0F, 19.0F),
                 PartPose.offset(0.0F, 12.0F, 0.0F));
 
         PartDefinition wl = body.addOrReplaceChild("wing_l", CubeListBuilder.create()

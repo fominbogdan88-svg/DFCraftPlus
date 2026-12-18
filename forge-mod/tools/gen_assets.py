@@ -10,7 +10,7 @@
   textures/entity/squirrel_man.png   (модель SquirrelManModel.java написана вручную под эти UV)
 Запуск из папки forge-mod:  python tools/gen_assets.py
 """
-import json, os, random
+import json, math, os, random
 from PIL import Image, ImageDraw
 
 ROOT = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..")
@@ -143,6 +143,7 @@ class Sheet:
         self.pos = {}
 
     def alloc(self, w, h):
+        w, h = int(math.ceil(w)), int(math.ceil(h))
         if self.x + w > self.w:
             self.x, self.y, self.row = 0, self.y + self.row, 0
         if self.y + h > self.h:
@@ -158,8 +159,10 @@ class Sheet:
             self.pos[id(c)] = self.cube(c[3], c[4], c[5], c[6])
 
     def cube(self, w, h, d, faces):
-        u, v = self.alloc(2 * d + 2 * w, d + h)
-        paint_cube(self.img, u, v, w, h, d, faces)
+        # Размеры могут быть дробными (стёкла с зазором 0.05 от стоек), а пиксели — целые:
+        # место на листе выделяем по ceil, развёртку рисуем по округлённым размерам.
+        u, v = self.alloc(math.ceil(2 * d + 2 * w), math.ceil(d + h))
+        paint_cube(self.img, u, v, int(round(w)), int(round(h)), int(round(d)), faces)
         return u, v
 
 
@@ -170,7 +173,7 @@ def num(n):
 def box_java(sheet, c):
     x, y, z, w, h, d, faces = c
     u, v = sheet.pos[id(c)] if id(c) in sheet.pos else sheet.cube(w, h, d, faces)
-    return ".texOffs(%d, %d).addBox(%s, %s, %s, %d.0F, %d.0F, %d.0F)" % (u, v, num(x), num(y), num(z), w, h, d)
+    return ".texOffs(%d, %d).addBox(%s, %s, %s, %s, %s, %s)" % (u, v, num(x), num(y), num(z), num(w), num(h), num(d))
 
 
 def cubes_code(S, cubes, indent="                        "):
@@ -242,9 +245,11 @@ def build_gelik():
     # Рисуются последними, чтобы салон за ними был виден сквозь тонировку, а не отсекался по глубине.
     B(-11, 11, 18, 29, -15, -14, {"all": glass})                                             # лобовое
     B(-11, 11, 20, 29, 26, 27, {"all": glass})                                               # заднее стекло
+    # Боковые стёкла утоплены на 0.05 внутрь относительно плоскостей стоек (x = -13/-12 и 12/13):
+    # так грани стекла и стойки не лежат в одной плоскости и z-fighting невозможен.
     for sx in (-13, 12):
-        B(sx, sx + 1, 19, 28, -14, 3, {"all": glass})                                        # передние боковые
-        B(sx, sx + 1, 19, 28, 5, 24, {"all": glass})                                         # задние боковые
+        B(sx + 0.05, sx + 0.95, 19, 28, -14, 3, {"all": glass})                              # передние боковые
+        B(sx + 0.05, sx + 0.95, 19, 28, 5, 24, {"all": glass})                               # задние боковые
 
     wheels = {}
     tire = solid(hexc("0f1013"), 1.2, 0.9)
