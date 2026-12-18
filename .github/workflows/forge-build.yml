@@ -66,3 +66,5 @@ jobs:
           python-version: '3.12'
       - name: Проверить JSON, модели, lang и sounds
         run: python3 tools/check_resources.py
+      - name: Проверить проводку действий телефона
+        run: python3 tools/check_actions.py

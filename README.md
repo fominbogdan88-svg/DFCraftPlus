@@ -11,6 +11,9 @@
   фатальных ошибках в логе.
 - Ресурсы: `tools/check_resources.py` проверяет JSON, ссылки моделей на текстуры, паритет `ru_ru`/`en_us`
   и файлы `sounds.json`.
+- Действия телефона: `tools/check_actions.py` сверяет клиентские `send("…")`, `PhoneNetwork.ACTIONS`,
+  серверные `case "…"` и `docs/COMMANDS.md` — ловит опечатку в id кнопки, действие без обработчика и
+  дубликат строки в `Set.of` (дубликат роняет игру при загрузке класса).
 - Аудит-правки: [CHANGELOG.md](CHANGELOG.md), отчёты по фазам — `REPORT_PHASE_0.md`, `REPORT_PHASE_1.md`,
   `REPORT_PHASE_2.md`, `REPORT_PHASE_3.md`.
 
