@@ -67,6 +67,15 @@ public final class CarClientController {
 
     @SubscribeEvent
     public static void renderDriverPose(RenderPlayerEvent.Pre event) {
+        // Самокат: руки на руле через расширенный Forge enum ArmPose (см. ScooterArmPose).
+        if (event.getEntity().getVehicle() instanceof ru.dfcraft.CyberScooterEntity scooter) {
+            if (scooter.getControllingPassenger() == event.getEntity()) {
+                PlayerModel<?> model = event.getRenderer().getModel();
+                model.rightArmPose = ScooterArmPose.HANDLEBARS_POSE;
+                model.leftArmPose = ScooterArmPose.HANDLEBARS_POSE;
+            }
+            return;
+        }
         if (!(event.getEntity().getVehicle() instanceof AbstractCarEntity car)) return;
         if (car.getControllingPassenger() != event.getEntity()) return;
         PlayerModel<?> model = event.getRenderer().getModel();
