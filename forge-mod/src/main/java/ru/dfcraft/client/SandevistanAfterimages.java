@@ -122,7 +122,10 @@ public final class SandevistanAfterimages {
     }
 
     private static void drawAll(RenderLevelStageEvent event, Minecraft mc) {
-        PoseStack pose = event.getPoseStack();
+        // В Forge 1.21.1 RenderLevelStageEvent.getPoseStack() отдаёт Matrix4f (поза стадии), а не PoseStack:
+        // заводим свой стек и стартуем с этой матрицы, иначе translate масштабируется относительно мира.
+        PoseStack pose = new PoseStack();
+        pose.last().pose().mul(event.getPoseStack());
         var cam = event.getCamera().getPosition();
         MultiBufferSource.BufferSource buffers = mc.renderBuffers().bufferSource();
         RenderType type = RenderType.entityTranslucent(WHITE);
