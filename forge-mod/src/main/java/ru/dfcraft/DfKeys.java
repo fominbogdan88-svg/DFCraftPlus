@@ -48,6 +48,7 @@ public final class DfKeys {
     public static final String DETOX_DECAY_TICKER = "detoxDecayTicker";
     public static final String DF_COINS = "dfCoins";
     public static final String DI_APPROACH_STAGE = "diApproachStage";
+    public static final String SON_BORN = "sonBorn";
     public static final String DI_BARGAIN = "diBargain";
     public static final String DI_COUNTDOWN = "diCountdown";
     public static final String DI_GLIMPSE = "diGlimpse";

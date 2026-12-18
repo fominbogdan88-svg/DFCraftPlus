@@ -28,7 +28,7 @@ public final class PhoneClientState {
             100, false, 0, 0, 1, 1, 0, 0, 0, 0,
             0, "", "",
             false, 0, "", "", "", "", "", "", 0, 0, "", 0,
-            0, 0);
+            0);
     }
 
     public static void receive(PhoneNetwork.State state) { current = state; }

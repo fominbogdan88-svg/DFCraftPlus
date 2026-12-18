@@ -45,7 +45,7 @@ public final class PhoneNetwork {
                              boolean mathCallActive, int mathTutorIndex, String mathTutorName,
                              String mathQuestion, String mathOpt0, String mathOpt1, String mathOpt2, String mathOpt3,
                              int mathTimeLeft, int deliverySeconds, String deliveryLabel, int mamoFails,
-                             int flags, int vault) {
+                             int flags) {
         /** bit 0 = fat, bit 1 = detox lock, bit 2 = stream live. */
         public boolean fat() { return (flags & 1) != 0; }
         public boolean detoxLocked() { return (flags & 2) != 0; }
@@ -69,8 +69,8 @@ public final class PhoneNetwork {
     private static final java.util.Set<String> ACTIONS = java.util.Set.of(
             "add", "admin", "admin_reset", "adult", "air_jump", "app", "apple", "baked_potato", "banana",
             "beetroot", "beetroot_soup", "buy_black", "buy_spark", "buy_wave", "cake", "cancel", "carrot",
-            "clicker", "clicker_open", "clicker_tap", "cooked_cod", "cooked_salmon", "cookie", "crypto",
-            "crypto_buy", "crypto_sell", "crypto_tap", "crypto_upgrade", "delivery", "delivery_banana",
+            "clicker", "clicker_open", "cooked_cod", "cooked_salmon", "cookie", "crypto",
+            "crypto_buy", "crypto_sell", "crypto_upgrade", "delivery", "delivery_banana",
             "delivery_energy", "delivery_healthy", "delivery_powerbank", "delivery_shawarma", "delivery_vodka",
             "dismiss_status", "dopamine", "dota", "dota_archer", "dota_buy_aghs", "dota_buy_blink",
             "dota_buy_midas", "dota_fight_backdoor", "dota_fight_save", "dota_fight_ult", "dota_lane_farm",
@@ -88,14 +88,17 @@ public final class PhoneNetwork {
             "summon_scooter", "surge", "surge_axe", "surge_pickaxe", "surge_shovel", "surge_sword",
             "sweet_berries", "sync", "taxi", "taxi_cancel", "taxi_request", "tg", "tg_call_danila",
             "tg_call_karina", "tiktok", "tiktok_like", "tiktok_video_abort", "tiktok_video_begin",
-            "tiktok_video_complete", "tiktok_video_stop", "trial_answer", "vault", "vault_deposit",
-            "vault_deposit_all", "vault_withdraw", "vodka", "wendis", "wet_sponge", "yes", "youtube",
+            "tiktok_video_complete", "tiktok_video_stop", "trial_answer", "upg_exchange",
+            "upg_exchange_all", "upg_wheel", "vodka", "wendis", "wet_sponge", "yes", "youtube",
             "youtube_pause", "youtube_resume", "youtube_video_abort", "youtube_video_begin",
             "youtube_video_complete", "youtube_video_stop");
 
+    /** Все известные действия телефона — используется для подсказок в /dfcraft <действие>. */
+    static java.util.Set<String> knownActions() { return ACTIONS; }
+
     private static final String[] ACTION_PREFIXES = {
             "admin_", "admin_addiction_", "admin_dopamine_", "admin_views_", "delivery_", "notif_",
-            "skin_", "tg_call_", "vault_"
+            "ringtone_", "skin_"
     };
 
     private static final int ACTION_BURST = 40;
@@ -123,9 +126,6 @@ public final class PhoneNetwork {
     }
 
     /** Token bucket + whitelist: a flood or a garbage action never reaches the game logic. */
-    /** Все известные действия телефона — используется для подсказок в /dfcraft <действие>. */
-    static java.util.Set<String> knownActions() { return ACTIONS; }
-
     private static boolean guard(ServerPlayer player, String action) {
         if (action.isEmpty() || action.length() > 64 || !action.matches("[a-z][a-z0-9_]*")) {
             return false;
@@ -178,9 +178,8 @@ public final class PhoneNetwork {
                 else if (act.equals("taxi_cancel")) MomoTaxiService.cancel(p);
                 else if (act.equals("group_message")) ChatService.doubleWhopperChat(p, msg.text());
                 else if (act.equals("octo_message")) ChatService.octopusChat(p, msg.text());
-                else if (act.startsWith("delivery_") || act.equals("clicker_tap") || act.startsWith("skin_")
-                    || act.equals("summon_scooter") || act.startsWith("notif_")
-                    || act.startsWith("vault_") || act.startsWith("tg_call_")) {
+                else if (act.startsWith("delivery_") || act.equals("clicker_tap") || act.startsWith("upg_") || act.startsWith("skin_")
+                    || act.startsWith("ringtone_") || act.equals("summon_scooter") || act.startsWith("notif_")) {
                     PhoneAppsService.handleAction(p, act, msg.text());
                 } else if (!act.equals("sync")) {
                     DFcraft.action(p, act, msg.text());
@@ -235,7 +234,7 @@ public final class PhoneNetwork {
                 buf.writeUtf(clip(msg.mathOpt2(), 96), 96); buf.writeUtf(clip(msg.mathOpt3(), 96), 96);
                 buf.writeVarInt(msg.mathTimeLeft()); buf.writeVarInt(msg.deliverySeconds());
                 buf.writeUtf(clip(msg.deliveryLabel(), 96), 96); buf.writeVarInt(msg.mamoFails());
-                buf.writeVarInt(msg.flags()); buf.writeVarInt(msg.vault());
+                buf.writeVarInt(msg.flags());
             })
             .decoder(buf -> new ExtraState(
                 buf.readVarInt(), buf.readBoolean(), buf.readVarInt(), buf.readVarInt(),
@@ -244,7 +243,7 @@ public final class PhoneNetwork {
                 buf.readBoolean(), buf.readVarInt(), buf.readUtf(64), buf.readUtf(256),
                 buf.readUtf(96), buf.readUtf(96), buf.readUtf(96), buf.readUtf(96),
                 buf.readVarInt(), buf.readVarInt(), buf.readUtf(96), buf.readVarInt(),
-                buf.readVarInt(), buf.readVarInt()))
+                buf.readVarInt()))
             .consumerMainThread((msg, ctx) -> DistExecutor.unsafeRunWhenOn(Dist.CLIENT, () -> () -> PhoneClientState.receiveExtra(msg)))
             .add();
 
@@ -434,8 +433,7 @@ public final class PhoneNetwork {
             s.getString(DfKeys.APP_DELIVERY_LABEL), s.getInt(DfKeys.MAMO_VIOLATIONS),
             (NutritionSystem.fatSeverity(NutritionSystem.potassiumMg(s)) > 0.02 ? 1 : 0)
                     | (DigitalDetoxSafeBlock.lockSeconds(s) > 0 ? 2 : 0)
-                    | (s.getBoolean(DfKeys.STREAM_ACTIVE) ? 4 : 0),
-            PhoneVault.stored(s));
+                    | (s.getBoolean(DfKeys.STREAM_ACTIVE) ? 4 : 0));
 
         // Dirty sync: an unchanged snapshot is not resent, and at most one pair per 2 ticks.
         Snapshot snapshot = new Snapshot(state, extra);

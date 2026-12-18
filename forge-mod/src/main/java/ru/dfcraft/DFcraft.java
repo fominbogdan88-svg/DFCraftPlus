@@ -206,7 +206,8 @@ public final class DFcraft {
             .title(Component.translatable("itemGroup.dfcraft"))
             .icon(() -> new ItemStack(BANANA.get()))
             .displayItems((parameters, output) -> {
-                for (Item item : userFacingCustomItems()) output.accept(item);
+                // Все предметы мода в одной вкладке (кроме служебных «phone_grown_*» — это только оверлеи).
+                for (Item item : allModItems()) output.accept(item);
             }).build());
     static final Map<UUID, ServerBossEvent> bars = new HashMap<>();
     private static final Map<UUID, ServerBossEvent> addictionBars = new HashMap<>();
@@ -263,6 +264,16 @@ public final class DFcraft {
         event.put(MATH_TUTOR.get(), MathTutorEntity.attributes().build());
         event.put(DANILA.get(), DanilaEntity.attributes().build());
         event.put(SQUIRREL_MAN.get(), SquirrelManEntity.attributes().build());
+    }
+
+    /** Каждый зарегистрированный предмет мода, включая блоки, технику и инструменты Surge. */
+    static List<Item> allModItems() {
+        List<Item> all = new java.util.ArrayList<>();
+        for (Item item : net.minecraft.core.registries.BuiltInRegistries.ITEM) {
+            ResourceLocation key = net.minecraft.core.registries.BuiltInRegistries.ITEM.getKey(item);
+            if (key.getNamespace().equals(ID) && !key.getPath().startsWith("phone_grown_")) all.add(item);
+        }
+        return all;
     }
 
     static List<Item> userFacingCustomItems() {

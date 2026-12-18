@@ -16,6 +16,14 @@ void main() {
     // The main target's far-plane pixels are the sky. Keep them untouched so
     // night-sky colours and brightness are not crushed by the world filter.
     float sky = step(0.99999, depth);
+    // Частицы погоды (снег, пепел) висят в небе с собственной глубиной: раньше они попадали
+    // под фильтр и превращались в чёрные квадраты. Пиксель, окружённый небом, не трогаем.
+    vec2 px = 2.0 / vec2(textureSize(DiffuseDepthSampler, 0));
+    float around = step(0.99999, texture(DiffuseDepthSampler, texCoord + vec2(px.x, 0.0)).r)
+                 + step(0.99999, texture(DiffuseDepthSampler, texCoord - vec2(px.x, 0.0)).r)
+                 + step(0.99999, texture(DiffuseDepthSampler, texCoord + vec2(0.0, px.y)).r)
+                 + step(0.99999, texture(DiffuseDepthSampler, texCoord - vec2(0.0, px.y)).r);
+    sky = max(sky, step(3.5, around));
     float worldAmount = amount * (1.0 - sky);
     fragColor = vec4(mix(scene.rgb, grey, worldAmount), scene.a);
 }

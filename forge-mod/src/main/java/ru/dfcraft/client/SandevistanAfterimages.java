@@ -32,9 +32,9 @@ import java.util.UUID;
  */
 @Mod.EventBusSubscriber(modid = DFcraft.ID, value = Dist.CLIENT)
 public final class SandevistanAfterimages {
-    private static final int LIFE_TICKS = 14;
-    private static final int SPAWN_EVERY = 2;
-    private static final int MAX_GHOSTS = 160;
+    private static final int LIFE_TICKS = 9;
+    private static final int SPAWN_EVERY = 3;
+    private static final int MAX_GHOSTS = 48;
     // Своя белая текстура (ванильной textures/misc/white.png нет) => однотонный силуэт вместо скина.
     private static final ResourceLocation WHITE =
             ResourceLocation.fromNamespaceAndPath(DFcraft.ID, "textures/misc/white.png");
@@ -63,6 +63,10 @@ public final class SandevistanAfterimages {
         for (Player p : mc.level.players()) {
             if (!SandevistanService.hasSand(p) || GHOSTS.size() >= MAX_GHOSTS) {
                 continue;
+            }
+            double dx = p.getX() - p.xo, dz = p.getZ() - p.zo;
+            if (dx * dx + dz * dz < 0.0064) {
+                continue; // стоит на месте — не оставляем «слипшихся» силуэтов
             }
             GHOSTS.add(new Ghost(p.getUUID(), now, p.getX(), p.getY(), p.getZ(), p.yBodyRot,
                     p.walkAnimation.position(), p.walkAnimation.speed(), p.tickCount,
@@ -95,11 +99,17 @@ public final class SandevistanAfterimages {
             if (life >= 1.0F) {
                 continue;
             }
+            // Силуэты рядом с камерой закрывают обзор — не рисуем их вовсе.
+            var cam = mc.gameRenderer.getMainCamera().getPosition();
+            double cdx = g.x() - cam.x, cdy = g.y() + 0.9 - cam.y, cdz = g.z() - cam.z;
+            if (cdx * cdx + cdy * cdy + cdz * cdz < 6.25) {
+                continue;
+            }
             // Бирюзовый (0x33E8FF) -> зелёный (0x5BFF6A)
             int r = (int) Mth.lerp(life, 0x33, 0x5B);
             int gr = (int) Mth.lerp(life, 0xE8, 0xFF);
             int b = (int) Mth.lerp(life, 0xFF, 0x6A);
-            int a = (int) (150 * (1.0F - life));
+            int a = (int) (90 * (1.0F - life) * (1.0F - life));
             int color = (a << 24) | (r << 16) | (gr << 8) | b;
 
             pose.pushPose();

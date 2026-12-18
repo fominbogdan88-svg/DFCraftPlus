@@ -23,6 +23,8 @@ public final class PhoneAppsService {
 
     public static final String[] SKIN_NAMES = {"Midnight OLED", "Cyber Neon", "Rose Gold", "Ocean Glass", "Matrix Emerald"};
     public static final int[] SKIN_COSTS = {0, 80, 140, 200, 300};
+    public static final String[] RINGTONE_NAMES = {"Классика", "Фонк-рингтон", "Пиксель-бип", "Октава Pro"};
+    public static final int[] RINGTONE_COSTS = {0, 60, 120, 180};
 
     private static final String[] PUSH_SENDERS = {"Карина", "Батёк", "Момо", "Сын"};
     private static final String[] PUSH_TEXTS = {
@@ -70,10 +72,11 @@ public final class PhoneAppsService {
     }
 
     private static void triggerPush(ServerPlayer player, CompoundTag s) {
-        int who = player.getRandom().nextInt(PUSH_SENDERS.length);
-        // Respect blocked contacts
+        // «Сын» пишет только после того, как сын действительно родился.
         int blockedMask = s.getInt(DfKeys.PUSH_BLOCKED_MASK);
-        for (int tries = 0; tries < 4; tries++) {
+        if (!s.getBoolean(DfKeys.SON_BORN)) blockedMask |= 1 << 3;
+        int who = player.getRandom().nextInt(PUSH_SENDERS.length);
+        for (int tries = 0; tries < PUSH_SENDERS.length; tries++) {
             int idx = (who + tries) % PUSH_SENDERS.length;
             if ((blockedMask & (1 << idx)) == 0) {
                 who = idx;
@@ -90,9 +93,15 @@ public final class PhoneAppsService {
         player.displayClientMessage(Component.translatable("dfcraft.auto.uvedomlenie_ot_s_otkroyte_telefo", PUSH_SENDERS[who]).withStyle(ChatFormatting.AQUA), true);
     }
 
-    /** Рингтоны удалены: остаётся один тихий системный «пинг» без выбора мелодий. */
     public static void playRingtone(ServerPlayer player, CompoundTag s, float pitchBoost) {
-        player.playNotifySound(SoundEvents.EXPERIENCE_ORB_PICKUP, SoundSource.PLAYERS, 0.25f, 1.4f);
+        int ring = Math.clamp(s.getInt(DfKeys.PHONE_RINGTONE), 0, RINGTONE_NAMES.length - 1);
+        var sound = switch (ring) {
+            case 1 -> SoundEvents.NOTE_BLOCK_BASS.value();
+            case 2 -> SoundEvents.NOTE_BLOCK_BIT.value();
+            case 3 -> SoundEvents.AMETHYST_BLOCK_CHIME;
+            default -> SoundEvents.NOTE_BLOCK_PLING.value();
+        };
+        player.playNotifySound(sound, SoundSource.PLAYERS, 0.55f, pitchBoost);
     }
 
     private static void clearPush(CompoundTag s) {
@@ -111,9 +120,9 @@ public final class PhoneAppsService {
         switch (action) {
             case "clicker_open" -> { return 1; }
             case "clicker_tap" -> { return clickerTap(player, s); }
-            case "vault_deposit" -> { return PhoneVault.deposit(player, parseInt(text, -1), false); }
-            case "vault_deposit_all" -> { return PhoneVault.deposit(player, parseInt(text, -1), true); }
-            case "vault_withdraw" -> { return PhoneVault.withdraw(player); }
+            case "upg_exchange" -> { return PhoneUpgrader.exchange(player, parseInt(text, -1), false); }
+            case "upg_exchange_all" -> { return PhoneUpgrader.exchange(player, parseInt(text, -1), true); }
+            case "upg_wheel" -> { return PhoneUpgrader.wheel(player, parseInt(text, -1)); }
             case "tg_call_danila" -> { return DanilaService.call(player); }
             case "tg_call_karina" -> { return KarinaService.callTo(player); }
             case "delivery_shawarma" -> { return startDelivery(player, s, "shawarma", "Шаурма (доставка)", 35, 22); }
@@ -129,7 +138,7 @@ public final class PhoneAppsService {
                 }
                 int hc = Math.max(0, s.getInt(DfKeys.HYPE_COINS));
                 if (hc < 120) {
-                    DFcraft.message(player, "Нужно 120 HC для вызова Cyber Scooter.");
+                    DFcraft.message(player, "Нужно 120 ДК для вызова Cyber Scooter.");
                     return 0;
                 }
                 if (!(player.level() instanceof ServerLevel srv)) return 0;
@@ -153,7 +162,7 @@ public final class PhoneAppsService {
                 s.putInt(DfKeys.APP_SCOOTER_SUMMON_CD, 60);
                 srv.sendParticles(ParticleTypes.ELECTRIC_SPARK, pos.getX() + 0.5, pos.getY() + 0.6, pos.getZ() + 0.5, 18, 0.4, 0.4, 0.4, 0.1);
                 player.startRiding(scooter, true);
-                DFcraft.message(player, "🛴 Cyber Scooter вызван и припаркован под вами! (−120 HC)");
+                DFcraft.message(player, "🛴 Cyber Scooter вызван и припаркован под вами! (−120 ДК)");
                 return 1;
             }
             case "notif_reply" -> { return resolvePush(player, s, 1); }
@@ -168,7 +177,7 @@ public final class PhoneAppsService {
                         int cost = SKIN_COSTS[idx];
                         int hc = Math.max(0, s.getInt(DfKeys.HYPE_COINS));
                         if (hc < cost) {
-                            DFcraft.message(player, "Нужно " + cost + " HC для скина «" + SKIN_NAMES[idx] + "».");
+                            DFcraft.message(player, "Нужно " + cost + " ДК для скина «" + SKIN_NAMES[idx] + "».");
                             return 0;
                         }
                         s.putInt(DfKeys.HYPE_COINS, hc - cost);
@@ -177,6 +186,26 @@ public final class PhoneAppsService {
                     }
                     s.putInt(DfKeys.PHONE_SKIN, idx);
                     DFcraft.message(player, "🎨 Установлена тема: " + SKIN_NAMES[idx]);
+                    return 1;
+                }
+                if (action.startsWith("ringtone_")) {
+                    int idx = parseIndex(action.substring(9), RINGTONE_NAMES.length);
+                    if (idx < 0) return 0;
+                    int mask = s.getInt(DfKeys.UNLOCKED_RINGTONES_MASK) | 1;
+                    if ((mask & (1 << idx)) == 0) {
+                        int cost = RINGTONE_COSTS[idx];
+                        int hc = Math.max(0, s.getInt(DfKeys.HYPE_COINS));
+                        if (hc < cost) {
+                            DFcraft.message(player, "Нужно " + cost + " ДК для рингтона «" + RINGTONE_NAMES[idx] + "».");
+                            return 0;
+                        }
+                        s.putInt(DfKeys.HYPE_COINS, hc - cost);
+                        mask |= (1 << idx);
+                        s.putInt(DfKeys.UNLOCKED_RINGTONES_MASK, mask);
+                    }
+                    s.putInt(DfKeys.PHONE_RINGTONE, idx);
+                    playRingtone(player, s, 1.2f);
+                    DFcraft.message(player, "🔔 Рингтон: " + RINGTONE_NAMES[idx]);
                     return 1;
                 }
                 return 0;
@@ -200,7 +229,7 @@ public final class PhoneAppsService {
         }
         int hc = Math.max(0, s.getInt(DfKeys.HYPE_COINS));
         if (hc < cost) {
-            DFcraft.message(player, "Недостаточно HC для заказа (нужно " + cost + " HC).");
+            DFcraft.message(player, "Недостаточно ДК для заказа (нужно " + cost + " ДК).");
             return 0;
         }
         s.putInt(DfKeys.HYPE_COINS, hc - cost);
@@ -342,7 +371,7 @@ public final class PhoneAppsService {
                 ItemEntity gift = new ItemEntity(srv, player.getX(), player.getY() + 0.5, player.getZ(), new ItemStack(Items.MELON_SLICE, 2));
                 srv.addFreshEntity(gift);
             }
-            DFcraft.message(player, "💬 Вы ответили (" + sender + "): +20 HC, +дофамин!");
+            DFcraft.message(player, "💬 Вы ответили (" + sender + "): +20 ДК, +дофамин!");
         } else if (choice == 2) { // Ignore
             s.putInt(DfKeys.DOPAMINE, Math.max(0, s.getInt(DfKeys.DOPAMINE) - 3));
             if (idx == 1) {
