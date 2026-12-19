@@ -31,6 +31,8 @@ public final class ServerConfig {
     public static final ForgeConfigSpec.IntValue DRUG_COMEDOWN_HEAVY_HUNGER_SECONDS;
     public static final ForgeConfigSpec.IntValue DRUG_COMEDOWN_HEAVY_CONFUSION_SECONDS;
     public static final ForgeConfigSpec.BooleanValue DEBUG_COMMANDS;
+    public static final ForgeConfigSpec.BooleanValue WAVE_ENABLED;
+    public static final ForgeConfigSpec.DoubleValue TAXI_FLIGHT_SPEED_MULTIPLIER;
     public static final ForgeConfigSpec.BooleanValue UPGRADER_SHOP_ENABLED;
     public static final ForgeConfigSpec.ConfigValue<String> UPGRADER_ITEM_ID;
 
@@ -95,6 +97,19 @@ public final class ServerConfig {
             .defineInRange("drugComedownHeavyHungerSeconds", 20, 1, 600);
         DRUG_COMEDOWN_HEAVY_CONFUSION_SECONDS = b.comment("Тошнота после «Чёрной», секунды.")
             .defineInRange("drugComedownHeavyConfusionSeconds", 8, 1, 600);
+        b.pop();
+
+        b.push("drugs");
+        WAVE_ENABLED = b.comment("«Волна» (sugar_wave) в продаже и в инвентаре. false — экстренное отключение:",
+                "покупка отвечает «нет в наличии», применение предмета тоже ничего не запускает.",
+                "«Искра» и «Чёрная» этим переключателем не затрагиваются.")
+            .define("waveEnabled", false);
+        b.pop();
+
+        b.push("taxi");
+        TAXI_FLIGHT_SPEED_MULTIPLIER = b.comment("Множитель горизонтальной скорости полёта Момо такси.",
+                "1.0 — как было до ускорения; скорость режется потолком и подлётом к цели.")
+            .defineInRange("taxiFlightSpeedMultiplier", 1.9, 1.0, 4.0);
         b.pop();
 
         b.push("compat_upgrader");
@@ -209,6 +224,15 @@ public final class ServerConfig {
 
     public static int drugComedownHeavyConfusionSeconds() {
         return SPEC.isLoaded() ? DRUG_COMEDOWN_HEAVY_CONFUSION_SECONDS.get() : 8;
+    }
+
+    /** Экстренный выключатель «Волны»: false — «нет в наличии» и при покупке, и при использовании. */
+    public static boolean waveEnabled() {
+        return SPEC.isLoaded() && WAVE_ENABLED.get();
+    }
+
+    public static double taxiFlightSpeedMultiplier() {
+        return SPEC.isLoaded() ? TAXI_FLIGHT_SPEED_MULTIPLIER.get() : 1.9;
     }
 
     public static boolean upgraderShopEnabled() {
