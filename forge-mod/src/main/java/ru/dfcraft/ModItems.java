@@ -59,6 +59,11 @@ public final class ModItems {
             ItemStack stack = player.getItemInHand(hand);
             if (!(player instanceof ServerPlayer p)) return InteractionResultHolder.sidedSuccess(stack, level.isClientSide());
             CompoundTag s = state(p);
+            // Экстренный патч: «Волна» (kind 1) отключена — предмет может остаться в инвентаре, но не срабатывает.
+            if (kind == 1 && !ServerConfig.waveEnabled()) {
+                message(p, "Волны сейчас нет в наличии.");
+                return InteractionResultHolder.fail(stack);
+            }
             if (AbandonedWorld.inside(p)) { message(p, "Наркота здесь не действует."); return InteractionResultHolder.fail(stack); }
             if (s.getInt(DfKeys.SUGAR_COOLDOWN) > 0) {
                 message(p, "Наркоту пока нельзя использовать снова.");

@@ -1067,6 +1067,11 @@ public final class DFcraft {
             }
             case "shop" -> message(p, "Наркота даёт сильный краткий заряд, но замедляет восстановление.");
             case "buy_spark", "buy_wave", "buy_black" -> {
+                if (action.equals("buy_wave") && !ServerConfig.waveEnabled()) {
+                    // Экстренный патч: «Волна» вызывает баги при покупке и применении — товара нет.
+                    message(p, "Волны сейчас нет в наличии.");
+                    break;
+                }
                 if (s.getInt(DfKeys.ORDER) != 0) { message(p, "Предыдущий заказ ещё не доставлен."); break; }
                 int type = action.equals("buy_spark") ? 1 : action.equals("buy_wave") ? 2 : 3;
                 s.putInt(DfKeys.ORDER_CONFIRM, type);
@@ -1898,6 +1903,9 @@ public final class DFcraft {
     }
 
     static int sugarPrice(int type, CompoundTag s) {
+        // Экстренный патч: «Волна» снята с продажи (ServerConfig.drugs.waveEnabled=false).
+        // Цена 0 — сигнал клиенту «нет в наличии»; покупка всё равно блокируется в action().
+        if (type == 2 && !ServerConfig.waveEnabled()) return 0;
         int base = type == 1 ? 3 : type == 2 ? 6 : type == 3 ? 12 : 0;
         if (base == 0) return 0;
         String key = type == 1 ? "sparkPurchases" : type == 2 ? "wavePurchases" : "blackPurchases";
@@ -1938,6 +1946,19 @@ public final class DFcraft {
     static void deliverOrder(ServerPlayer p, CompoundTag s) {
         int type = s.getInt(DfKeys.ORDER);
         if (type == 0) return;
+        if (type == 2 && !ServerConfig.waveEnabled()) {
+            // Экстренный патч: заказ «Волны», оплаченный до отключения, отменяем и возвращаем DFC.
+            int bought = Math.max(1, s.getInt("wavePurchases"));
+            int refund = Math.min(60, 6 + (bought - 1) * 2);
+            s.putInt(DfKeys.DF_COINS, Math.max(0, s.getInt(DfKeys.DF_COINS)) + refund);
+            s.putInt("wavePurchases", Math.max(0, bought - 1));
+            s.putInt(DfKeys.OCTOPUS_PURCHASES, Math.max(0, s.getInt(DfKeys.OCTOPUS_PURCHASES) - 1));
+            s.putInt(DfKeys.ORDER, 0);
+            s.putInt(DfKeys.DELIVERY_TIMER, 0);
+            message(p, "Волны сейчас нет в наличии. Заказ отменён, " + refund + " DFC возвращены.");
+            PhoneNetwork.sync(p);
+            return;
+        }
         int time = s.getInt(DfKeys.DELIVERY_TIMER);
         if (time > 0) { s.putInt(DfKeys.DELIVERY_TIMER, time - 1); return; }
         Item item = switch (type) {

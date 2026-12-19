@@ -225,9 +225,14 @@ public final class MomoTaxiEntity extends AbstractCarEntity {
         yBodyRot = desiredYaw;
         yHeadRot = desiredYaw;
 
-        // Horizontal speed: straight line through the air, scaled by dopamine/potassium, hard-capped.
-        double speed = Math.clamp(getAttributeValue(Attributes.MOVEMENT_SPEED) * 1.1, 0.25, 1.6);
-        speed = Math.min(speed, Math.max(0.35, horizontal * 0.25));
+        // Скорость полёта. Базовая формула та же (допамин/калий), но умноженная на
+        // ServerConfig.taxiFlightSpeedMultiplier: по умолчанию 1,9x — такси больше не «ползёт».
+        double boost = Math.clamp(ServerConfig.taxiFlightSpeedMultiplier(), 1.0, 4.0);
+        double maxClimb = MAX_CLIMB_PER_TICK * Math.min(boost, 2.0);
+        double speed = Math.clamp(getAttributeValue(Attributes.MOVEMENT_SPEED) * 1.1 * boost,
+            0.25 * boost, 1.6 * boost);
+        // Тормозим только на подлёте к цели, иначе ускорение съедалось бы этим min().
+        speed = Math.min(speed, Math.max(0.35 * boost, horizontal * 0.25 * boost));
 
         // Vertical: terrain-following cruise. Looks ahead so the taxi clears hills, then descends near the target.
         double ahead = Math.min(horizontal, 16.0 + speed * 10.0);
@@ -249,8 +254,9 @@ public final class MomoTaxiEntity extends AbstractCarEntity {
         target = Math.clamp(target, server.getMinBuildHeight() + 4.0, ceiling);
         if (Double.isNaN(cruiseY)) cruiseY = getY();
         double diff = target - cruiseY;
-        cruiseY += Math.clamp(diff, -0.35, MAX_CLIMB_PER_TICK);
-        double vy = Math.clamp(cruiseY - getY(), -0.5, MAX_CLIMB_PER_TICK);
+        // Вертикаль ускоряем вместе с горизонталью, иначе такси «клюёт» и цепляет рельеф на разгоне.
+        cruiseY += Math.clamp(diff, -0.35 * Math.min(boost, 2.0), maxClimb);
+        double vy = Math.clamp(cruiseY - getY(), -0.5 * Math.min(boost, 2.0), maxClimb);
 
         Vec3 motion = new Vec3(dir.x * speed, vy, dir.z * speed);
         setDeltaMovement(motion);

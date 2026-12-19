@@ -656,7 +656,12 @@ public final class PhoneScreen extends Screen {
             }
             case "shop" -> {
                 full("Искра · " + state.sparkPrice() + " DFC", y + 72, acc, () -> { send("buy_spark"); go("order"); });
-                full("Волна · " + state.wavePrice() + " DFC", y + 97, acc, () -> { send("buy_wave"); go("order"); });
+                // Экстренный патч: цена 0 от сервера = «Волна» снята с продажи (ServerConfig.drugs.waveEnabled).
+                if (state.wavePrice() > 0) {
+                    full("Волна · " + state.wavePrice() + " DFC", y + 97, acc, () -> { send("buy_wave"); go("order"); });
+                } else {
+                    full("Волна · нет в наличии", y + 97, 0xff8a8a96, () -> send("buy_wave"));
+                }
                 full("Чёрная · " + state.blackPrice() + " DFC", y + 122, acc, () -> { send("buy_black"); go("order"); });
             }
             case "order" -> {
